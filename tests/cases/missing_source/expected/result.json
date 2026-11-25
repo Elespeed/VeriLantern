@@ -1,0 +1,5 @@
+{
+  "status": "fail",
+  "phase": "build",
+  "diagnostic_contains": "absent_component"
+}

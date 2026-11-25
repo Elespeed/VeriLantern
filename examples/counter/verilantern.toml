@@ -1,0 +1,18 @@
+version = 1
+
+[targets.smoke]
+top = "counter_tb"
+filelists = ["filelists/counter.f"]
+trace_file = "trace.vcd"
+seed = 42
+
+[targets.lint]
+mode = "lint"
+top = "counter"
+sources = ["rtl/counter.sv"]
+
+[targets.bad_expectation]
+top = "counter_tb"
+filelists = ["filelists/counter.f"]
+run_args = ["+BAD_EXPECTATION"]
+seed = 42

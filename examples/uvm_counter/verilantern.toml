@@ -1,0 +1,21 @@
+version = 1
+
+[targets.uvm_smoke]
+top = "uvm_counter_tb"
+sources = ["${UVM_HOME}/src/uvm_pkg.sv", "../counter/rtl/counter.sv", "tb/uvm_counter_tb.sv", "${UVM_HOME}/src/dpi/uvm_dpi.cc"]
+include_dirs = ["${UVM_HOME}/src"]
+build_args = ["--vpi", "-Wno-fatal"]
+uvm_test = "counter_smoke"
+seed = 42
+jobs = 4
+build_timeout = 900
+
+[targets.uvm_scoreboard_error]
+top = "uvm_counter_tb"
+sources = ["${UVM_HOME}/src/uvm_pkg.sv", "../counter/rtl/counter.sv", "tb/uvm_counter_tb.sv", "${UVM_HOME}/src/dpi/uvm_dpi.cc"]
+include_dirs = ["${UVM_HOME}/src"]
+build_args = ["--vpi", "-Wno-fatal"]
+uvm_test = "counter_bad_expectation"
+seed = 42
+jobs = 4
+build_timeout = 900

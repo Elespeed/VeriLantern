@@ -1,0 +1,5 @@
+version = 1
+
+[targets.missing_source]
+top = "missing_source_tb"
+filelists = ["inputs/tb.f"]

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "verilantern"
+version = "0.1.0"
+description = "Reproducible Verilator runs and evidence for AI-assisted RTL debugging"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["tomli>=2; python_version < '3.11'"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+verilantern = "verilantern.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+verilantern = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

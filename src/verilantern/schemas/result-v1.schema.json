@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VeriLantern run result v1",
+  "type": "object",
+  "required": [
+    "schema_version", "target", "run_id", "status", "reason", "phase",
+    "started_at", "mode", "artifacts", "stages", "diagnostics"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "target": { "type": "string" },
+    "run_id": { "type": "string" },
+    "started_at": { "type": "string", "format": "date-time" },
+    "status": { "enum": ["pass", "fail", "unknown"] },
+    "reason": { "type": "string" },
+    "phase": { "enum": ["setup", "build", "lint", "simulation"] },
+    "mode": { "enum": ["simulation", "lint"] },
+    "top": { "type": ["string", "null"] },
+    "reporter": { "enum": ["markers", "exit_code", "uvm"] },
+    "seed": { "type": ["integer", "null"] },
+    "requested_uvm_test": { "type": ["string", "null"] },
+    "verilator_version": { "type": ["string", "null"] },
+    "error": { "type": "string" },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "stages": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/stage" }
+    },
+    "diagnostics": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/diagnostic" }
+    },
+    "uvm": {
+      "type": "object",
+      "required": ["test", "counts"],
+      "properties": {
+        "test": { "type": ["string", "null"] },
+        "counts": {
+          "type": ["object", "null"],
+          "additionalProperties": { "type": "integer", "minimum": 0 }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "stage": {
+      "type": "object",
+      "required": ["argv", "cwd", "exit_code", "timed_out", "elapsed_seconds"],
+      "properties": {
+        "argv": { "type": "array", "items": { "type": "string" } },
+        "cwd": { "type": "string" },
+        "exit_code": { "type": ["integer", "null"] },
+        "timed_out": { "type": "boolean" },
+        "elapsed_seconds": { "type": "number", "minimum": 0 },
+        "launch_error": { "type": "string" }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "required": ["severity", "file", "line", "message"],
+      "properties": {
+        "severity": { "enum": ["error", "warning"] },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}
