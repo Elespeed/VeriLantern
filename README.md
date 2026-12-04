@@ -1,10 +1,10 @@
 # VeriLantern
 
-VeriLantern runs Verilator test cases and records the evidence needed to investigate and reproduce a failure. Each invocation saves the actual command arguments, tool version, filelist, logs, and a small JSON result. The companion AI skill uses those files to locate a failure and check the result after a fix.
+VeriLantern 是一套 Verilator 自动化运行与 AI 辅助调试工具。每次运行都会保存实际命令参数、工具版本、源文件清单、日志和结构化的 JSON 结果。配套的调试 Skill 根据这些记录定位问题，并用相同参数复跑来验证修复。
 
-## Quick start
+## 快速开始
 
-Use Python 3.10+, GNU Make, a C++ compiler with coroutine support, and Verilator 5.048 or newer. The examples can run on Linux or inside WSL. The UVM example uses Verilator 5.052 or newer and the Accellera UVM 2020.3.2 reference implementation.
+需要 Python 3.10 或更高版本、GNU Make、支持协程的 C++ 编译器，以及 Verilator 5.048 或更高版本。示例可以在 Linux 或 WSL 中运行。UVM 示例使用 Verilator 5.052 或更高版本和 Accellera UVM 2020.3.2 参考实现。
 
 ```sh
 python3 -m venv .venv
@@ -16,15 +16,15 @@ verilantern run lint --config examples/counter/verilantern.toml
 make -f make/verilantern.mk TB=smoke VERILANTERN_CONFIG=examples/counter/verilantern.toml run-batch
 ```
 
-The `bad_expectation` target in the counter example intentionally fails an assertion. Its result points to the simulation log and the assertion text.
+计数器示例中的 `bad_expectation` 会故意触发断言失败。运行结果会指出断言内容及其在仿真日志中的行号。
 
 ```sh
 verilantern run bad_expectation --config examples/counter/verilantern.toml
 ```
 
-## Bring your own project
+## 接入已有工程
 
-Put a `verilantern.toml` at your project root or pass its location with `--config`. Each target has its own name, so several cases can share a testbench and use different runtime arguments.
+将 `verilantern.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。
 
 ```toml
 version = 1
@@ -38,37 +38,37 @@ seed = 24
 run_timeout = 30
 ```
 
-| Field | Purpose |
+| 字段 | 用途 |
 | --- | --- |
-| `mode`, `top` | Default mode is `simulation`, which requires a top module. Use `mode = "lint"` for a static check. |
-| `filelists`, `sources` | Existing Verilator filelists and ordered explicit source paths. Filelists use native `-F`, which resolves their internal paths relative to the filelist. |
-| `include_dirs`, `library_dirs` | Header include paths and Verilator module search directories. |
-| `build_args`, `run_args` | Additional Verilator compiler arguments and simulation arguments, each as an array of separate arguments. |
-| `runtime_files` | Project-relative files staged inside the run directory with the same relative paths. Use this for memory images and other runtime inputs. |
-| `trace_file` | A run-relative VCD path. The testbench supplies the matching dump filename and calls the dump tasks. |
-| `reporter` | `markers` expects a line beginning with `PASS` and treats `FAIL` as an error. Use `exit_code` for exit-status-only testbenches, or `uvm` for UVM reports. |
-| `uvm_test`, `seed` | Optional UVM test class and deterministic Verilator seed. Selecting a UVM test class enables the UVM reporter by default. |
-| `jobs`, `build_timeout`, `run_timeout` | Build job count and per-stage timeout in seconds. |
+| `mode`、`top` | 默认模式为 `simulation`，需要指定顶层模块。使用 `mode = "lint"` 执行静态检查。 |
+| `filelists`、`sources` | 分别指定已有的 Verilator 源文件清单和按编译顺序列出的源文件。已有清单通过原生 `-F` 传入，清单内的相对路径以该清单所在目录为基准。 |
+| `include_dirs`、`library_dirs` | 分别指定头文件和 Verilog 模块的搜索目录。 |
+| `build_args`、`run_args` | 分别传入额外的 Verilator 构建参数和仿真运行参数。数组中的每个元素对应一个参数。 |
+| `runtime_files` | 将内存初始化文件等运行时输入从工程复制到运行目录，并保持原有的相对路径。 |
+| `trace_file` | 指定相对于运行目录的 VCD 路径。testbench 负责设置对应的输出文件名并调用波形导出任务。 |
+| `reporter` | `markers` 根据行首的 `PASS` 或 `FAIL` 判定结果。依赖进程退出状态的用例可选 `exit_code`，UVM 用例可选 `uvm`。 |
+| `uvm_test`、`seed` | 可选的 UVM 测试类与 Verilator 随机种子。指定测试类后，默认启用 UVM 结果判定。 |
+| `jobs`、`build_timeout`、`run_timeout` | 构建并行任务数、构建超时和仿真超时。超时以秒为单位。 |
 
-Source paths in the TOML resolve from the directory containing the configuration. Source paths can contain environment variables such as `${UVM_HOME}`. Builds run from the configuration directory. Simulation runs from its own artifact directory, so concurrent runs can write the same relative output filename. Set `VERILATOR` or pass `--verilator` to select a specific executable.
+TOML 中的源文件路径以配置文件所在目录为基准，也可以包含 `${UVM_HOME}` 这样的环境变量。构建在配置文件所在目录执行，仿真则在各自的运行目录中执行。这样即使多个用例并行运行，也能使用相同的相对输出文件名。通过环境变量 `VERILATOR` 或命令行参数 `--verilator` 可以指定 Verilator 可执行文件。
 
-## Read the evidence
+## 查看运行结果
 
-The CLI prints a one-line JSON summary with the path to `result.json`. By default the run artifacts go under the configuration directory.
+CLI 会输出一行 JSON 摘要，其中包含 `result.json` 的路径。默认情况下，运行产物保存在配置文件所在目录下。
 
 ```text
 .verilantern/runs/<target>/<run-id>/
 ├── result.json
 ├── resolved.f
 ├── build.log
-├── sim.log       # When simulation starts
-├── trace.vcd     # When the configured waveform is emitted
+├── sim.log       # 仿真启动后生成
+├── trace.vcd     # 配置并成功导出波形时生成
 └── build/
 ```
 
-`result.json` records the schema version, outcome, phase, diagnostics with log line numbers, and the argument list and working directory for each executed stage. `resolved.f` is the generated input list passed to Verilator, including references to any project filelists. Reproduction uses the recorded inputs with the same source and library revisions. Artifact paths in the result are relative to the run directory. See the [result schema](src/verilantern/schemas/result-v1.schema.json).
+`result.json` 记录格式版本、运行状态、执行阶段、带日志行号的诊断信息，以及各阶段的命令参数和工作目录。其中的产物路径均相对于本次运行目录。生成的 `resolved.f` 是传给 Verilator 的输入清单，其中也保留工程现有清单的引用。复现时使用记录中的输入，并采用相同版本的源代码和依赖库。 [结果 JSON Schema](src/verilantern/schemas/result-v1.schema.json)
 
-Run these commands with the path printed by the CLI. VCD time bounds are integer ticks in the file's declared timescale.
+将下面命令中的路径替换为 CLI 输出对应的产物路径。VCD 查询的时间范围以波形文件声明的时间尺度为准，起止时间均使用整数刻度。
 
 ```sh
 verilantern inspect path/to/result.json
@@ -76,11 +76,11 @@ verilantern signals path/to/trace.vcd --match count
 verilantern wave path/to/trace.vcd counter_tb.count --start 0 --end 40000 --limit 12
 ```
 
-Exit codes are `0` for pass, `1` for failure, `2` for invalid CLI input or configuration, and `3` for an inconclusive run. The [VeriLantern Debug skill](skills/verilantern-debug/SKILL.md) explains how to use the result, logs and wave queries in an AI-assisted debug session.
+退出码 `0` 表示通过，`1` 表示失败，`2` 表示命令行参数或配置无效，`3` 表示现有证据不足以判定。配套 Skill 介绍了如何利用结果文件、日志和波形查询开展 AI 辅助调试。 [VeriLantern Debug Skill](skills/verilantern-debug/SKILL.md)
 
-## UVM example
+## UVM 示例
 
-Set `UVM_HOME` to the extracted Accellera library directory containing `src/uvm_pkg.sv`. The example shares one DUT and one UVM top across two test classes. The second case intentionally reports a scoreboard error.
+将 `UVM_HOME` 设为解压后的 Accellera UVM 库目录，该目录下应包含 `src/uvm_pkg.sv`。两个 UVM 测试类共用同一个 DUT 和顶层模块。第二个用例会故意触发 scoreboard 错误。
 
 ```sh
 export UVM_HOME=/path/to/1800.2-2020.3.2
@@ -88,12 +88,12 @@ verilantern run uvm_smoke --config examples/uvm_counter/verilantern.toml
 verilantern run uvm_scoreboard_error --config examples/uvm_counter/verilantern.toml
 ```
 
-The UVM reporter records the selected test and severity counts. A passing run requires successful execution, confirmation of the requested test class, and a final summary with zero errors and fatals. Compatibility depends on the UVM and Verilator versions and the features exercised by the project. [Accellera UVM downloads](https://accellera.org/downloads/standards/uvm) · [Verilator UVM support](https://github.com/verilator/verilator/issues/1538)
+UVM 结果会记录实际运行的测试类和各级别的报告计数。通过判定要求进程正常退出、实际测试类与请求一致，并且最终汇总中的 `UVM_ERROR` 和 `UVM_FATAL` 计数均为零。兼容性取决于 Verilator 和 UVM 的版本，以及工程使用的具体特性。 [Accellera UVM 下载](https://accellera.org/downloads/standards/uvm) · [Verilator UVM 支持情况](https://github.com/verilator/verilator/issues/1538)
 
-## Tests
+## 运行测试
 
 ```sh
 python -m pytest -q
 ```
 
-`tests/unit/` covers parsers and verdicts. `tests/integration/` runs the CLI against Verilator and checks the generated artifacts. `tests/cases/` holds input and expected-result fixtures for dedicated cases. Set `UVM_HOME` to include the UVM integration tests. The basic integration suite also covers a lint target without a testbench, a missing RTL module, and an assertion failure.
+`tests/unit/` 覆盖解析和结果判定逻辑。`tests/integration/` 通过 CLI 实际调用 Verilator 并检查运行产物。`tests/cases/` 保存专用用例的输入和预期结果。基础集成测试覆盖无 testbench 的 lint、RTL 模块缺失和断言失败等场景。设置 `UVM_HOME` 后，测试套件会一并执行 UVM 集成测试。
