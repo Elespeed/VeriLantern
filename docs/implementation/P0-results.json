@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "source": "real",
+  "commit": "27f8d4f424d99ce615e1b6d2cac2cb4959f0616b",
+  "pytest": {
+    "name": "pytest",
+    "errors": "0",
+    "failures": "0",
+    "skipped": "0",
+    "tests": "15",
+    "time": "126.631",
+    "timestamp": "2026-12-06T01:32:52.021357+08:00"
+  },
+  "junit_sha256": "eb37a5bb92340a68d8d123f0a83ca74242b1f5cf0cb01ca8905afafd13e3c8aa",
+  "pytest_log_sha256": "e6e2bd07b73a870054dc5e2dfc1a8dc7d3f253feca8d7cce38e14f12f60f5be9",
+  "result_schema_sha256": "0c601048f9733c0229a174b9c2b7ab015b7a123258e3bfb7742bb3c7bb10246c",
+  "runs": [
+    {
+      "target": "bad_expectation",
+      "run_id": "20261205T173253-7c0173cbd0",
+      "version": "Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125",
+      "seed": 42,
+      "phase": "simulation",
+      "status": "fail",
+      "reason": "nonzero_exit",
+      "uvm": null,
+      "diagnostics": [
+        {
+          "severity": "error",
+          "line": 2,
+          "message": "[40000] %Fatal: counter_tb.sv:21: Assertion failed in counter_tb: counter expected 4, got 3",
+          "file": "sim.log"
+        }
+      ],
+      "result": "runs/test_assertion_failure0/bad_expectation/20261205T173253-7c0173cbd0/result.json",
+      "sha256": "b0d8f094910794501f905277bd823b8bf76214cb8db571bd1830b7b804992d89",
+      "artifacts": {
+        "resolved.f": "7223bf9e9ace758b4ce88d994f536b4e80520d560fa07d16e926995707f56503",
+        "build.log": "7d27b3799f44985ffdfde7897824dab6bc6a6a735f70b37d666aca9230fc30b6",
+        "sim.log": "384105c070acacd0a23feaf28bafbd54a092707789baf42d927b73a134bae01c"
+      }
+    },
+    {
+      "target": "missing_source",
+      "run_id": "20261205T173255-388146123e",
+      "version": "Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125",
+      "seed": null,
+      "phase": "build",
+      "status": "fail",
+      "reason": "nonzero_exit",
+      "uvm": null,
+      "diagnostics": [
+        {
+          "severity": "error",
+          "line": 1,
+          "message": "%Error-MODMISSING: /tmp/verilantern-p0-pytest.dqxilFm4/repo/tests/cases/missing_source/inputs/missing_source_tb.sv:2:5: Cannot find file containing module: 'absent_component'",
+          "file": "build.log"
+        }
+      ],
+      "result": "runs/test_compile_failure0/missing_source/20261205T173255-388146123e/result.json",
+      "sha256": "278c3c62a9bc92db392e5129a3633a14006812015188122dd2d044e472a35f87",
+      "artifacts": {
+        "resolved.f": "35340fca7c14a736bb6a25e51ae61ac7600916228a59a451accaee4a3baec27d",
+        "build.log": "78350223575957ca44bd6b74369edcab5f63745643e22611eecf71ea61f411af"
+      }
+    },
+    {
+      "target": "lint",
+      "run_id": "20261205T173253-2eefec8bd0",
+      "version": "Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125",
+      "seed": null,
+      "phase": "lint",
+      "status": "pass",
+      "reason": "lint_complete",
+      "uvm": null,
+      "diagnostics": [],
+      "result": "runs/test_lint_without_testbench0/lint/20261205T173253-2eefec8bd0/result.json",
+      "sha256": "ff0de8c7fea63a35638babb73c469b791c1aa2a10f41a4d55d2190429aa2bbe8",
+      "artifacts": {
+        "resolved.f": "21c6ae033b4ec1aeabcdd0750d6de5fcc332b8ad4fefe4303c55cd2d4f6046b5",
+        "build.log": "468df535573bd362089e56cebbc41acc634df654139e3fdbd02279bf5dbbc320"
+      }
+    },
+    {
+      "target": "smoke",
+      "run_id": "20261205T173252-26f486beec",
+      "version": "Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125",
+      "seed": 42,
+      "phase": "simulation",
+      "status": "pass",
+      "reason": "pass_marker",
+      "uvm": null,
+      "diagnostics": [],
+      "result": "runs/test_smoke_and_trace0/smoke/20261205T173252-26f486beec/result.json",
+      "sha256": "a5926a0b4f8fa672fb4c531ae4e70f3676c850f1dc07e72b19a8efeed8574e36",
+      "artifacts": {
+        "resolved.f": "7223bf9e9ace758b4ce88d994f536b4e80520d560fa07d16e926995707f56503",
+        "build.log": "bc033619959c904189129d78f7a03617255f636c76e2f51d766061a31b1c506c",
+        "sim.log": "dfb8b7e542d79207d67b187c009c329a5d508611bc1e1fa535b46b0cc6438925",
+        "trace.vcd": "1b3d8f089a58957857cac04d059e394b2848257377ac518f5c203ba18a276bbc"
+      }
+    },
+    {
+      "target": "uvm_scoreboard_error",
+      "run_id": "20261205T173357-995c6024ac",
+      "version": "Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125",
+      "seed": 42,
+      "phase": "simulation",
+      "status": "fail",
+      "reason": "uvm_error",
+      "uvm": {
+        "test": "counter_bad_expectation",
+        "counts": {
+          "info": 2,
+          "warning": 0,
+          "error": 1,
+          "fatal": 0
+        }
+      },
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "line": 1,
+          "message": "%Warning-TIMESCALEMOD: /root/.cache/verilantern/uvm-2020.3.2/src/uvm_pkg.sv:54:9: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+          "file": "build.log"
+        }
+      ],
+      "result": "runs/test_uvm_case_uvm_scoreboard_e0/uvm_scoreboard_error/20261205T173357-995c6024ac/result.json",
+      "sha256": "c7b43a9eff6740fef0189b8907307dbc3f1d2ddb743e515de96894405c785420",
+      "artifacts": {
+        "resolved.f": "5a696fc0c6cd7a89389221f2122d3cded44171f8d0da2800b26dd68ea6af3f6d",
+        "build.log": "14340f26e6bb9d6d6bb1a1bd87edd49796eada09ea897f3ca7170f67a0d0bbf8",
+        "sim.log": "60413f8ca0764ea52d235eaa684e7cb8ac0a0114a02bd761ee51cf0a3af858a8"
+      }
+    },
+    {
+      "target": "uvm_smoke",
+      "run_id": "20261205T173255-5a19142d49",
+      "version": "Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125",
+      "seed": 42,
+      "phase": "simulation",
+      "status": "pass",
+      "reason": "uvm_summary",
+      "uvm": {
+        "test": "counter_smoke",
+        "counts": {
+          "info": 2,
+          "warning": 0,
+          "error": 0,
+          "fatal": 0
+        }
+      },
+      "diagnostics": [
+        {
+          "severity": "warning",
+          "line": 1,
+          "message": "%Warning-TIMESCALEMOD: /root/.cache/verilantern/uvm-2020.3.2/src/uvm_pkg.sv:54:9: Timescale missing on this module as other modules have it (IEEE 1800-2023 3.14.2.3)",
+          "file": "build.log"
+        }
+      ],
+      "result": "runs/test_uvm_case_uvm_smoke_counte0/uvm_smoke/20261205T173255-5a19142d49/result.json",
+      "sha256": "80395470218aa9c04ddb3e5ff83b4770d0ae5b6aa46219379551a51a565be4d1",
+      "artifacts": {
+        "resolved.f": "5a696fc0c6cd7a89389221f2122d3cded44171f8d0da2800b26dd68ea6af3f6d",
+        "build.log": "c0133fc479ff9e19a08b7254f157e61836a7d8cca36ab2a9d0b1f7973087934a",
+        "sim.log": "ea814f7115191cef55d569e2941b311ec38b81fdab6db5681a6b71f16132f994"
+      }
+    }
+  ],
+  "local_archive": ".verilantern/evidence/p0"
+}
