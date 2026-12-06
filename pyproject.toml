@@ -21,7 +21,7 @@ vl = "verilantern.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-verilantern = ["schemas/*.json"]
+verilantern = ["schemas/*.json", "resources/digital_ic/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

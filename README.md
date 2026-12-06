@@ -51,6 +51,8 @@ vl task evaluate counter review-reset --config examples/counter/verilantern.toml
 
 `--trusted-local` 授权在本机执行已知可信的配置和 HDL。运行使用 Project 注册时的提交并在任务目录保存原始 simulator result 和证据清单。CLI 返回本次工具评价结果，任务整体验收继续保持 `unknown`。包含外部库、UVM 或复杂 filelist 的工程可使用以下旧入口。
 
+已注册的工程可用 `vl project scan counter` 发现提交中的仿真目标。对于复用现有验证环境的任务，`vl task plan counter review-reset --backend codex` 支持生成受校验的 TaskSpec 和计划，归档于任务的 `planning/`。当你明确授权在本机 Codex 处理提示和授权目标清单时，可添加 `--trusted-local`。当前 Codex 规划归档后的执行状态为 `pending`，真实仿真可用前述评价命令。
+
 ### Verilator 工程配置
 
 将 `verilantern.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。

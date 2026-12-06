@@ -10,7 +10,7 @@ from pathlib import Path
 def add_commands(commands):
     for group, actions in {
         "workspace": ("init",),
-        "project": ("create", "status"),
+        "project": ("create", "status", "scan"),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
@@ -32,10 +32,13 @@ def add_commands(commands):
             if action in ("create", "edit"):
                 command.add_argument("--prompt-file", help="Read UTF-8 prompt from file or - for stdin")
             if action in ("plan", "run"):
-                command.add_argument("--backend", choices=("fake",), required=True,
-                                     help="Use the offline fixture backend")
+                backends = ("fake", "codex") if action == "plan" else ("fake",)
+                command.add_argument("--backend", choices=backends, required=True)
             if action == "plan":
                 command.add_argument("--replan", action="store_true")
+                command.add_argument("--trusted-local", action="store_true",
+                                     help="Authorize local Codex processing without verified read isolation")
+                command.add_argument("--codex", default="codex")
             if action == "status":
                 command.add_argument("--json", action="store_true")
             if action == "evaluate":
@@ -84,7 +87,15 @@ def dispatch(args):
         else:
             project = storage.load_project(workspace, args.project)
             if args.command == "project":
-                result = project
+                if args.action == "scan":
+                    if project["domain"] != "digital_ic":
+                        raise ValueError("资源扫描需要 digital_ic 工程")
+                    from .domains.digital_ic.discovery import discover
+
+                    result = discover(project)
+                    storage.write_doc(storage.safe_path(workspace, f"projects/{args.project}/inventory.yaml"), result)
+                else:
+                    result = project
             elif args.action == "create":
                 text = _prompt(args.prompt_file)
                 directory = storage.create_task(workspace, args.project, args.task, text)
@@ -101,7 +112,17 @@ def dispatch(args):
                     result = evaluate(workspace, task, project, args.config, args.target, args.verilator)
                     code = {"pass": 0, "fail": 1, "blocked": 3, "unknown": 3}[result["verdict"]]
                 elif args.action == "plan":
-                    result = plan_task(task, project, replan=args.replan)
+                    if args.backend == "codex":
+                        if project["domain"] != "digital_ic":
+                            raise ValueError("Codex 规划入口需要 digital_ic 工程")
+                        from .domains.digital_ic.planning import plan_existing
+
+                        result = plan_existing(task, workspace, project,
+                                               trusted_local=args.trusted_local, executable=args.codex,
+                                               replan=args.replan)
+                        code = 3 if result["status"] == "blocked" else 0
+                    else:
+                        result = plan_task(task, project, replan=args.replan)
                 elif args.action == "run":
                     result = run_task(task, project)
                     code = {"failed": 1, "blocked": 3, "interrupted": 4}.get(result["status"], 0)
@@ -112,8 +133,16 @@ def dispatch(args):
                     return 0
                 else:
                     result = storage.read_doc(storage.safe_path(task, "state.json"))
+                    planning = storage.safe_path(task, "planning/latest.json")
+                    suffix = ""
+                    if planning.is_file():
+                        latest = storage.read_doc(planning)
+                        result["codex_planning"] = {
+                            key: latest[key] for key in ("status", "revision", "archive")
+                        }
+                        suffix = f"  Codex: {latest['status']}"
                     if not args.json:
-                        print(f"{args.project}/{args.task}  {result['status']}")
+                        print(f"{args.project}/{args.task}  {result['status']}{suffix}")
                         return 0
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    print(json.dumps(result, indent=2))
     return code
