@@ -142,6 +142,8 @@ def _target(worktree, config_ref, name, read_scopes, files, external_read):
 
 def classify(result):
     reason = result["reason"]
+    if reason == "cancelled":
+        return "blocked", "cancelled"
     if reason in {"launch_error", "filesystem_error"}:
         return "blocked", "infrastructure"
     if reason == "timeout":
@@ -182,7 +184,8 @@ def evaluate(workspace, task, project, config, target_id, executable, *, externa
 
 
 def evaluate_locked(workspace, task, project, config, target_id, executable, *, external_read=(),
-                    require_checks=False, seed=None, candidate_worktree=None):
+                    require_checks=False, seed=None, candidate_worktree=None, timeout_seconds=None,
+                    cancelled=None):
     """在调用方持有 Task 及 repo 写锁时执行独立仿真。"""
     evidence = safe_path(task, f"evidence/verilator-{uuid.uuid4().hex}")
     evidence.mkdir(parents=True)
@@ -222,7 +225,8 @@ def evaluate_locked(workspace, task, project, config, target_id, executable, *, 
         else:
             binary = Path(command).resolve(strict=True)
             binary_hash = _sha(binary)
-            result_path, result = run_target(target, evidence / "simulator", command)
+            result_path, result = run_target(target, evidence / "simulator", command,
+                                             total_timeout=timeout_seconds, cancelled=cancelled)
             files = [result_path]
             files.extend(safe_path(result_path.parent, name) for name in result["artifacts"].values())
             log = result["artifacts"].get("sim_log")

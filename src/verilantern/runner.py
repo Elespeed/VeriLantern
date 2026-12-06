@@ -12,9 +12,30 @@ from .config import Target
 from .diagnostics import analyze_log
 
 
-def _execute(argv: list[str], cwd: Path, log: Path, timeout: int) -> dict:
+def _stop(process) -> None:
+    if os.name == "posix":
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    elif process.poll() is None:
+        try:
+            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    if process.poll() is None:
+        process.kill()
+    process.wait()
+
+
+def _execute(argv: list[str], cwd: Path, log: Path, timeout: float, cancelled=None) -> dict:
     started = monotonic()
     status = {"argv": argv, "cwd": str(cwd), "exit_code": None, "timed_out": False}
+    if timeout <= 0:
+        log.write_text("Execution deadline expired before launch.\n", encoding="utf-8")
+        return {**status, "timed_out": True, "elapsed_seconds": 0.0}
     with log.open("wb") as output:
         try:
             with subprocess.Popen(
@@ -26,17 +47,25 @@ def _execute(argv: list[str], cwd: Path, log: Path, timeout: int) -> dict:
                 start_new_session=os.name == "posix",
             ) as process:
                 try:
-                    process.wait(timeout=timeout)
+                    if cancelled is None:
+                        process.wait(timeout=timeout)
+                    else:
+                        deadline = monotonic() + timeout
+                        while process.poll() is None:
+                            if cancelled():
+                                status["cancelled"] = True
+                                _stop(process)
+                                break
+                            remaining = deadline - monotonic()
+                            if remaining <= 0:
+                                raise subprocess.TimeoutExpired(argv, timeout)
+                            try:
+                                process.wait(timeout=min(0.2, remaining))
+                            except subprocess.TimeoutExpired:
+                                continue
                 except subprocess.TimeoutExpired:
                     status["timed_out"] = True
-                    if os.name == "posix":
-                        try:
-                            os.killpg(process.pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
-                    else:
-                        process.kill()
-                    process.wait()
+                    _stop(process)
                 status["exit_code"] = process.returncode
         except OSError as error:
             status["launch_error"] = str(error)
@@ -45,11 +74,13 @@ def _execute(argv: list[str], cwd: Path, log: Path, timeout: int) -> dict:
     return status
 
 
-def _version(executable: str, cwd: Path) -> str | None:
+def _version(executable: str, cwd: Path, timeout: float = 5) -> str | None:
+    if timeout <= 0:
+        return None
     try:
         completed = subprocess.run(
             [executable, "--version"], cwd=cwd, capture_output=True,
-            text=True, encoding="utf-8", errors="replace", timeout=5,
+            text=True, encoding="utf-8", errors="replace", timeout=timeout,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -57,6 +88,8 @@ def _version(executable: str, cwd: Path) -> str | None:
 
 
 def _failure_reason(stage: dict) -> str | None:
+    if stage.get("cancelled"):
+        return "cancelled"
     if "launch_error" in stage:
         return "launch_error"
     if stage["timed_out"]:
@@ -80,7 +113,11 @@ def _write_sources(target: Target, path: Path) -> None:
     )
 
 
-def _run(target: Target, run_dir: Path, executable: str, result: dict) -> None:
+def _remaining(limit: float, deadline: float | None) -> float:
+    return min(limit, deadline - monotonic()) if deadline is not None else limit
+
+
+def _run(target: Target, run_dir: Path, executable: str, result: dict, deadline=None, cancelled=None) -> None:
     artifact = result["artifacts"]
     source_list = run_dir / "resolved.f"
     _write_sources(target, source_list)
@@ -109,7 +146,7 @@ def _run(target: Target, run_dir: Path, executable: str, result: dict) -> None:
 
     build_log = run_dir / "build.log"
     artifact["build_log"] = build_log.name
-    build = _execute(command, target.root, build_log, target.build_timeout)
+    build = _execute(command, target.root, build_log, _remaining(target.build_timeout, deadline), cancelled)
     result["stages"][result["phase"]] = build
     result["diagnostics"] = [
         {**entry, "file": build_log.name} for entry in analyze_log(build_log)["diagnostics"]
@@ -130,7 +167,7 @@ def _run(target: Target, run_dir: Path, executable: str, result: dict) -> None:
         run_command.append(f"+UVM_TESTNAME={target.uvm_test}")
     sim_log = run_dir / "sim.log"
     artifact["sim_log"] = sim_log.name
-    simulation = _execute(run_command, run_dir, sim_log, target.run_timeout)
+    simulation = _execute(run_command, run_dir, sim_log, _remaining(target.run_timeout, deadline), cancelled)
     result["stages"]["simulation"] = simulation
     report = analyze_log(sim_log, target.reporter, target.uvm_test)
     result["diagnostics"].extend(
@@ -143,7 +180,9 @@ def _run(target: Target, run_dir: Path, executable: str, result: dict) -> None:
         artifact["trace"] = target.trace_file.as_posix()
 
 
-def run_target(target: Target, output_root: Path, executable: str) -> tuple[Path, dict]:
+def run_target(target: Target, output_root: Path, executable: str, *,
+               total_timeout: float | None = None, cancelled=None) -> tuple[Path, dict]:
+    deadline = monotonic() + total_timeout if total_timeout is not None else None
     now = datetime.now(timezone.utc)
     run_id = f"{now:%Y%m%dT%H%M%S}-{uuid4().hex[:10]}"
     run_dir = output_root.resolve() / target.name / run_id
@@ -163,14 +202,14 @@ def run_target(target: Target, output_root: Path, executable: str) -> tuple[Path
         "reporter": target.reporter,
         "seed": target.seed,
         "requested_uvm_test": target.uvm_test,
-        "verilator_version": _version(executable, target.root),
+        "verilator_version": _version(executable, target.root, _remaining(5, deadline)),
         "phase": "setup",
         "artifacts": {},
         "stages": {},
         "diagnostics": [],
     }
     try:
-        _run(target, run_dir, executable, result)
+        _run(target, run_dir, executable, result, deadline, cancelled)
     except OSError as error:
         result.update(status="fail", reason="filesystem_error", error=str(error))
     result_file = run_dir / "result.json"

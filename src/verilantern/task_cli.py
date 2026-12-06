@@ -11,7 +11,8 @@ def add_commands(commands):
     for group, actions in {
         "workspace": ("init",),
         "project": ("create", "status", "scan"),
-        "task": ("create", "edit", "plan", "run", "status", "report", "evaluate", "design", "verify"),
+        "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
+                 "design", "verify", "resume", "debug", "cancel"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
@@ -46,10 +47,17 @@ def add_commands(commands):
                 command.add_argument("--codex", default="codex")
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
                 command.add_argument("--trusted-local", action="store_true", required=True)
-            if action == "verify":
-                command.add_argument("--matrix", required=True, type=Path)
+            if action in ("verify", "resume"):
+                if action == "verify":
+                    command.add_argument("--matrix", required=True, type=Path)
+                command.add_argument("--from", dest="from_stage")
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
                 command.add_argument("--external-read", type=Path, action="append", default=[])
+                command.add_argument("--trusted-local", action="store_true", required=True)
+            if action == "debug":
+                command.add_argument("--repair-spec", required=True, type=Path)
+                command.add_argument("--codex", default="codex")
+                command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
                 command.add_argument("--trusted-local", action="store_true", required=True)
             if action == "evaluate":
                 command.add_argument("--config", required=True, help="Repository-relative TOML file")
@@ -116,15 +124,40 @@ def dispatch(args):
                 from .core.engine import plan_task, run_task
 
                 task = storage.task_path(workspace, args.project, args.task)
-                if args.action == "verify":
+                if args.action == "cancel":
+                    from .domains.digital_ic.matrix import cancel_matrix
+
+                    result = cancel_matrix(task)
+                elif args.action == "debug":
+                    if project["domain"] != "digital_ic":
+                        raise ValueError("Debug 入口需要 digital_ic 工程")
+                    from .domains.digital_ic.debug_loop import repair
+
+                    request = storage.read_doc(args.repair_spec)
+                    fields = {"schema_version", "config", "target", "seed", "rtl", "regressions"}
+                    if set(request) != fields or type(request["schema_version"]) is not int or request["schema_version"] != 1:
+                        raise ValueError("修复输入字段或版本无效")
+                    request.pop("schema_version")
+                    result = repair(workspace, task, project, **request, trusted_local=args.trusted_local,
+                                    executable=args.codex, verilator=args.verilator)
+                    code = {"repaired": 0, "failed": 1, "blocked": 3}[result["status"]]
+                elif args.action in ("verify", "resume"):
                     if project["domain"] != "digital_ic":
                         raise ValueError("验证矩阵需要 digital_ic 工程")
                     from .domains.digital_ic.matrix import run_matrix
 
-                    result = run_matrix(workspace, task, project, storage.read_doc(args.matrix),
+                    resume = args.action == "resume"
+                    if resume:
+                        prior = storage.read_doc(storage.safe_path(task, "matrix/latest.json"))
+                        matrix = prior["inputs"]["matrix"]
+                    else:
+                        matrix = storage.read_doc(args.matrix)
+                    result = run_matrix(workspace, task, project, matrix,
                                         executable=args.verilator, external_read=args.external_read,
-                                        trusted_local=args.trusted_local)
-                    code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3}[result["status"]]
+                                        trusted_local=args.trusted_local, resume=resume,
+                                        from_stage=args.from_stage)
+                    code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3,
+                            "interrupted": 4}[result["status"]]
                 elif args.action == "design":
                     if project["domain"] != "digital_ic":
                         raise ValueError("设计入口需要 digital_ic 工程")

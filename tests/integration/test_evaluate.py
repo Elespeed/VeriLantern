@@ -73,6 +73,41 @@ def test_timeout_classification():
     assert classify({"status": "fail", "reason": "timeout"}) == ("blocked", "timeout")
 
 
+@pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
+def test_matrix_resume_rechecks_hashes_and_runs_from_stage(managed_counter):
+    from verilantern.core.storage import read_doc
+    from verilantern.domains.digital_ic.matrix import run_matrix
+
+    workspace, task, project, _ = managed_counter
+    stages = [
+        {"id": key, "simulator": "verilator", "required": True, "depends_on": dependencies,
+         "cases": [{"id": "lint", "seeds": [seed],
+                    "config": "counter/verilantern.toml", "target": "lint"}]}
+        for key, dependencies, seed in (("input", [], 42), ("evaluation", ["input"], 43))
+    ]
+    matrix = {"schema_version": 1, "stages": stages}
+
+    def run(**options):
+        return run_matrix(workspace, task, project, matrix, executable=VERILATOR,
+                          trusted_local=True, **options)
+
+    first = run()
+    assert first["status"] == "pass"
+    resumed = run(resume=True)
+    assert all(row["reused"] for row in resumed["stages"].values())
+    forced = run(from_stage="evaluation")
+    assert forced["stages"]["input"]["reused"]
+    assert "reused" not in forced["stages"]["evaluation"]
+    original = resumed["stages"]["input"]["runs"][0]["manifest"]
+    evidence = read_doc(task / original)
+    stale_path = next(iter(evidence["files"]))
+    (task / stale_path).write_text("changed evidence", encoding="utf-8")
+    checked = run(resume=True)
+    assert checked["status"] == "pass"
+    assert all("reused" not in row for row in checked["stages"].values())
+    assert checked["stages"]["input"]["runs"][0]["manifest"] != original
+
+
 def test_invalid_or_conflicting_seed_blocks_before_tool(managed_counter):
     workspace, task, project, _ = managed_counter
     for seed in (False, 0, 2**31, "42"):
