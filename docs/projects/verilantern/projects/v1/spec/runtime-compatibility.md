@@ -15,4 +15,4 @@
 
 仓库 YAML 的 `kind: documentation-*` 标记表示工程记录。它的版本号独立于运行时 Schema。直接复制到 Workspace 或更改扩展名仍无法通过运行时校验。
 
-后续导入先在仓库外注册 Workspace 和 Project，显式绑定源提交、文档任务 ID 和授权目录。再用受支持的领域规划器从可追溯的 Prompt 生成运行时 TaskSpec 和 Plan，经 Schema 和证据门禁后执行。输出以提交、运行 ID 和证据摘要回链文档，历史状态保持原有来源。嵌套 Project 可以先映射为不同的平铺注册 ID，保留显式映射。实际导入、软件执行与端到端试点已登记为[独立任务](../../../tasks/README.md)。
+后续导入先在仓库外注册 Workspace 和 Project，显式绑定源提交、文档任务 ID 和授权目录。再用受支持的领域规划器从可追溯的 Prompt 生成运行时 TaskSpec 和 Plan，经 Schema 和证据门禁后执行。输出以提交、运行 ID 和证据摘要回链文档，历史状态保持原有来源。嵌套 Project 可以先映射为不同的平铺注册 ID，保留显式映射。实际导入、软件执行与端到端试点已登记为[独立任务](../../self-hosting/README.md)。

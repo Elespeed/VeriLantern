@@ -1,7 +1,7 @@
 schema_version: 1
 kind: documentation-task
 id: runtime-doc-bridge
-project_id: verilantern
+project_id: self-hosting
 title: 文档任务导入与项目映射
 depends_on: []
 prompt: prompt.md

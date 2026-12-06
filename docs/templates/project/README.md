@@ -1,6 +1,6 @@
 # 仓库项目模板
 
-按[工程 Skill](../../../skills/verilantern-engineering/SKILL.md)管理项目。在 `docs/projects/<id>/` 建立总项目。版本放在父项目的 `projects/<id>/`，使用稳定 ID。
+按[工程 Skill](../../../skills/verilantern-engineering/SKILL.md)管理项目。在 `docs/projects/<id>/` 建立总项目。版本放在父项目的 `projects/<id>/`，使用稳定 ID。VeriLantern 总项目索引各子项目，任务由具体子项目登记。
 
 ```yaml
 schema_version: 1

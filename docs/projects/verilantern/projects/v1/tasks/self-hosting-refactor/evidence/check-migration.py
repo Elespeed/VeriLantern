@@ -78,7 +78,7 @@ def task_ids(project):
     definition = yaml.safe_load(read(project / "project.yaml"))
     tasks = {}
     states = set()
-    for path in definition["tasks"]:
+    for path in definition.get("tasks", []):
         manifest = project / path
         task = yaml.safe_load(read(manifest))
         plan = yaml.safe_load(read(manifest.parent / task["plan"]))
@@ -113,7 +113,15 @@ def history():
     plan = yaml.safe_load(read(V1 / "plan.yaml"))
     assert len(plan["milestones"]) == 8
     tasks = task_ids(V1)
-    assert len(task_ids(PROJECT)) == 3
+    assert not task_ids(PROJECT)
+    assert not (PROJECT / "tasks").exists()
+    children = yaml.safe_load(read(PROJECT / "project.yaml"))["projects"]
+    summary = json.loads(read(PROJECT / "status.json"))
+    child_states = [Path(path).with_name("status.json").as_posix() for path in children]
+    assert sorted(child_states) == sorted(summary["child_projects"])
+    self_hosting = PROJECT / "projects/self-hosting"
+    assert len(task_ids(self_hosting)) == 3
+    assert yaml.safe_load(read(self_hosting / "project.yaml"))["parent_id"] == "verilantern"
 
     for i, milestone in enumerate(plan["milestones"]):
         id = f"p{i}"

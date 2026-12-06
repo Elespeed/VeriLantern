@@ -3,11 +3,7 @@
   "project_id": "verilantern",
   "updated_at": "2026-12-06",
   "child_projects": [
-    "projects/v1/status.json"
-  ],
-  "task_states": [
-    "tasks/runtime-doc-bridge/state.json",
-    "tasks/runtime-software-domain/state.json",
-    "tasks/runtime-self-hosting-pilot/state.json"
+    "projects/v1/status.json",
+    "projects/self-hosting/status.json"
   ]
 }

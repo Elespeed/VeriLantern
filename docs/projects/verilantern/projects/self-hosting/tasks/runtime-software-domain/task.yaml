@@ -1,7 +1,7 @@
 schema_version: 1
 kind: documentation-task
 id: runtime-software-domain
-project_id: verilantern
+project_id: self-hosting
 title: 软件工程运行时领域包
 depends_on: []
 prompt: prompt.md

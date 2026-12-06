@@ -28,4 +28,4 @@ V1 P0–P3 的完成记录与 P4–P7 的待验收记录均通过迁移核对。
 
 机械校验结果可独立复跑。独立验收审核仍待未参与实施的审核者执行，当前任务保留待验收状态。
 
-[运行时兼容性审计](../../spec/runtime-compatibility.md)列出 Workspace、Project、Task、Plan、State 和记忆的实测代码边界。[自举运行时待办](../../../../tasks/README.md)登记文档导入、软件领域运行时和实际软件任务试点。
+[运行时兼容性审计](../../spec/runtime-compatibility.md)列出 Workspace、Project、Task、Plan、State 和记忆的实测代码边界。[自举运行时待办](../../../self-hosting/README.md)登记文档导入、软件领域运行时和实际软件任务试点。

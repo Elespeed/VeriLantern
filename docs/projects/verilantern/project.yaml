@@ -7,7 +7,4 @@ prompt: prompt.md
 status: status.json
 projects:
 - projects/v1/project.yaml
-tasks:
-- tasks/runtime-doc-bridge/task.yaml
-- tasks/runtime-software-domain/task.yaml
-- tasks/runtime-self-hosting-pilot/task.yaml
+- projects/self-hosting/project.yaml
