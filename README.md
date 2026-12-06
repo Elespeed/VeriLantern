@@ -41,7 +41,7 @@ vl task report counter review-reset
 
 工作区解析优先使用命令的 `--workspace` 参数，然后使用 `VERILANTERN_WORKSPACE`，最后从当前目录向上查找。使用 `task edit` 编辑需求，也可用 `--prompt-file` 从文件或标准输入写入。修改已规划任务的 prompt 后，使用 `task plan ... --backend fake --replan` 冻结新版本。
 
-`fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](docs/implementation/Tasks.md)。
+`fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](docs/projects/verilantern/projects/v1/README.md)。
 
 对于已提交的普通 SV 目标，可以在独立任务工作树运行真实 Verilator。
 
@@ -64,7 +64,7 @@ vl task evaluate counter review-reset --config examples/counter/verilantern.toml
 | `task review PROJECT TASK --requirements FILE --trusted-local` | 核验真实评价和回归证据并调用独立审核，再生成任务结果与报告 |
 | `task integrate PROJECT TASK` | 对已验收版本重新校验并尝试本机快进，供显式调用 |
 
-当前命令范围与验收缺口见 [V1 开发任务清单](docs/implementation/Tasks.md)。
+当前命令范围与验收缺口见 [V1 开发任务清单](docs/projects/verilantern/projects/v1/README.md)。
 
 ### Verilator 工程配置
 

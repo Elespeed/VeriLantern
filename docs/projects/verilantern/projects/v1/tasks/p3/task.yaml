@@ -1,0 +1,9 @@
+schema_version: 1
+id: "p3"
+project_id: "v1"
+title: "Codex、角色与发现"
+depends_on: ["p2"]
+initial_request: "探测真实 CLI，配置五角色，提供 IC Skill 并发现已有目标。"
+exit_criteria: "真实 Codex 输出有效 TaskSpec 和 Plan，角色权限与策略测试通过。"
+source: "../../design-spec.md#17-实施路线与建议提交"
+report: "report.md"

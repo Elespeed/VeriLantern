@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_id": "p4",
+  "status": "pending_acceptance",
+  "updated_at": "2026-12-06",
+  "summary": "真实角色候选重放和独立审核通过公开 counter，真实 FIFO、混合 UVM 与 ModelSim 证据已归档。",
+  "remaining": [
+    "从自然语言生成新设计的冻结契约。",
+    "在同一次执行中完成真实角色链路。"
+  ],
+  "implementation_commit": "672444c",
+  "evidence": [
+    "report.md"
+  ]
+}

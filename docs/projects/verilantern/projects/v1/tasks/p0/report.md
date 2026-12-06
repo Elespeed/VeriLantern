@@ -25,7 +25,7 @@
 1. 确定性状态与门禁从 P1 开始独立实现，原包没有 Task、DAG、Agent 或 repo 锁。通用核心通过注册表获取领域处理器。项目锁身份须在多个 Project 指向同一 Git common-dir 时仍一致。
 2. 旧 runner 将启动失败、超时和非零退出都归为 fail。实测指定不存在的 Verilator 后 run 退出 1、phase=lint、reason=launch_error、工具版本与子进程 exit_code 均为空。P2 以 adapter 分别记录基础设施失败与证据不足，保留原始 run。Windows 的超时处理只终止直接子进程，P5 的 cancel 需额外验证进程树。
 3. 工作树分离与授权边界分别验证。旧运行器接受工程配置的构建参数、文件清单、运行文件和搜索路径。调用它之前应验证配置来源、路径和外部依赖授权。受管 Task 默认不运行新生成的任意脚本。
-4. 原包没有多阶段发现、独立角色、审核、恢复、项目记忆和集成交付。按[任务清单](Tasks.md)中的依赖顺序推进。阶段测试使用临时 repo，防止测试工作树成为用户工程的事实来源。
+4. 原包没有多阶段发现、独立角色、审核、恢复、项目记忆和集成交付。按[任务清单](../../plan.md)中的依赖顺序推进。阶段测试使用临时 repo，防止测试工作树成为用户工程的事实来源。
 5. `git check-ignore -v --no-index src/verilantern/core/models.py` 命中旧 `.gitignore:9:core`（core dump 规则）。P1 需允许该 Python 包并以 wheel 和暂存文件清单核验。
 
 ## Windows 验证

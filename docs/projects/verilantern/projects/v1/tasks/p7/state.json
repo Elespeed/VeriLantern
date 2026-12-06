@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_id": "p7",
+  "status": "pending_acceptance",
+  "updated_at": "2026-12-06",
+  "summary": "A01–A15 已审计。WSL 全套 179 项通过，时间尺度修正后 22 项定向测试通过。",
+  "remaining": [
+    "补齐 C03、C06、C07、C08 基准和两条单次完成的真实 Agent 任务。",
+    "验证 VCS 与独立 Questa 实机。"
+  ],
+  "implementation_commit": "bed34e3",
+  "evidence": [
+    "report.md"
+  ]
+}

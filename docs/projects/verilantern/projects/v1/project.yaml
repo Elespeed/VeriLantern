@@ -1,0 +1,16 @@
+schema_version: 1
+id: v1
+parent_id: verilantern
+title: VeriLantern V1
+subtitle: 逐步构建
+spec: design-spec.md
+plan: plan.md
+tasks:
+  - tasks/p0/task.yaml
+  - tasks/p1/task.yaml
+  - tasks/p2/task.yaml
+  - tasks/p3/task.yaml
+  - tasks/p4/task.yaml
+  - tasks/p5/task.yaml
+  - tasks/p6/task.yaml
+  - tasks/p7/task.yaml

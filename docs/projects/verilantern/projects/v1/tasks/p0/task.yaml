@@ -1,0 +1,9 @@
+schema_version: 1
+id: "p0"
+project_id: "v1"
+title: "基线与审计"
+depends_on: []
+initial_request: "核对源码、工具链、测试和 Git，记录旧 CLI 与未完成事项。"
+exit_criteria: "保存基线报告与原有测试结果，建立独立开发分支。"
+source: "../../design-spec.md#17-实施路线与建议提交"
+report: "report.md"

@@ -12,4 +12,4 @@ vl task review counter design --workspace "$ws" --requirements examples/tasks/co
 vl task report counter design --workspace "$ws"
 ```
 
-`design` 和 `review` 需要已登录的 Codex CLI。显式选择 trusted-local 时，模型处理冻结契约以及审核所需的授权证据。编译与仿真需要可用的 Verilator。此清单描述可以复现的执行入口，已执行的真实与夹具验收记录见[实施报告](../../docs/implementation/Acceptance.md)。
+`design` 和 `review` 需要已登录的 Codex CLI。显式选择 trusted-local 时，模型处理冻结契约以及审核所需的授权证据。编译与仿真需要可用的 Verilator。此清单描述可以复现的执行入口，已执行的真实与夹具验收记录见[实施报告](../../docs/projects/verilantern/projects/v1/tasks/p7/report.md)。

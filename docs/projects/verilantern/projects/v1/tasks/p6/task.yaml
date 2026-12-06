@@ -1,0 +1,9 @@
+schema_version: 1
+id: "p6"
+project_id: "v1"
+title: "独立审核与交付"
+depends_on: ["p5"]
+initial_request: "核对同版证据与审核结果，生成 TaskResult、报告、Project Memory，并支持显式集成。"
+exit_criteria: "verified 与 merged 区分，集成前检查目标分支，证据和审核可追溯。"
+source: "../../design-spec.md#17-实施路线与建议提交"
+report: "report.md"

@@ -1,0 +1,5 @@
+schema_version: 1
+id: verilantern
+title: VeriLantern 项目构建
+projects:
+  - projects/v1/project.yaml

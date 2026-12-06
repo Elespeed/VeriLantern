@@ -1,0 +1,9 @@
+schema_version: 1
+id: "p1"
+project_id: "v1"
+title: "通用最小核心"
+depends_on: ["p0"]
+initial_request: "实现 Workspace、Project、Task、计划验证、状态、锁和 FakeBackend。"
+exit_criteria: "Prompt fixture 生成合法计划、执行模拟节点并形成报告，旧 CLI 正常。"
+source: "../../design-spec.md#17-实施路线与建议提交"
+report: "report.md"

@@ -1,0 +1,9 @@
+schema_version: 1
+id: "p7"
+project_id: "v1"
+title: "逐项验收与实施报告"
+depends_on: ["p6"]
+initial_request: "执行基准和负例，验证商业工具接口、非 HDL fixture、wheel 安装，并审查 A01–A15。"
+exit_criteria: "逐项给出可追溯结果和缺口；全部 MUST 通过后关闭 V1。"
+source: "../../design-spec.md#17-实施路线与建议提交"
+report: "report.md"

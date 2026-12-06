@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "task_id": "p0",
+  "status": "completed",
+  "updated_at": "2026-12-06",
+  "summary": "真实 WSL 基线 15 项通过，ModelSim counter smoke 通过。",
+  "remaining": [],
+  "implementation_commit": "ff5b5fc",
+  "evidence": [
+    "report.md",
+    "P0-results.json"
+  ]
+}

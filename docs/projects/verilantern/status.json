@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "project_id": "verilantern",
+  "updated_at": "2026-12-06",
+  "status": "in_progress",
+  "child_projects": ["projects/v1/status.json"]
+}

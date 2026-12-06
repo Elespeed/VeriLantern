@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_id": "p5",
+  "status": "pending_acceptance",
+  "updated_at": "2026-12-06",
+  "summary": "真实角色输出分段重放修复公开 counter，原 seed 42 和额外回归通过。",
+  "remaining": [
+    "完成完整 Task 与 Debug 中断恢复。",
+    "验证 FIFO 指针缺陷并实测单次不中断修复闭环。"
+  ],
+  "implementation_commit": "fd11f01",
+  "evidence": [
+    "report.md"
+  ]
+}
