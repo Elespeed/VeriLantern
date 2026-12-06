@@ -1,0 +1,106 @@
+"""工作区与任务管理命令。"""
+import json
+import os
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+
+def add_commands(commands):
+    for group, actions in {
+        "workspace": ("init",),
+        "project": ("create", "status"),
+        "task": ("create", "edit", "plan", "run", "status", "report"),
+    }.items():
+        sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
+        for action in actions:
+            command = sub.add_parser(action)
+            if group == "workspace":
+                command.add_argument("path", type=Path)
+                continue
+            command.add_argument("project")
+            command.add_argument("--workspace", type=Path)
+            if group == "project":
+                if action == "create":
+                    command.add_argument("--repo", required=True, type=Path)
+                    command.add_argument("--domain", required=True)
+                    command.add_argument("--scope", action="append", required=True)
+                    command.add_argument("--base-ref")
+                continue
+            command.add_argument("task")
+            if action in ("create", "edit"):
+                command.add_argument("--prompt-file", help="Read UTF-8 prompt from file or - for stdin")
+            if action in ("plan", "run"):
+                command.add_argument("--backend", choices=("fake",), required=True,
+                                     help="Use the offline fixture backend")
+            if action == "plan":
+                command.add_argument("--replan", action="store_true")
+            if action == "status":
+                command.add_argument("--json", action="store_true")
+
+
+def _prompt(filename):
+    if filename == "-":
+        return sys.stdin.read()
+    return Path(filename).read_text(encoding="utf-8-sig") if filename else None
+
+
+def _edit(task, filename):
+    from .core.storage import safe_path, task_lock, write_text
+
+    path = safe_path(task, "prompt.md")
+    with task_lock(task):
+        text = _prompt(filename)
+        if text is None:
+            editor = os.environ.get("VISUAL") or os.environ.get("EDITOR")
+            argv = shlex.split(editor) if editor else ["notepad" if os.name == "nt" else "vi"]
+            if not argv or subprocess.run([*argv, str(path)]).returncode:
+                raise ValueError("Editor did not finish successfully")
+        else:
+            if not text.strip():
+                raise ValueError("Prompt is empty")
+            write_text(path, text)
+    return {"prompt": str(path)}
+
+
+def dispatch(args):
+    from .core import storage
+
+    code = 0
+    if args.command == "workspace":
+        result = {"workspace": str(storage.init_workspace(args.path))}
+    else:
+        workspace = storage.resolve_workspace(args.workspace)
+        if args.command == "project" and args.action == "create":
+            result = storage.create_project(workspace, args.project, args.repo, args.domain,
+                                            args.scope, args.base_ref)
+        else:
+            project = storage.load_project(workspace, args.project)
+            if args.command == "project":
+                result = project
+            elif args.action == "create":
+                text = _prompt(args.prompt_file)
+                directory = storage.create_task(workspace, args.project, args.task, text)
+                result = {"task": str(directory), "prompt": str(directory / "prompt.md")}
+            else:
+                from .core.engine import plan_task, run_task
+
+                task = storage.task_path(workspace, args.project, args.task)
+                if args.action == "plan":
+                    result = plan_task(task, project, replan=args.replan)
+                elif args.action == "run":
+                    result = run_task(task, project)
+                    code = {"failed": 1, "blocked": 3, "interrupted": 4}.get(result["status"], 0)
+                elif args.action == "edit":
+                    result = _edit(task, args.prompt_file)
+                elif args.action == "report":
+                    print(storage.safe_path(task, "reports/final.md").read_text(encoding="utf-8"))
+                    return 0
+                else:
+                    result = storage.read_doc(storage.safe_path(task, "state.json"))
+                    if not args.json:
+                        print(f"{args.project}/{args.task}  {result['status']}")
+                        return 0
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return code

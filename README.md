@@ -24,6 +24,27 @@ verilantern run bad_expectation --config examples/counter/verilantern.toml
 
 ## 接入已有工程
 
+### 工作区与任务
+
+安装后可用 `vl` 或 `verilantern`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。
+
+```sh
+export VERILANTERN_WORKSPACE="$(dirname "$PWD")/vl-workspace"
+vl workspace init "$VERILANTERN_WORKSPACE"
+vl project create counter --repo "$PWD" --domain digital_ic --scope examples/counter
+echo '审核 counter 的同步复位约定，并记录验收依据。' | vl task create counter review-reset --prompt-file -
+vl task plan counter review-reset --backend fake
+vl task run counter review-reset --backend fake
+vl task status counter review-reset --json
+vl task report counter review-reset
+```
+
+工作区解析优先使用命令的 `--workspace` 参数，然后使用 `VERILANTERN_WORKSPACE`，最后从当前目录向上查找。使用 `task edit` 编辑需求，也可用 `--prompt-file` 从文件或标准输入写入。修改已规划任务的 prompt 后，使用 `task plan ... --backend fake --replan` 冻结新版本。
+
+`fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](docs/implementation/Tasks.md)。
+
+### Verilator 工程配置
+
 将 `verilantern.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。
 
 ```toml

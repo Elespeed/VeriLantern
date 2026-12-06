@@ -7,4 +7,5 @@ build/
 dist/
 obj_dir/
 core
+!src/verilantern/core/
 core.*

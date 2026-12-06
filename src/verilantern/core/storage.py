@@ -1,0 +1,351 @@
+"""本地工作区、工程注册、任务目录与进程锁。"""
+
+from __future__ import annotations
+
+import errno
+import json
+import math
+import os
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+from contextlib import contextmanager
+from pathlib import Path, PureWindowsPath
+from typing import Iterator
+
+import yaml
+
+
+def _mapping(pairs):
+    mapping = {}
+    for key, value in pairs:
+        if not isinstance(key, str) or key in mapping:
+            raise ValueError(f"配置键重复或不是字符串: {key!r}")
+        mapping[key] = value
+    return mapping
+
+
+class _StrictLoader(yaml.SafeLoader):
+    def compose_node(self, parent, index):
+        if self.check_event(yaml.AliasEvent):
+            raise ValueError("配置不支持 YAML 别名")
+        return super().compose_node(parent, index)
+
+    def construct_mapping(self, node, deep=False):
+        return _mapping(self.construct_pairs(node, deep=deep))
+
+
+class _DocumentDumper(yaml.SafeDumper):
+    def ignore_aliases(self, data):
+        return True
+
+
+def _validate_value(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"配置键必须是字符串: {key!r}")
+            _validate_value(child)
+    elif isinstance(value, list):
+        for child in value:
+            _validate_value(child)
+    elif isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError("配置数值必须有限")
+    elif value is not None and not isinstance(value, (bool, int, str)):
+        raise ValueError(f"不支持的配置类型: {type(value).__name__}")
+
+
+def _invalid_number(value):
+    raise ValueError(f"无效 JSON 数值: {value}")
+
+
+def read_doc(path) -> dict:
+    path = Path(path)
+    try:
+        with path.open(encoding="utf-8") as stream:
+            if path.suffix == ".json":
+                data = json.load(stream, object_pairs_hook=_mapping, parse_constant=_invalid_number)
+            else:
+                data = yaml.load(stream, Loader=_StrictLoader)
+    except (OSError, UnicodeError, yaml.YAMLError, ValueError, RecursionError) as exc:
+        raise ValueError(f"无法读取 {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"配置必须是对象: {path}")
+    _validate_value(data)
+    return data
+
+
+def _sync_dir(path: Path):
+    if os.name != "nt":
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+
+
+def write_text(path: Path, contents: str):
+    path = Path(path)
+    fd, name = tempfile.mkstemp(prefix=".vl-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(contents)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, path)
+        _sync_dir(path.parent)
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
+def write_doc(path, data: dict):
+    path = Path(path)
+    if not isinstance(data, dict):
+        raise ValueError("配置必须是对象")
+    _validate_value(data)
+    if path.suffix == ".json":
+        contents = json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+    else:
+        contents = yaml.dump(data, Dumper=_DocumentDumper, allow_unicode=True, sort_keys=False)
+    write_text(path, contents)
+
+
+def _reparse(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    )
+
+
+def _reserved(component: str) -> bool:
+    return bool(re.fullmatch(r"CON|CONIN\$|CONOUT\$|PRN|AUX|NUL|(?:COM|LPT)[1-9¹²³]", component.split(".")[0].rstrip(" "), re.I))
+
+
+def safe_path(root, relative) -> Path:
+    if _reparse(Path(root)):
+        raise ValueError(f"禁止符号链接或重解析点: {root}")
+    root = Path(root).resolve(strict=True)
+    value = relative.as_posix() if isinstance(relative, Path) else os.fspath(relative)
+    windows = PureWindowsPath(value)
+    if not value or windows.anchor or "\x00" in value or "\\" in value:
+        raise ValueError(f"需要工作区相对路径: {value!r}")
+    current = root
+    for part in Path(value).parts:
+        if (part in ("..", "/") or part.casefold() == ".git" or ":" in part
+                or part.endswith((" ", ".")) or _reserved(part) or re.search(r'[<>"|?*\x00-\x1f]', part)):
+            raise ValueError(f"路径超出范围或使用保留名称: {value!r}")
+        current = current / part
+        if _reparse(current):
+            raise ValueError(f"禁止符号链接或重解析点: {current}")
+    return current
+
+
+def _id(value: str) -> str:
+    if (not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", value)
+            or _reserved(value)):
+        raise ValueError(f"无效标识符: {value!r}")
+    return value
+
+
+@contextmanager
+def _file_lock(path: Path):
+    with path.open("a+b") as stream:
+        stream.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EACCES, errno.EAGAIN) or getattr(exc, "winerror", None) == 33:
+                raise BlockingIOError(f"锁已被占用: {path}") from exc
+            raise
+        # 关闭最后一个句柄释放锁；保留同一文件以免竞争者锁住不同 inode。
+        yield
+
+
+def task_lock(task_dir):
+    return _file_lock(safe_path(task_dir, ".vl-task.lock"))
+
+
+def repo_lock(project: dict):
+    repo = project["repository"]
+    actual = _common_dir(Path(repo["path"]))
+    if actual != Path(repo["common_dir"]):
+        raise ValueError("Git common-dir 与注册信息不匹配")
+    return _file_lock(safe_path(actual, "verilantern-writer.lock"))
+
+
+@contextmanager
+def _new_directory(parent: Path, name: str) -> Iterator[Path]:
+    dest = safe_path(parent, _id(name))
+    with _file_lock(safe_path(parent, f".vl-create-{name}.lock")):
+        if dest.exists():
+            raise ValueError(f"目录已存在: {dest}")
+        staging = Path(tempfile.mkdtemp(prefix=".vl-new-", dir=parent))
+        try:
+            yield staging
+            staging.rename(dest)
+            _sync_dir(parent)
+        finally:
+            if staging.exists():
+                shutil.rmtree(staging)
+
+
+def _schema(doc, fields):
+    if (type(doc.get("schema_version")) is not int or doc.get("schema_version") != 1
+            or set(doc) != {"schema_version", *fields}):
+        raise ValueError("不支持的字段或 schema_version")
+
+
+def init_workspace(path) -> Path:
+    root = Path(path).expanduser().resolve()
+    root.mkdir(exist_ok=True, parents=True)
+    manifest = safe_path(root, "workspace.yaml")
+    with _file_lock(safe_path(root, ".vl-init.lock")):
+        if manifest.exists():
+            raise ValueError(f"工作区已存在: {root}")
+        for directory in ("config", "projects", "worktrees", "locks", "knowledge"):
+            safe_path(root, directory).mkdir(exist_ok=True)
+        write_doc(manifest, {"schema_version": 1})
+    return root
+
+
+def resolve_workspace(path=None) -> Path:
+    explicit = path if path is not None else os.environ.get("VERILANTERN_WORKSPACE")
+    if explicit is not None:
+        candidates = [Path(explicit).expanduser().resolve()]
+    else:
+        current = Path.cwd().resolve()
+        candidates = [current, *current.parents]
+    for root in candidates:
+        if root.is_dir():
+            manifest = safe_path(root, "workspace.yaml")
+            if manifest.is_file():
+                _schema(read_doc(manifest), set())
+                return root
+    raise ValueError("找不到 workspace.yaml，请指定 --workspace")
+
+
+def _git(repo: Path, *args, check=True) -> str:
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(repo), *args], text=True, encoding="utf-8",
+            errors="replace", capture_output=True, timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise ValueError(f"无法执行 git: {exc}") from exc
+    if result.returncode:
+        if not check:
+            return ""
+        raise ValueError(result.stderr.strip() or f"Git 查询失败: {args[0]}")
+    return result.stdout.strip()
+
+
+def _common_dir(repo: Path) -> Path:
+    if Path(_git(repo, "rev-parse", "--show-toplevel")).resolve() != repo:
+        raise ValueError("repo 必须指向 Git 工作树根目录")
+    return (repo / _git(repo, "rev-parse", "--git-common-dir")).resolve(strict=True)
+
+
+def _validate_ref(repo, ref):
+    if not isinstance(ref, str) or not ref or ref.startswith("-"):
+        raise ValueError("无效 Git base_ref")
+    if re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", ref) or ref == "HEAD":
+        return
+    _git(repo, "check-ref-format", "--allow-onelevel", ref)
+
+
+def _scope(repo, scopes):
+    if not isinstance(scopes, (list, tuple)) or not scopes:
+        raise ValueError("至少需要一个授权 scope")
+    names = []
+    for item in scopes:
+        if not isinstance(item, str):
+            raise ValueError("scope 必须是相对路径字符串")
+        value = safe_path(repo, item).relative_to(repo).as_posix()
+        if value in names:
+            raise ValueError(f"重复 scope: {value}")
+        names.append(value)
+    return names
+
+
+def create_project(ws, id, repo, domain, scopes, base_ref=None) -> dict:
+    ws = resolve_workspace(ws)
+    _id(id)
+    _id(domain)
+    repo = Path(repo).expanduser().resolve()
+    if ws.is_relative_to(repo) or repo.is_relative_to(ws):
+        raise ValueError("被管理的仓库与工作区必须分开")
+    common = _common_dir(repo)
+    if base_ref is None:
+        base_ref = _git(repo, "symbolic-ref", "--short", "HEAD", check=False) or _git(repo, "rev-parse", "HEAD")
+    _validate_ref(repo, base_ref)
+    commit = _git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
+    scope = _scope(repo, scopes)
+    doc = {
+        "schema_version": 1, "id": id, "domain": domain,
+        "repository": {"path": str(repo), "base_ref": base_ref, "base_commit": commit, "common_dir": str(common)},
+        "scope": {"read": scope, "write": list(scope)},
+    }
+    with _new_directory(safe_path(ws, "projects"), id) as directory:
+        (directory / "tasks").mkdir()
+        (directory / "memory").mkdir()
+        write_doc(directory / "project.yaml", doc)
+    return doc
+
+
+def load_project(ws, id) -> dict:
+    ws = resolve_workspace(ws)
+    doc = read_doc(safe_path(ws, f"projects/{_id(id)}/project.yaml"))
+    _schema(doc, {"id", "domain", "repository", "scope"})
+    if doc["id"] != id:
+        raise ValueError("工程 ID 与目录不匹配")
+    _id(doc["domain"])
+    metadata = doc["repository"]
+    if (not isinstance(metadata, dict) or set(metadata) != {"path", "base_ref", "base_commit", "common_dir"}
+            or not all(isinstance(value, str) for value in metadata.values())):
+        raise ValueError("无效 repository 配置")
+    repo = Path(metadata["path"])
+    if (not repo.is_absolute() or repo != repo.resolve() or ws.is_relative_to(repo)
+            or repo.is_relative_to(ws) or _common_dir(repo) != Path(metadata["common_dir"])):
+        raise ValueError("Git 仓库身份或路径不符")
+    _validate_ref(repo, metadata["base_ref"])
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", metadata["base_commit"]):
+        raise ValueError("无效 base_commit")
+    _git(repo, "cat-file", "-e", f"{metadata['base_commit']}^{{commit}}")
+    if not isinstance(doc["scope"], dict) or set(doc["scope"]) != {"read", "write"}:
+        raise ValueError("无效 scope 配置")
+    for entries in doc["scope"].values():
+        _scope(repo, entries)
+    return doc
+
+
+def create_task(ws, project_id, task_id, prompt=None) -> Path:
+    ws = resolve_workspace(ws)
+    load_project(ws, project_id)
+    tasks = safe_path(ws, f"projects/{project_id}/tasks")
+    if prompt is not None and (not isinstance(prompt, str) or not prompt.strip()):
+        raise ValueError("prompt 必须是非空文本")
+    with _new_directory(tasks, task_id) as directory:
+        write_text(directory / "prompt.md", prompt if prompt is not None else "# 任务目标\n\n请填写目标、约束与验收条件。\n")
+        write_doc(directory / "state.json", {
+            "schema_version": 1, "task_id": task_id, "revision": 0, "status": "created", "nodes": {},
+        })
+    return tasks / task_id
+
+
+def task_path(ws, project_id, task_id) -> Path:
+    ws = resolve_workspace(ws)
+    path = safe_path(ws, f"projects/{_id(project_id)}/tasks/{_id(task_id)}")
+    if not path.is_dir():
+        raise ValueError(f"任务不存在: {task_id}")
+    return path

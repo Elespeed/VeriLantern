@@ -36,12 +36,22 @@ def _parser() -> argparse.ArgumentParser:
     wave.add_argument("--end", type=int, required=True)
     wave.add_argument("--limit", type=int, default=30)
 
+    from .task_cli import add_commands
+    add_commands(commands)
+
     return parser
 
 
 def main() -> int:
     args = _parser().parse_args()
     try:
+        if args.command in {"workspace", "project", "task"}:
+            from .task_cli import dispatch
+            try:
+                return dispatch(args)
+            except BlockingIOError as error:
+                print(f"verilantern: {error}", file=sys.stderr)
+                return 3
         if args.command == "run":
             target = load_target(args.config, args.target)
             root = args.output_root or (target.root / ".verilantern" / "runs")
