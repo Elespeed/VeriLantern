@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "task_id": "runtime-software-domain",
+  "status": "planned",
+  "updated_at": "2026-12-06",
+  "remaining": [
+    "从注册工具真实执行测试，缺工具、失败、超时或证据失效时关闭验收门禁。"
+  ],
+  "evidence": []
+}

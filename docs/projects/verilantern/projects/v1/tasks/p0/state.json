@@ -8,6 +8,6 @@
   "implementation_commit": "ff5b5fc",
   "evidence": [
     "report.md",
-    "P0-results.json"
+    "evidence/P0-results.json"
   ]
 }

@@ -1,4 +1,5 @@
-# 项目文档
+# VeriLantern 工程文档
 
-- [VeriLantern 项目构建](projects/verilantern/README.md)
-- [项目与任务记录模板](templates/project-task.md)
+- [VeriLantern Development](projects/verilantern/README.md) · [V1 — Engineering Framework](projects/verilantern/projects/v1/README.md)
+- [项目模板](templates/project/README.md) · [任务模板](templates/task/README.md)
+- [工程 Skill](../skills/verilantern-engineering/SKILL.md) · [软件 Skill](../skills/verilantern-software/SKILL.md) · [IC Skill](../skills/verilantern-ic/SKILL.md) · [Debug Skill](../skills/verilantern-debug/SKILL.md)

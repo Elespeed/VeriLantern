@@ -1,0 +1,101 @@
+schema_version: 1
+kind: documentation-project-plan
+project_id: v1
+source: prompt.md#17-实施路线与建议提交
+acceptance_spec: spec/acceptance.md
+milestones:
+- id: p0
+  task: tasks/p0/task.yaml
+  depends_on: []
+  acceptance:
+  - A01
+  - A06
+  - A15
+  mapping_note: 基线
+- id: p1
+  task: tasks/p1/task.yaml
+  depends_on:
+  - p0
+  acceptance:
+  - A02
+  - A03
+  - A08
+  - A13
+  - A14
+- id: p2
+  task: tasks/p2/task.yaml
+  depends_on:
+  - p1
+  acceptance:
+  - A01
+  - A03
+  - A06
+  - A08
+  - A10
+  - A15
+- id: p3
+  task: tasks/p3/task.yaml
+  depends_on:
+  - p2
+  acceptance:
+  - A02
+  - A04
+  - A05
+  - A12
+  - A14
+- id: p4
+  task: tasks/p4/task.yaml
+  depends_on:
+  - p3
+  acceptance:
+  - A04
+  - A05
+  - A06
+  - A08
+  - A10
+- id: p5
+  task: tasks/p5/task.yaml
+  depends_on:
+  - p4
+  acceptance:
+  - A07
+  - A08
+  - A09
+  - A10
+- id: p6
+  task: tasks/p6/task.yaml
+  depends_on:
+  - p5
+  acceptance:
+  - A05
+  - A08
+  - A10
+  - A11
+  - A15
+- id: p7
+  task: tasks/p7/task.yaml
+  depends_on:
+  - p6
+  acceptance:
+  - A01
+  - A02
+  - A03
+  - A04
+  - A05
+  - A06
+  - A07
+  - A08
+  - A09
+  - A10
+  - A11
+  - A12
+  - A13
+  - A14
+  - A15
+maintenance_tasks:
+- tasks/self-hosting-refactor/task.yaml
+review_rules:
+- 记录每个里程碑的测试命令、环境、结果、审核意见和可定位证据。
+- 复核暂存差异、用户工作树和预期提交父节点。
+- 新协议或兼容例外记录原因、影响和验证方法。
+- P7 按最终固定版本复核全部 MUST。

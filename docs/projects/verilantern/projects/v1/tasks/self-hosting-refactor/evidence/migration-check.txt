@@ -1,0 +1,7 @@
+V1 prompt SHA-256: 888c018ca9d15d35ccee90d294367256bc39e35145fe7af5867290f08fac78bc
+P0–P7 states, reports, dependency graph, commit references and A01–A15 mappings verified.
+211 local Markdown refs and 116 structured refs verified.
+External P0 archive: 26 files match their recorded SHA-256.
+Current request is byte-identical to the recorded user message. SHA-256: ff6fb51996a1c9ff4777c5cc3ff01e5e0f3d92c9b77e45588bd0448c98804777
+Runtime rejects documentation Project, TaskSpec and Node plan; valid fixture plan is accepted.
+Both new Skills pass skill-creator quick_validate.py.

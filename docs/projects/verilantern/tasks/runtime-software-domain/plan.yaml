@@ -1,0 +1,13 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: runtime-software-domain
+nodes:
+  - id: design
+    depends_on: []
+    objective: 确定接口、授权边界和验收场景。
+  - id: implementation
+    depends_on: [design]
+    objective: 设计 Python 测试、命令注册、角色上下文和证据校验的运行时接口。
+  - id: acceptance
+    depends_on: [implementation]
+    gate: 从注册工具真实执行测试，缺工具、失败、超时或证据失效时关闭验收门禁。

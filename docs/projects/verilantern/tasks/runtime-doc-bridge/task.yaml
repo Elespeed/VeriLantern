@@ -1,0 +1,14 @@
+schema_version: 1
+kind: documentation-task
+id: runtime-doc-bridge
+project_id: verilantern
+title: 文档任务导入与项目映射
+depends_on: []
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+report: report.md
+objectives:
+  - 明确平铺注册 ID 与父子项目的映射，绑定授权范围和 Git 源提交，生成经运行时校验的任务。
+exit_criteria:
+  - 对隔离 Workspace 实测导入、重复导入、版本冲突和证据回链。

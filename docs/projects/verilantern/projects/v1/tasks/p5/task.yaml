@@ -1,9 +1,14 @@
 schema_version: 1
-id: "p5"
-project_id: "v1"
-title: "故障修复与恢复"
-depends_on: ["p4"]
-initial_request: "同参数复现与有界修复，保护既有 oracle，执行回归、恢复、失效检查和取消。"
-exit_criteria: "注入故障被识别和修复，恢复、中断和防重复提交均有可复验证据。"
-source: "../../design-spec.md#17-实施路线与建议提交"
-report: "report.md"
+id: p5
+project_id: v1
+title: 故障修复与恢复
+depends_on:
+- p4
+exit_criteria: 注入故障被识别和修复，恢复、中断和防重复提交均有可复验证据。
+report: report.md
+kind: documentation-task
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+source: ../../prompt.md#17-实施路线与建议提交
+objective: failure classification、有界修复、回归、依赖失效、resume、--from

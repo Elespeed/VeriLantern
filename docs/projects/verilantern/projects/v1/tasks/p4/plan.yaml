@@ -1,0 +1,12 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p4
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 冻结带需求 ID 的规范和 oracle；Design、Verification 从同一接口在独立 worktree 产出和审查变更；确定顺序集成；为 VCS/ModelSim/Questa 实现可信注册命令、受限参数模板、输入校验、结果解析与运行许可探测；支持创建、复用、扩展和混合阶段；执行
+    counter、FIFO、UVM 并验证有效比较
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: counter/FIFO 端到端，UVM 能力检测及真实环境测试

@@ -1,5 +1,13 @@
 schema_version: 1
+kind: documentation-project
 id: verilantern
-title: VeriLantern 项目构建
+title: VeriLantern Development
+scope: VeriLantern 的开发、维护、架构升级与性能优化
+prompt: prompt.md
+status: status.json
 projects:
-  - projects/v1/project.yaml
+- projects/v1/project.yaml
+tasks:
+- tasks/runtime-doc-bridge/task.yaml
+- tasks/runtime-software-domain/task.yaml
+- tasks/runtime-self-hosting-pilot/task.yaml

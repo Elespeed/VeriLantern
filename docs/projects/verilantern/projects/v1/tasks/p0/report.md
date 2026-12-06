@@ -25,7 +25,7 @@
 1. 确定性状态与门禁从 P1 开始独立实现，原包没有 Task、DAG、Agent 或 repo 锁。通用核心通过注册表获取领域处理器。项目锁身份须在多个 Project 指向同一 Git common-dir 时仍一致。
 2. 旧 runner 将启动失败、超时和非零退出都归为 fail。实测指定不存在的 Verilator 后 run 退出 1、phase=lint、reason=launch_error、工具版本与子进程 exit_code 均为空。P2 以 adapter 分别记录基础设施失败与证据不足，保留原始 run。Windows 的超时处理只终止直接子进程，P5 的 cancel 需额外验证进程树。
 3. 工作树分离与授权边界分别验证。旧运行器接受工程配置的构建参数、文件清单、运行文件和搜索路径。调用它之前应验证配置来源、路径和外部依赖授权。受管 Task 默认不运行新生成的任意脚本。
-4. 原包没有多阶段发现、独立角色、审核、恢复、项目记忆和集成交付。按[任务清单](../../plan.md)中的依赖顺序推进。阶段测试使用临时 repo，防止测试工作树成为用户工程的事实来源。
+4. 原包没有多阶段发现、独立角色、审核、恢复、项目记忆和集成交付。按[任务清单](../../plan.yaml)中的依赖顺序推进。阶段测试使用临时 repo，防止测试工作树成为用户工程的事实来源。
 5. `git check-ignore -v --no-index src/verilantern/core/models.py` 命中旧 `.gitignore:9:core`（core dump 规则）。P1 需允许该 Python 包并以 wheel 和暂存文件清单核验。
 
 ## Windows 验证
@@ -59,7 +59,7 @@ python3 -m pytest -ra -vv --basetemp="$audit_dir/runs" --junitxml="$audit_dir/ju
 make -f make/verilantern.mk TB=lint VERILANTERN='python3 -m verilantern' VERILANTERN_CONFIG=examples/counter/verilantern.toml run-batch
 ```
 
-[实测索引](P0-results.json)记录每个 run、verdict、版本与文件哈希。本开发工作树的 `.verilantern/evidence/p0/` 保存了复核过的原始日志、结果、VCD、JUnit、清单。二进制构建产物留在临时 clone 中。审计记录由独立测试、源码审阅和工具探测三项分工汇总；主线复核了哈希、schema、JUnit 计数与原工作树状态。
+[实测索引](evidence/P0-results.json)记录每个 run、verdict、版本与文件哈希。本开发工作树的 `.verilantern/evidence/p0/` 保存了复核过的原始日志、结果、VCD、JUnit、清单。二进制构建产物留在临时 clone 中。审计记录由独立测试、源码审阅和工具探测三项分工汇总；主线复核了哈希、schema、JUnit 计数与原工作树状态。
 
 Windows 原生 ModelSim SE-64 2020.4 运行原 counter 成功。默认库映射触发 vlog-17，在空临时目录用独立 modelsim.ini 可复现。下列命令在该临时目录执行，repo 变量指向基线 checkout。模拟在 40 ns 到达 PASS，日志第 20 行记录标记，第 24 行记录 0 errors / 0 warnings。归档 modelsim.log 的 SHA-256 为 892011782e55ebc5d7f1ffbfa45cfb1277f9709a6a6422f2779638713331b678。
 

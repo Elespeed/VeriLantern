@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "task_id": "self-hosting-refactor",
+  "status": "pending_acceptance",
+  "updated_at": "2026-12-06",
+  "initial_state": {
+    "status": "running",
+    "recorded_on": "2026-12-06"
+  },
+  "remaining": [
+    "由未参与实施的审核者复核迁移与证据。"
+  ],
+  "evidence": [
+    "report.md",
+    "evidence/migration-check.txt",
+    "evidence/cli-pytest.txt",
+    "evidence/windows-pytest.txt"
+  ]
+}

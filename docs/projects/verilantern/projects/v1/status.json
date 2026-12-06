@@ -2,8 +2,18 @@
   "schema_version": 1,
   "project_id": "v1",
   "updated_at": "2026-12-06",
-  "status": "in_progress",
-  "current_phase": "p7",
-  "task_counts": {"total": 8, "completed": 4, "pending_acceptance": 4},
-  "acceptance_report": "tasks/p7/report.md"
+  "acceptance_report": "tasks/p7/report.md",
+  "milestone_states": [
+    "tasks/p0/state.json",
+    "tasks/p1/state.json",
+    "tasks/p2/state.json",
+    "tasks/p3/state.json",
+    "tasks/p4/state.json",
+    "tasks/p5/state.json",
+    "tasks/p6/state.json",
+    "tasks/p7/state.json"
+  ],
+  "maintenance_states": [
+    "tasks/self-hosting-refactor/state.json"
+  ]
 }

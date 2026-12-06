@@ -1,0 +1,19 @@
+Python 3.10.12
+Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125
+usage: verilantern [-h] {run,inspect,signals,wave,workspace,project,task} ...
+
+Run Verilator and collect RTL debugging evidence.
+
+positional arguments:
+  {run,inspect,signals,wave,workspace,project,task}
+    run                 Build and run a configured target
+    inspect             Read the structured result of a run
+    signals             List VCD signals without reading changes
+    wave                Query one signal over a bounded VCD tick range
+
+options:
+  -h, --help            show this help message and exit
+........................................................................ [ 40%]
+........................................................................ [ 80%]
+...................................                                      [100%]
+179 passed in 490.03s (0:08:10)

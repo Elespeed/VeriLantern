@@ -1,0 +1,13 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: runtime-self-hosting-pilot
+nodes:
+  - id: design
+    depends_on: []
+    objective: 确定接口、授权边界和验收场景。
+  - id: implementation
+    depends_on: [design]
+    objective: 选择一个有独立验收标准的真实软件任务，在外部 Workspace 内调度自身仓库的工作。
+  - id: acceptance
+    depends_on: [implementation]
+    gate: 核查测试、独立审核、源版本和可审查提交，交付保留显式集成授权。

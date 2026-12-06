@@ -1,16 +1,26 @@
 schema_version: 1
 id: v1
 parent_id: verilantern
-title: VeriLantern V1
-subtitle: 逐步构建
-spec: design-spec.md
-plan: plan.md
+title: V1 — Engineering Framework
+spec:
+- spec/requirements.md
+- spec/architecture.md
+- spec/protocols.md
+- spec/acceptance.md
+- spec/runtime-compatibility.md
+plan: plan.yaml
 tasks:
-  - tasks/p0/task.yaml
-  - tasks/p1/task.yaml
-  - tasks/p2/task.yaml
-  - tasks/p3/task.yaml
-  - tasks/p4/task.yaml
-  - tasks/p5/task.yaml
-  - tasks/p6/task.yaml
-  - tasks/p7/task.yaml
+- tasks/p0/task.yaml
+- tasks/p1/task.yaml
+- tasks/p2/task.yaml
+- tasks/p3/task.yaml
+- tasks/p4/task.yaml
+- tasks/p5/task.yaml
+- tasks/p6/task.yaml
+- tasks/p7/task.yaml
+- tasks/self-hosting-refactor/task.yaml
+kind: documentation-project
+scope: 通用工程框架与首个数字 IC 领域的实现、验证和交付
+prompt: prompt.md
+status: status.json
+memory: memory/accepted-facts.jsonl

@@ -1,9 +1,14 @@
 schema_version: 1
-id: "p4"
-project_id: "v1"
-title: "从零设计与混合验证"
-depends_on: ["p3"]
-initial_request: "冻结公共契约，隔离 Design 与 Verification，串行集成并执行普通 TB、UVM 与注册商业工具。"
-exit_criteria: "counter/FIFO 的设计纵向链路可执行，实测 UVM 并区分工具支持。"
-source: "../../design-spec.md#17-实施路线与建议提交"
-report: "report.md"
+id: p4
+project_id: v1
+title: 从零设计与混合验证
+depends_on:
+- p3
+exit_criteria: counter/FIFO 的设计纵向链路可执行，实测 UVM 并区分工具支持。
+report: report.md
+kind: documentation-task
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+source: ../../prompt.md#17-实施路线与建议提交
+objective: 冻结 Spec、RTL 与 Verification 独立、普通 TB/UVM、混合 stage、集成

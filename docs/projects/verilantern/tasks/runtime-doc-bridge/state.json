@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "task_id": "runtime-doc-bridge",
+  "status": "planned",
+  "updated_at": "2026-12-06",
+  "remaining": [
+    "对隔离 Workspace 实测导入、重复导入、版本冲突和证据回链。"
+  ],
+  "evidence": []
+}

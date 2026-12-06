@@ -1,9 +1,14 @@
 schema_version: 1
-id: "p2"
-project_id: "v1"
-title: "Git 与真实 Verilator"
-depends_on: ["p1"]
-initial_request: "隔离任务工作树，验证路径及冻结策略，记录源码、配置与日志的版本证据。"
-exit_criteria: "真实 counter 通过，确认 fail、unknown、缺工具与越权的分类。"
-source: "../../design-spec.md#17-实施路线与建议提交"
-report: "report.md"
+id: p2
+project_id: v1
+title: Git 与真实 Verilator
+depends_on:
+- p1
+exit_criteria: 真实 counter 通过，确认 fail、unknown、缺工具与越权的分类。
+report: report.md
+kind: documentation-task
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+source: ../../prompt.md#17-实施路线与建议提交
+objective: worktree、diff policy、commit、provenance、Verilator adapter

@@ -1,0 +1,17 @@
+ssss.sss.s.s.......sss.ssssss........................................... [ 40%]
+........................................................................ [ 80%]
+...................................                                      [100%]
+=========================== short test summary info ===========================
+SKIPPED [2] tests\integration\test_debug_loop.py:15: Verilator is unavailable
+SKIPPED [2] tests\integration\test_design.py:14: Verilator is unavailable
+SKIPPED [3] tests\integration\test_evaluate.py:57: Verilator is unavailable
+SKIPPED [1] tests\integration\test_evaluate.py:76: Verilator is unavailable
+SKIPPED [1] tests\integration\test_evaluate.py:124: Verilator is unavailable
+SKIPPED [2] tests\integration\test_evaluate.py:190: Verilator or UVM is unavailable
+SKIPPED [1] tests\integration\test_mixed_matrix.py:15: Verilator and UVM_HOME are required
+SKIPPED [1] tests\integration\test_run.py:38: Verilator is unavailable
+SKIPPED [1] tests\integration\test_run.py:50: Verilator is unavailable
+SKIPPED [1] tests\integration\test_run.py:56: Verilator is unavailable
+SKIPPED [1] tests\integration\test_run.py:62: Verilator is unavailable
+SKIPPED [2] tests\integration\test_run.py:73: Set UVM_HOME to run UVM integration
+161 passed, 18 skipped in 114.90s (0:01:54)

@@ -1,3 +1,3 @@
-# VeriLantern V1 设计规范
+# V1 实施规范已迁移
 
-阅读迁移后的完整[设计规范](projects/verilantern/projects/v1/design-spec.md)。
+[原始实施输入](projects/verilantern/projects/v1/prompt.md) · [现行规范索引](projects/verilantern/projects/v1/README.md)

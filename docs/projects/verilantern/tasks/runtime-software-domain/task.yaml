@@ -1,0 +1,14 @@
+schema_version: 1
+kind: documentation-task
+id: runtime-software-domain
+project_id: verilantern
+title: 软件工程运行时领域包
+depends_on: []
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+report: report.md
+objectives:
+  - 设计 Python 测试、命令注册、角色上下文和证据校验的运行时接口。
+exit_criteria:
+  - 从注册工具真实执行测试，缺工具、失败、超时或证据失效时关闭验收门禁。

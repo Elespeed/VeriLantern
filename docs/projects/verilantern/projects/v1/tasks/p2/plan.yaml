@@ -1,0 +1,12 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p2
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 按 common-dir 锁定 repo；隔离 checkout、策略与明确暂存、Git intent；绑定版本、输入及日志摘要；封装原 Verilator runner；真实运行已有 counter，区分失败、超时、缺工具和
+    unknown
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: 已有 counter 通过真实 run；失败/unknown 分类正确；越权被拒

@@ -1,3 +1,3 @@
 # V1 开发任务已迁移
 
-参阅 [V1 逐步构建的任务与状态](../projects/verilantern/projects/v1/README.md)。
+[项目计划与验收映射](../projects/verilantern/projects/v1/plan.yaml) · [任务状态和报告](../projects/verilantern/projects/v1/README.md)
