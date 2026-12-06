@@ -126,3 +126,100 @@ def test_clean_rejects_paths_hidden_from_status(project):
         (root / "src" / "oracle.txt").write_text("hidden", encoding="utf-8")
         with pytest.raises(ValueError, match="假定未修改"):
             git.assert_clean(root)
+
+
+def _role_candidate(workspace, config, role, base, path, content):
+    root = git.create_role_worktree(workspace, config, "one", role, "a001", base_commit=base)
+    assert git.revision(root)["commit"] == base
+    if content is None:
+        (root / path).unlink()
+    else:
+        (root / path).parent.mkdir(parents=True, exist_ok=True)
+        (root / path).write_text(content, encoding="utf-8")
+    commit = git.commit_candidate(root, config, [path], f"feat(demo): {role}", expected_head=base)
+    return root, {"role": role, "attempt_id": "a001", "commit": commit, "allowed_paths": [path]}
+
+
+def test_role_parallel_snapshots_and_ordered_integration(project):
+    ws, config, repo = project
+    with repo_lock(config):
+        integration = git.create_integration(ws, config, "one")
+        base = git.revision(integration)["commit"]
+        design, d = _role_candidate(ws, config, "design", base, "src/[a].txt", None)
+        verification, v = _role_candidate(ws, config, "verification", base, "src/tb.txt", "oracle")
+        assert (verification / "src/[a].txt").is_file()
+        assert not (design / "src/tb.txt").exists()
+        assert not (integration / "src/tb.txt").exists()
+        result = git.integrate_candidates(integration, config, "one", [d, v],
+                                          base_commit=base, expected_head=base)
+        assert git.integrate_candidates(integration, config, "one", [d, v],
+                                        base_commit=base, expected_head=base) == result
+    assert result["status"] == "integrated"
+    assert [item["candidate_commit"] for item in result["applied"]] == [d["commit"], v["commit"]]
+    assert git.revision(integration) == {name: result[name] for name in ("commit", "tree")}
+    assert not (integration / "src/[a].txt").exists()
+    assert (integration / "src/tb.txt").read_text(encoding="utf-8") == "oracle"
+    assert command(repo, "rev-parse", "HEAD") == base
+    assert not (repo / "src/tb.txt").exists()
+    assert git.revision(design)["commit"] == d["commit"]
+
+
+def test_conflict_does_not_move_integration_or_role_refs(project):
+    ws, config, repo = project
+    with repo_lock(config):
+        integration = git.create_integration(ws, config, "one")
+        base = git.revision(integration)["commit"]
+        design, d = _role_candidate(ws, config, "design", base, "src/[a].txt", "first")
+        verification, v = _role_candidate(ws, config, "verification", base, "src/[a].txt", "second")
+        result = git.integrate_candidates(integration, config, "one", [d, v],
+                                          base_commit=base, expected_head=base)
+        assert git.integrate_candidates(integration, config, "one", [d, v],
+                                        base_commit=base, expected_head=base) == result
+    assert result["status"] == "conflict"
+    assert result["conflicts"] == ["src/[a].txt"]
+    assert [item["candidate_commit"] for item in result["candidates"]] == [d["commit"], v["commit"]]
+    assert git.revision(integration)["commit"] == base
+    assert git.revision(design)["commit"] == d["commit"]
+    assert git.revision(verification)["commit"] == v["commit"]
+    assert command(repo, "rev-parse", "HEAD") == base
+
+
+def test_integration_rejects_unbound_commit_and_frozen_path(project):
+    ws, config, _ = project
+    with repo_lock(config):
+        integration = git.create_integration(ws, config, "one")
+        base = git.revision(integration)["commit"]
+        _, d = _role_candidate(ws, config, "design", base, "src/[a].txt", "candidate")
+        with pytest.raises(ValueError, match="角色分支"):
+            git.integrate_candidates(integration, config, "one", [{**d, "commit": base}],
+                                     base_commit=base, expected_head=base)
+        with pytest.raises(ValueError, match="冻结路径"):
+            git.integrate_candidates(integration, config, "one", [{**d, "frozen_paths": ["src/[a].txt"]}],
+                                     base_commit=base, expected_head=base)
+        assert git.revision(integration)["commit"] == base
+
+
+def test_role_integration_recovers_after_checkout(project, monkeypatch):
+    ws, config, _ = project
+    with repo_lock(config):
+        integration = git.create_integration(ws, config, "one")
+        base = git.revision(integration)["commit"]
+        _, d = _role_candidate(ws, config, "design", base, "src/[a].txt", "candidate")
+        original = git._git
+
+        def refuse_ref_update(root, *argv, **kwargs):
+            if argv[0] == "update-ref":
+                raise ValueError("interrupt after checkout")
+            return original(root, *argv, **kwargs)
+
+        with monkeypatch.context() as local:
+            local.setattr(git, "_git", refuse_ref_update)
+            with pytest.raises(ValueError, match="interrupt after checkout"):
+                git.integrate_candidates(integration, config, "one", [d],
+                                         base_commit=base, expected_head=base)
+        assert git.revision(integration)["commit"] == base
+        assert (integration / "src/[a].txt").read_text(encoding="utf-8") == "candidate"
+        result = git.integrate_candidates(integration, config, "one", [d],
+                                          base_commit=base, expected_head=base)
+    assert result["status"] == "integrated"
+    git.assert_clean(integration)

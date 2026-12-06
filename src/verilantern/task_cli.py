@@ -11,7 +11,7 @@ def add_commands(commands):
     for group, actions in {
         "workspace": ("init",),
         "project": ("create", "status", "scan"),
-        "task": ("create", "edit", "plan", "run", "status", "report", "evaluate"),
+        "task": ("create", "edit", "plan", "run", "status", "report", "evaluate", "design", "verify"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
@@ -41,10 +41,22 @@ def add_commands(commands):
                 command.add_argument("--codex", default="codex")
             if action == "status":
                 command.add_argument("--json", action="store_true")
+            if action == "design":
+                command.add_argument("--contract", required=True, type=Path)
+                command.add_argument("--codex", default="codex")
+                command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--trusted-local", action="store_true", required=True)
+            if action == "verify":
+                command.add_argument("--matrix", required=True, type=Path)
+                command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--external-read", type=Path, action="append", default=[])
+                command.add_argument("--trusted-local", action="store_true", required=True)
             if action == "evaluate":
                 command.add_argument("--config", required=True, help="Repository-relative TOML file")
                 command.add_argument("--target", required=True)
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--external-read", type=Path, action="append", default=[],
+                                     help="Authorize a local external dependency directory")
                 command.add_argument("--trusted-local", action="store_true", required=True,
                                      help="Authorize running trusted local HDL and simulator")
 
@@ -104,12 +116,31 @@ def dispatch(args):
                 from .core.engine import plan_task, run_task
 
                 task = storage.task_path(workspace, args.project, args.task)
-                if args.action == "evaluate":
+                if args.action == "verify":
+                    if project["domain"] != "digital_ic":
+                        raise ValueError("验证矩阵需要 digital_ic 工程")
+                    from .domains.digital_ic.matrix import run_matrix
+
+                    result = run_matrix(workspace, task, project, storage.read_doc(args.matrix),
+                                        executable=args.verilator, external_read=args.external_read,
+                                        trusted_local=args.trusted_local)
+                    code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3}[result["status"]]
+                elif args.action == "design":
+                    if project["domain"] != "digital_ic":
+                        raise ValueError("设计入口需要 digital_ic 工程")
+                    from .domains.digital_ic.construction import design_task
+
+                    result = design_task(workspace, task, project, storage.read_doc(args.contract),
+                                         executable=args.codex, verilator=args.verilator,
+                                         trusted_local=args.trusted_local)
+                    code = {"evaluated": 0, "fail": 1}.get(result["status"], 3)
+                elif args.action == "evaluate":
                     if project["domain"] != "digital_ic":
                         raise ValueError("评价入口需要 digital_ic 工程")
                     from .domains.digital_ic.verilator import evaluate
 
-                    result = evaluate(workspace, task, project, args.config, args.target, args.verilator)
+                    result = evaluate(workspace, task, project, args.config, args.target, args.verilator,
+                                      external_read=args.external_read)
                     code = {"pass": 0, "fail": 1, "blocked": 3, "unknown": 3}[result["verdict"]]
                 elif args.action == "plan":
                     if args.backend == "codex":
@@ -141,6 +172,10 @@ def dispatch(args):
                             key: latest[key] for key in ("status", "revision", "archive")
                         }
                         suffix = f"  Codex: {latest['status']}"
+                    design = storage.safe_path(task, "design/status.json")
+                    if design.is_file():
+                        result["design"] = storage.read_doc(design)
+                        suffix += f"  Design: {result['design']['status']}"
                     if not args.json:
                         print(f"{args.project}/{args.task}  {result['status']}{suffix}")
                         return 0
