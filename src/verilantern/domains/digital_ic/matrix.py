@@ -110,7 +110,7 @@ def cancel_matrix(task):
 
 
 def run_matrix(workspace, task, project, matrix, *, executable, external_read=(), trusted_local=False,
-               resume=False, from_stage=None):
+               resume=False, from_stage=None, expected_prompt_sha=None, expected_base=None):
     stages = _ordered(matrix)
     if not trusted_local:
         raise ValueError("验证矩阵需要显式授权 trusted-local")
@@ -118,12 +118,16 @@ def run_matrix(workspace, task, project, matrix, *, executable, external_read=()
         tree = create_integration(workspace, project, task.name)
         assert_clean(tree)
         snapshot = revision(tree)
+        if expected_base is not None and snapshot["commit"] != expected_base:
+            raise ValueError("已规划目标所属的 Git 基线与当前任务分支不同")
         latest = safe_path(task, "matrix/latest.json")
         previous = read_doc(latest) if (resume or from_stage) and latest.exists() else {}
         if from_stage is not None and from_stage not in {stage["id"] for stage in stages}:
             raise ValueError("起始阶段不在验证矩阵中")
         inputs = _inputs(workspace, project, matrix, snapshot, executable, external_read)
         inputs["prompt_sha256"] = _sha(safe_path(task, "prompt.md"))
+        if expected_prompt_sha is not None and inputs["prompt_sha256"] != expected_prompt_sha:
+            raise ValueError("验证矩阵绑定的 Prompt 已变化")
         if previous and previous["inputs"].get("prompt_sha256") != inputs["prompt_sha256"]:
             raise ValueError("任务目标发生变化，请显式确认矩阵后重新执行 task verify")
         old_rows = previous.get("stages", {}) if previous.get("inputs") == inputs else {}

@@ -1,0 +1,17 @@
+schema_version: 1
+module: generated_counter
+verification_top: generated_counter_tb
+clock: clk
+reset: reset_n
+ports:
+  - {name: clk, direction: input, width: 1}
+  - {name: reset_n, direction: input, width: 1}
+  - {name: count, direction: output, width: 8}
+requirements:
+  - {id: REQ-001, text: 在上升沿采样低电平复位并同步清零}
+  - {id: REQ-002, text: 释放复位后每个上升沿递增并在 255 后回绕}
+rtl: generated/rtl/generated_counter.sv
+tb: generated/tb/generated_counter_tb.sv
+config: generated/sim/verilantern.toml
+target: smoke
+seed: 42

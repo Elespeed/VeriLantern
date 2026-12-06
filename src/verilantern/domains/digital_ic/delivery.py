@@ -150,7 +150,7 @@ def _facts(workspace, project, task, result):
 
 
 def deliver(workspace, task, project, requirements, *, executable, external_read=(),
-            trusted_local=False, codex="codex"):
+            trusted_local=False, codex="codex", agent_timeout=120):
     from ...agents.review import review, validate_review
 
     requirements = _requirements(requirements)
@@ -183,7 +183,8 @@ def deliver(workspace, task, project, requirements, *, executable, external_read
                        "requirements": requirements, "snapshot": snapshot, "evidence": evidence, "diff": diff,
                        "tool_evidence": _review_evidence(task, evidence),
                        "profile": resolve_profile(read_doc(settings) if settings.exists() else None, "review")}
-            candidate = review(request, location, trusted_local=trusted_local, executable=codex)
+            candidate = review(request, location, trusted_local=trusted_local, executable=codex,
+                               timeout=agent_timeout)
             result["review"] = validate_review(candidate, list(requirements), list(evidence))
             observed, after = _collect(workspace, task, project, work, matrix, executable, external_read)
             if (observed, after) != (snapshot, evidence) or _sha(matrix_path) != result["matrix_sha256"]:

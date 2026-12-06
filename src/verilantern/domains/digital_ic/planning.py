@@ -85,7 +85,8 @@ def _planned(project, task_id, revision, prompt_sha, inventory, proposal):
     return spec, plan
 
 
-def plan_existing(task, workspace, project, *, trusted_local, executable="codex", replan=False):
+def plan_existing(task, workspace, project, *, trusted_local, executable="codex", replan=False,
+                  timeout=120):
     with task_lock(task):
         prompt_path = safe_path(task, "prompt.md")
         prompt_bytes = prompt_path.read_bytes()
@@ -132,7 +133,7 @@ def plan_existing(task, workspace, project, *, trusted_local, executable="codex"
             }
             text = skill + "\n\n" + json.dumps(request, ensure_ascii=False)
             proposal = run_prompt(text, _schema(), archive, profile=profile, executable=executable,
-                                  trusted_local=trusted_local)
+                                  trusted_local=trusted_local, timeout=timeout)
             spec, plan = _planned(project, task.name, revision, prompt_sha, inventory, proposal)
             if prompt_path.read_bytes() != prompt_bytes:
                 raise ValueError("规划期间任务目标发生变化")

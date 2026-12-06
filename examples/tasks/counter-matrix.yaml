@@ -1,0 +1,14 @@
+schema_version: 1
+stages:
+  - id: evaluation
+    simulator: verilator
+    required: true
+    depends_on: []
+    cases:
+      - {id: smoke, config: generated/sim/verilantern.toml, target: smoke, seeds: [42]}
+  - id: regression
+    simulator: verilator
+    required: true
+    depends_on: [evaluation]
+    cases:
+      - {id: smoke, config: generated/sim/verilantern.toml, target: smoke, seeds: [43, 91]}

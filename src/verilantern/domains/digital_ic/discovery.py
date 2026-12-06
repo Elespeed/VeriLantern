@@ -55,6 +55,9 @@ def _target(name, config, path, blob):
     top = _text(config, "top")
     uvm_test = _text(config, "uvm_test")
     reporter = _text(config, "reporter", "uvm" if uvm_test else "markers")
+    seed = config.get("seed")
+    if seed is not None and (type(seed) is not int or not 0 < seed < 2**31):
+        raise ValueError("无效的 target seed")
     if mode not in {"simulation", "lint"} or (mode == "simulation" and top is None):
         raise ValueError("无效的 mode 或缺少 simulation top")
     if reporter not in {"uvm", "markers", "exit_code"}:
@@ -80,6 +83,7 @@ def _target(name, config, path, blob):
         "mode": mode,
         "reporter": reporter,
         "uvm_test": uvm_test,
+        "seed": seed,
         "declared_inputs": paths,
     }
 

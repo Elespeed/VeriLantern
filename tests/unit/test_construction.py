@@ -47,6 +47,8 @@ def test_role_output_uses_common_spec_and_independent_paths(tmp_path, monkeypatc
         proposal = construction.request_role(contract, root.name, root, trusted_local=True)
         construction.materialize_role(root, contract, root.name, proposal, ["ip"])
     assert (design / contract["rtl"]).is_file()
+    assert (design / contract["rtl"]).read_text(encoding="utf-8").startswith("\x60timescale 1ns/1ps")
+    assert (verification / contract["tb"]).read_text(encoding="utf-8").startswith("\x60timescale 1ns/1ps")
     assert not (design / contract["tb"]).exists()
     assert not (verification / contract["rtl"]).exists()
     target = load_target(verification / contract["config"], "smoke")

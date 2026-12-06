@@ -53,6 +53,19 @@ vl task evaluate counter review-reset --config examples/counter/verilantern.toml
 
 已注册的工程可用 `vl project scan counter` 发现提交中的仿真目标。对于复用现有验证环境的任务，`vl task plan counter review-reset --backend codex` 支持生成受校验的 TaskSpec 和计划，归档于任务的 `planning/`。当你明确授权在本机 Codex 处理提示和授权目标清单时，可添加 `--trusted-local`。当前 Codex 规划归档后的执行状态为 `pending`，真实仿真可用前述评价命令。
 
+后续工程操作通过版本化输入执行。
+
+| 命令 | 输入与产物 |
+| --- | --- |
+| `task design PROJECT TASK --contract FILE --trusted-local` | 冻结模块、端口、需求和角色输出路径，建立独立 Design/Verification 工作树并运行初次仿真 |
+| `task verify PROJECT TASK --matrix FILE --trusted-local` | 在绑定的 Git tree 上运行有依赖的 target × seed 矩阵。外部 UVM 库使用 `--external-read` 显式授权 |
+| `task resume PROJECT TASK --trusted-local` | 复用已核验的矩阵证据。可用 `--from STAGE` 重跑该阶段及后继。运行可用 `task cancel` 中断 |
+| `task debug PROJECT TASK --repair-spec FILE --trusted-local` | 复现已知目标、保护原测试、验证单个 RTL 文件的修复，再运行指定回归 |
+| `task review PROJECT TASK --requirements FILE --trusted-local` | 核验真实评价和回归证据并调用独立审核，再生成任务结果与报告 |
+| `task integrate PROJECT TASK` | 对已验收版本重新校验并尝试本机快进，供显式调用 |
+
+当前命令范围与验收缺口见 [V1 开发任务清单](docs/implementation/Tasks.md)。
+
 ### Verilator 工程配置
 
 将 `verilantern.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。

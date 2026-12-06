@@ -1,0 +1,4 @@
+schema_version: 1
+requirements:
+  - {id: REQ-001, text: 在上升沿采样低电平复位并同步清零}
+  - {id: REQ-002, text: 释放复位后每个上升沿递增并在 255 后回绕}

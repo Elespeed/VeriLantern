@@ -100,7 +100,7 @@ def _schema(requirement_ids, allowed_refs):
     }
 
 
-def review(request, archive, *, trusted_local, executable="codex") -> dict:
+def review(request, archive, *, trusted_local, executable="codex", timeout=120) -> dict:
     """在全新只读会话中复核冻结需求、差异和引擎提交的工具证据。"""
     if not isinstance(request, dict):
         raise ValueError("独立审核输入必须为对象")
@@ -123,6 +123,6 @@ def review(request, archive, *, trusted_local, executable="codex") -> dict:
         profile = resolve_profile(None, "review")
     result = run_prompt(
         prompt, _schema(requirement_ids, allowed_refs), archive, profile=profile,
-        trusted_local=trusted_local, executable=executable,
+        trusted_local=trusted_local, executable=executable, timeout=timeout,
     )
     return validate_review(result, requirement_ids, allowed_refs)

@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -11,7 +12,8 @@ from ...core.storage import read_doc, repo_lock, safe_path, task_lock, write_doc
 from .contract import freeze_contract
 
 
-def request_role(contract, role, archive, *, model_config=None, executable="codex", trusted_local=False):
+def request_role(contract, role, archive, *, model_config=None, executable="codex", trusted_local=False,
+                 timeout=120):
     if role == "design":
         instruction = ("按冻结契约实现可综合 RTL。只返回 rtl 源码与实现覆盖的需求 ID。")
     elif role == "verification":
@@ -22,6 +24,7 @@ def request_role(contract, role, archive, *, model_config=None, executable="code
         )
     else:
         raise ValueError("角色没有源码生成授权")
+    instruction += "由引擎为两个产物声明共同的 1ns/1ps 时间尺度。请勿另设 timescale。"
     schema = {
         "type": "object", "additionalProperties": False,
         "required": ["schema_version", "source_text", "requirements"],
@@ -33,7 +36,7 @@ def request_role(contract, role, archive, *, model_config=None, executable="code
     }
     return run_prompt(instruction + "\n\n" + json.dumps(contract, ensure_ascii=False), schema, archive,
                       executable=executable, profile=resolve_profile(model_config, role),
-                      trusted_local=trusted_local)
+                      trusted_local=trusted_local, timeout=timeout)
 
 
 def _output_path(root, name, write_scopes):
@@ -58,6 +61,12 @@ def materialize_role(root, contract, role, proposal, write_scopes):
     source = proposal["source_text"]
     if not isinstance(source, str) or not source.strip() or len(source.encode()) > 1024 * 1024:
         raise ValueError("候选必须提供非空 SystemVerilog 源码")
+    declared = re.findall(r"(?m)^\s*\x60timescale\s+([^\r\n]+)", source)
+    if any(re.sub(r"\s", "", value) != "1ns/1ps" for value in declared):
+        raise ValueError("角色产物的 timescale 与公共 1ns/1ps 不一致")
+    if not declared:
+        # 角色从相同时间尺度编译，避免独立提交遗漏默认时间精度。
+        source = "\x60timescale 1ns/1ps\n" + source
     if role == "design":
         outputs = {contract["rtl"]: source}
     elif role == "verification":
@@ -78,7 +87,7 @@ def materialize_role(root, contract, role, proposal, write_scopes):
 
 
 def design_task(workspace, task, project, contract, *, trusted_local=False, executable="codex",
-                verilator="verilator", provider=request_role):
+                verilator="verilator", provider=request_role, agent_timeout=120):
     from ...core.git_manager import (
         commit_candidate, create_integration, create_role_worktree, integrate_candidates, revision,
     )
@@ -124,7 +133,7 @@ def design_task(workspace, task, project, contract, *, trusted_local=False, exec
             with ThreadPoolExecutor(max_workers=capacity) as pool:
                 futures = {role: pool.submit(provider, contract, role, archives[role],
                                              model_config=models, executable=executable,
-                                             trusted_local=trusted_local) for role in roles}
+                                             trusted_local=trusted_local, timeout=agent_timeout) for role in roles}
                 proposals = {role: futures[role].result() for role in roles}
             for role in roles:
                 work = worktrees[role]

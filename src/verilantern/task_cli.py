@@ -33,18 +33,24 @@ def add_commands(commands):
             if action in ("create", "edit"):
                 command.add_argument("--prompt-file", help="Read UTF-8 prompt from file or - for stdin")
             if action in ("plan", "run"):
-                backends = ("fake", "codex") if action == "plan" else ("fake",)
-                command.add_argument("--backend", choices=backends, required=True)
+                command.add_argument("--backend", choices=("fake", "codex"), required=True)
+            if action == "run":
+                command.add_argument("--from", dest="from_stage")
+                command.add_argument("--trusted-local", action="store_true")
+                command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--external-read", type=Path, action="append", default=[])
             if action == "plan":
                 command.add_argument("--replan", action="store_true")
                 command.add_argument("--trusted-local", action="store_true",
                                      help="Authorize local Codex processing without verified read isolation")
                 command.add_argument("--codex", default="codex")
+                command.add_argument("--agent-timeout", type=int, default=120)
             if action == "status":
                 command.add_argument("--json", action="store_true")
             if action == "design":
                 command.add_argument("--contract", required=True, type=Path)
                 command.add_argument("--codex", default="codex")
+                command.add_argument("--agent-timeout", type=int, default=120)
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
                 command.add_argument("--trusted-local", action="store_true", required=True)
             if action in ("verify", "resume"):
@@ -62,6 +68,7 @@ def add_commands(commands):
             if action == "review":
                 command.add_argument("--requirements", required=True, type=Path)
                 command.add_argument("--codex", default="codex")
+                command.add_argument("--agent-timeout", type=int, default=120)
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
                 command.add_argument("--external-read", type=Path, action="append", default=[])
                 command.add_argument("--trusted-local", action="store_true", required=True)
@@ -141,7 +148,7 @@ def dispatch(args):
                             raise ValueError("需求清单字段或版本无效")
                         result = deliver(workspace, task, project, doc["requirements"], executable=args.verilator,
                                          external_read=args.external_read, trusted_local=args.trusted_local,
-                                         codex=args.codex)
+                                         codex=args.codex, agent_timeout=args.agent_timeout)
                         code = {"completed": 0, "blocked": 3, "failed": 1}[result["status"]]
                     else:
                         result = integrate(workspace, task, project)
@@ -187,7 +194,7 @@ def dispatch(args):
 
                     result = design_task(workspace, task, project, storage.read_doc(args.contract),
                                          executable=args.codex, verilator=args.verilator,
-                                         trusted_local=args.trusted_local)
+                                         trusted_local=args.trusted_local, agent_timeout=args.agent_timeout)
                     code = {"evaluated": 0, "fail": 1}.get(result["status"], 3)
                 elif args.action == "evaluate":
                     if project["domain"] != "digital_ic":
@@ -205,13 +212,27 @@ def dispatch(args):
 
                         result = plan_existing(task, workspace, project,
                                                trusted_local=args.trusted_local, executable=args.codex,
-                                               replan=args.replan)
+                                               replan=args.replan, timeout=args.agent_timeout)
                         code = 3 if result["status"] == "blocked" else 0
                     else:
                         result = plan_task(task, project, replan=args.replan)
                 elif args.action == "run":
-                    result = run_task(task, project)
-                    code = {"failed": 1, "blocked": 3, "interrupted": 4}.get(result["status"], 0)
+                    if args.backend == "codex":
+                        from .domains.digital_ic.matrix import run_matrix
+                        from .domains.digital_ic.planned_matrix import matrix_from_planning
+
+                        matrix, prompt_hash = matrix_from_planning(task, project)
+                        result = run_matrix(workspace, task, project, matrix, executable=args.verilator,
+                                            external_read=args.external_read, trusted_local=args.trusted_local,
+                                            from_stage=args.from_stage, expected_prompt_sha=prompt_hash,
+                                            expected_base=project["repository"]["base_commit"])
+                        code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3,
+                                "interrupted": 4}[result["status"]]
+                    else:
+                        if args.from_stage:
+                            raise ValueError("模拟入口暂不支持按阶段重跑")
+                        result = run_task(task, project)
+                        code = {"failed": 1, "blocked": 3, "interrupted": 4}.get(result["status"], 0)
                 elif args.action == "edit":
                     result = _edit(task, args.prompt_file)
                 elif args.action == "report":
