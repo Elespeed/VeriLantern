@@ -13,7 +13,7 @@ VERILATOR = os.environ.get("VERILATOR") or "verilator"
 
 @pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
 @pytest.mark.parametrize("kind", ["counter", "fifo"])
-def test_separate_role_commits_simulate_a_new_design(tmp_path, kind):
+def test_separate_role_commits_simulate_a_new_design(tmp_path, kind, monkeypatch):
     repo = tmp_path / "source"
     repo.mkdir()
     subprocess.run(["git", "init", "-q", str(repo)], check=True)
@@ -137,3 +137,30 @@ endmodule""",
     assert evidence["snapshot"]["commit"] == outcome["integration"]["commit"]
     assert not (repo / "ip").exists()
     assert design_task(ws, task, project, contract, verilator=VERILATOR, provider=submit) == outcome
+    if kind == "counter":
+        from verilantern.agents import review
+        from verilantern.domains.digital_ic.delivery import deliver, integrate
+        from verilantern.domains.digital_ic.matrix import run_matrix
+
+        def accepted(request, *_args, **_kwargs):
+            assert len(request["tool_evidence"]) == 2
+            assert all(item["checks"] > 0 for item in request["tool_evidence"].values())
+            return {"schema_version": 1, "verdict": "approve", "findings": [],
+                    "uncovered_requirements": [],
+                    "evidence_refs": {"REQ-001": request["allowed_refs"]},
+                    "limitations": []}
+
+        stages = [{"id": stage, "simulator": "verilator", "required": True, "depends_on": dependencies,
+                   "cases": [{"id": "counter", "config": contract["config"], "target": "smoke", "seeds": [seed]}]}
+                  for stage, dependencies, seed in (("evaluation", [], 42), ("regression", ["evaluation"], 43))]
+        matrix = run_matrix(ws, task, project, {"schema_version": 1, "stages": stages},
+                            executable=VERILATOR, trusted_local=True)
+        assert matrix["status"] == "pass"
+        monkeypatch.setattr(review, "review", accepted)
+        result = deliver(ws, task, project, contract["requirements"], executable=VERILATOR,
+                         trusted_local=True)
+        assert result["integration_status"] == "ready", result
+        assert integrate(ws, task, project)["status"] == "conflict"
+        subprocess.run(["git", "-C", str(repo), "switch", "--detach"], check=True)
+        assert integrate(ws, task, project)["status"] == "merged"
+        assert read_doc(task / "result.json")["integration_status"] == "merged"

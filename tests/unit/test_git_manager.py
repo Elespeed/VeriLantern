@@ -223,3 +223,94 @@ def test_role_integration_recovers_after_checkout(project, monkeypatch):
                                           base_commit=base, expected_head=base)
     assert result["status"] == "integrated"
     git.assert_clean(integration)
+
+
+@pytest.fixture
+def delivery(project):
+    ws, config, repo = project
+    base = config["repository"]["base_commit"]
+    command(repo, "branch", "delivery", base)
+    config["repository"]["base_ref"] = "refs/heads/delivery"
+    with repo_lock(config):
+        integration = git.create_integration(ws, config, "delivery-task")
+        (integration / "src" / "[a].txt").write_text("verified", encoding="utf-8")
+        verified = git.commit_candidate(integration, config, ["src/[a].txt"], "fix(demo): verify delivery",
+                                        expected_head=base)
+        tree = git.revision(integration)["tree"]
+    return ws, config, repo, base, {"verified_commit": verified, "verified_tree": tree}
+
+
+def test_project_delivery_fast_forward_and_repeat(delivery):
+    _, config, repo, base, snapshot = delivery
+    with repo_lock(config):
+        result = git.fast_forward_project(config, expected_target=base, **snapshot)
+        assert result["status"] == "merged"
+        assert result["reason"] == "fast_forward"
+        repeated = git.fast_forward_project(config, expected_target=base, **snapshot)
+        assert repeated["status"] == "merged"
+        assert repeated["reason"] == "already_contains_verified"
+    assert result["merged_commit"] == command(repo, "rev-parse", "refs/heads/delivery")
+    assert command(repo, "rev-parse", "HEAD") == base
+    assert (repo / "src" / "[a].txt").read_text(encoding="utf-8") == "before\n"
+
+
+def test_project_delivery_refuses_other_worktree_checkout(delivery):
+    ws, config, repo, base, snapshot = delivery
+    checked = ws / "elsewhere"
+    command(repo, "worktree", "add", str(checked), "delivery")
+    with repo_lock(config):
+        result = git.fast_forward_project(config, expected_target=base, **snapshot)
+    assert result["status"] == "conflict"
+    assert result["reason"] == "target_checked_out"
+    assert command(checked, "rev-parse", "HEAD") == base
+
+
+def test_project_delivery_refuses_changed_or_diverged_target(delivery):
+    _, config, repo, base, snapshot = delivery
+    command(repo, "commit", "--allow-empty", "-qm", "unrelated")
+    unrelated = command(repo, "rev-parse", "HEAD")
+    command(repo, "update-ref", "refs/heads/delivery", unrelated, base)
+    with repo_lock(config):
+        assert git.fast_forward_project(config, expected_target=base, **snapshot)["reason"] == "target_changed"
+        assert git.fast_forward_project(config, expected_target=unrelated, **snapshot)["reason"] == "not_fast_forward"
+    assert command(repo, "rev-parse", "refs/heads/delivery") == unrelated
+
+
+def test_project_delivery_validates_tree_and_local_ref(delivery):
+    _, config, repo, base, snapshot = delivery
+    with repo_lock(config), pytest.raises(ValueError, match="tree"):
+        git.fast_forward_project(config, expected_target=base, **{**snapshot, "verified_tree": "0" * 40})
+    command(repo, "symbolic-ref", "refs/heads/delivery-alias", "refs/heads/delivery")
+    config["repository"]["base_ref"] = "delivery-alias"
+    with repo_lock(config), pytest.raises(ValueError, match="符号引用"):
+        git.fast_forward_project(config, expected_target=base, **snapshot)
+    assert command(repo, "rev-parse", "refs/heads/delivery") == base
+
+
+def test_project_delivery_compare_and_swap_refuses_race(delivery, monkeypatch):
+    _, config, repo, base, snapshot = delivery
+    command(repo, "commit", "--allow-empty", "-qm", "racer")
+    rival = command(repo, "rev-parse", "HEAD")
+    call = git._git
+
+    def race(root, *argv, **kwargs):
+        if argv[:3] == ("update-ref", "--no-deref", "refs/heads/delivery"):
+            command(repo, "update-ref", "refs/heads/delivery", rival, base)
+        return call(root, *argv, **kwargs)
+
+    monkeypatch.setattr(git, "_git", race)
+    with repo_lock(config):
+        result = git.fast_forward_project(config, expected_target=base, **snapshot)
+    assert result["status"] == "conflict"
+    assert result["actual_target"] == rival
+    assert command(repo, "rev-parse", "refs/heads/delivery") == rival
+
+
+def test_project_delivery_ignores_git_replacement_objects(delivery):
+    _, config, repo, base, snapshot = delivery
+    command(repo, "replace", snapshot["verified_commit"], base)
+    apparent_tree = command(repo, "rev-parse", f"{snapshot['verified_commit']}^{{tree}}")
+    assert apparent_tree != snapshot["verified_tree"]
+    with repo_lock(config), pytest.raises(ValueError, match="tree"):
+        git.fast_forward_project(config, expected_target=base, **{**snapshot, "verified_tree": apparent_tree})
+    assert command(repo, "rev-parse", "refs/heads/delivery") == base

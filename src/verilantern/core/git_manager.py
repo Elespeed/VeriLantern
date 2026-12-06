@@ -22,7 +22,8 @@ _MAX_FILE_BYTES = 10 * 1024 * 1024
 def _git_bytes(root: Path, *argv: str, env_overrides=None, input_data=None) -> bytes:
     # 外部 Git 环境可以绕过 -C、重定向索引或改变 pathspec 解释。
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
-    env.update(GIT_LITERAL_PATHSPECS="1", GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+    env.update(GIT_LITERAL_PATHSPECS="1", GIT_OPTIONAL_LOCKS="0",
+               GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
     env.update(env_overrides or {})
     command = ["git", "-C", str(root), "-c", "core.hooksPath=/dev/null",
                "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false", *argv]
@@ -433,3 +434,69 @@ def integrate_candidates(integration: Path, project: dict, task_id: str, candida
     write_doc(intent, {"schema_version": 1, "ref": ref, "old_commit": head, "new_commit": tip,
                        "request_sha256": request, "result": result})
     return _finish_integration(root, ref, intent, receipt)
+
+
+def _registered_target(repo: Path, base_ref: str) -> str:
+    if (not isinstance(base_ref, str) or base_ref == "HEAD"
+            or _COMMIT.fullmatch(base_ref) or base_ref.startswith("-")):
+        raise ValueError("交付目标必须是工程注册的本地分支")
+    ref = base_ref if base_ref.startswith("refs/") else f"refs/heads/{base_ref}"
+    if not ref.startswith("refs/heads/"):
+        raise ValueError("交付目标必须是工程注册的本地分支")
+    _git(repo, "check-ref-format", ref)
+    return ref
+
+
+def _target_commit(repo: Path, ref: str) -> str:
+    entries = _git(repo, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", ref)
+    for entry in entries.splitlines():
+        name, commit, symbolic = entry.split("\0")
+        if name == ref:
+            if symbolic:
+                raise ValueError("交付目标不能是符号引用")
+            return _commit_sha(commit)
+    raise ValueError("工程注册的交付分支已不存在")
+
+
+def _contains(repo: Path, tip: str, ancestor: str) -> bool:
+    return not _git(repo, "rev-list", "--max-count=1", ancestor, f"^{tip}")
+
+
+def fast_forward_project(project: dict, *, verified_commit: str, verified_tree: str,
+                         expected_target: str) -> dict:
+    """显式集成交付版本；调用者负责门禁并持有仓库写锁。"""
+    repo, _, base = _registered_base(project)
+    verified_commit = _commit_sha(verified_commit)
+    verified_tree = _commit_sha(verified_tree)
+    expected_target = _commit_sha(expected_target)
+    if (_git(repo, "cat-file", "-t", verified_commit) != "commit"
+            or _git(repo, "rev-parse", f"{verified_commit}^{{tree}}") != verified_tree):
+        raise ValueError("已验证提交与已验证 tree 不匹配")
+    if not _contains(repo, verified_commit, base):
+        raise ValueError("已验证提交不包含工程注册的基线")
+    ref = _registered_target(repo, project["repository"]["base_ref"])
+    current = _target_commit(repo, ref)
+    record = {"schema_version": 1, "target_ref": ref, "actual_target": current,
+              "expected_target": expected_target, "verified_commit": verified_commit,
+              "verified_tree": verified_tree}
+    if _contains(repo, current, verified_commit):
+        return {**record, "status": "merged", "merged_commit": verified_commit,
+                "reason": "already_contains_verified"}
+    if current != expected_target:
+        return {**record, "status": "conflict", "reason": "target_changed"}
+    if not _contains(repo, verified_commit, current):
+        return {**record, "status": "conflict", "reason": "not_fast_forward"}
+    # 受管命令共用仓库写锁；目标引用本身另外由 Git 比较旧 SHA 后更新。
+    checked_out = _git_bytes(repo, "worktree", "list", "--porcelain").splitlines()
+    if f"branch {ref}".encode() in checked_out:
+        return {**record, "status": "conflict", "reason": "target_checked_out"}
+    try:
+        _git(repo, "update-ref", "--no-deref", ref, verified_commit, current)
+    except ValueError:
+        actual = _target_commit(repo, ref)
+        if actual != current:
+            return {**record, "status": "conflict", "reason": "target_changed", "actual_target": actual}
+        raise
+    return {**record, "status": "merged", "merged_commit": verified_commit,
+            "actual_target": verified_commit, "previous_commit": current,
+            "reason": "fast_forward"}

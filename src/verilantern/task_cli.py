@@ -12,7 +12,7 @@ def add_commands(commands):
         "workspace": ("init",),
         "project": ("create", "status", "scan"),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
-                 "design", "verify", "resume", "debug", "cancel"),
+                 "design", "verify", "resume", "debug", "cancel", "review", "integrate"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
@@ -58,6 +58,12 @@ def add_commands(commands):
                 command.add_argument("--repair-spec", required=True, type=Path)
                 command.add_argument("--codex", default="codex")
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--trusted-local", action="store_true", required=True)
+            if action == "review":
+                command.add_argument("--requirements", required=True, type=Path)
+                command.add_argument("--codex", default="codex")
+                command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--external-read", type=Path, action="append", default=[])
                 command.add_argument("--trusted-local", action="store_true", required=True)
             if action == "evaluate":
                 command.add_argument("--config", required=True, help="Repository-relative TOML file")
@@ -124,7 +130,23 @@ def dispatch(args):
                 from .core.engine import plan_task, run_task
 
                 task = storage.task_path(workspace, args.project, args.task)
-                if args.action == "cancel":
+                if args.action in ("review", "integrate"):
+                    if project["domain"] != "digital_ic":
+                        raise ValueError("交付入口需要 digital_ic 工程")
+                    from .domains.digital_ic.delivery import deliver, integrate
+
+                    if args.action == "review":
+                        doc = storage.read_doc(args.requirements)
+                        if set(doc) != {"schema_version", "requirements"} or type(doc["schema_version"]) is not int or doc["schema_version"] != 1:
+                            raise ValueError("需求清单字段或版本无效")
+                        result = deliver(workspace, task, project, doc["requirements"], executable=args.verilator,
+                                         external_read=args.external_read, trusted_local=args.trusted_local,
+                                         codex=args.codex)
+                        code = {"completed": 0, "blocked": 3, "failed": 1}[result["status"]]
+                    else:
+                        result = integrate(workspace, task, project)
+                        code = 0 if result["status"] == "merged" else 3
+                elif args.action == "cancel":
                     from .domains.digital_ic.matrix import cancel_matrix
 
                     result = cancel_matrix(task)
@@ -209,6 +231,12 @@ def dispatch(args):
                     if design.is_file():
                         result["design"] = storage.read_doc(design)
                         suffix += f"  Design: {result['design']['status']}"
+                    delivery = storage.safe_path(task, "delivery/latest.json")
+                    if delivery.is_file():
+                        outcome = storage.read_doc(delivery)
+                        result["delivery"] = {"status": outcome["status"],
+                                              "integration_status": outcome["integration_status"]}
+                        suffix += f"  Delivery: {outcome['integration_status']}"
                     if not args.json:
                         print(f"{args.project}/{args.task}  {result['status']}{suffix}")
                         return 0

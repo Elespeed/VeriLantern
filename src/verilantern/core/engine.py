@@ -74,6 +74,8 @@ def _frozen(root, state, project):
 
 
 def _plan(root, project, state, replan):
+    if safe_path(root, "delivery/latest.json").exists():
+        raise ValueError("已有工程交付记录，请为模拟流程使用独立任务")
     if state.get("plan_revision") and not replan:
         return _frozen(root, state, project)[1]
     rev = state.get("plan_revision", 0) + 1
@@ -250,6 +252,8 @@ def _previous(root, state):
 
 def run_task(task_dir: Path, project: dict) -> dict:
     with task_lock(task_dir), repo_lock(project):
+        if safe_path(task_dir, "delivery/latest.json").exists():
+            raise ValueError("已有工程交付记录，请为模拟流程使用独立任务")
         state = _load_state(task_dir)
         current = None
         try:
