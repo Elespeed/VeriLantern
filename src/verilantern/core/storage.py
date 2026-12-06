@@ -240,6 +240,7 @@ def _git(repo: Path, *args, check=True) -> str:
         result = subprocess.run(
             ["git", "-C", str(repo), *args], text=True, encoding="utf-8",
             errors="replace", capture_output=True, timeout=15,
+            env={key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")},
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise ValueError(f"无法执行 git: {exc}") from exc

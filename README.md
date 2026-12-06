@@ -43,6 +43,14 @@ vl task report counter review-reset
 
 `fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](docs/implementation/Tasks.md)。
 
+对于已提交的普通 SV 目标，可以在独立任务工作树运行真实 Verilator。
+
+```sh
+vl task evaluate counter review-reset --config examples/counter/verilantern.toml --target smoke --trusted-local
+```
+
+`--trusted-local` 授权在本机执行已知可信的配置和 HDL。运行使用 Project 注册时的提交并在任务目录保存原始 simulator result 和证据清单。CLI 返回本次工具评价结果，任务整体验收继续保持 `unknown`。包含外部库、UVM 或复杂 filelist 的工程可使用以下旧入口。
+
 ### Verilator 工程配置
 
 将 `verilantern.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。

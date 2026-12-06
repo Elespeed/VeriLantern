@@ -11,7 +11,7 @@ def add_commands(commands):
     for group, actions in {
         "workspace": ("init",),
         "project": ("create", "status"),
-        "task": ("create", "edit", "plan", "run", "status", "report"),
+        "task": ("create", "edit", "plan", "run", "status", "report", "evaluate"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
@@ -38,6 +38,12 @@ def add_commands(commands):
                 command.add_argument("--replan", action="store_true")
             if action == "status":
                 command.add_argument("--json", action="store_true")
+            if action == "evaluate":
+                command.add_argument("--config", required=True, help="Repository-relative TOML file")
+                command.add_argument("--target", required=True)
+                command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                command.add_argument("--trusted-local", action="store_true", required=True,
+                                     help="Authorize running trusted local HDL and simulator")
 
 
 def _prompt(filename):
@@ -87,7 +93,14 @@ def dispatch(args):
                 from .core.engine import plan_task, run_task
 
                 task = storage.task_path(workspace, args.project, args.task)
-                if args.action == "plan":
+                if args.action == "evaluate":
+                    if project["domain"] != "digital_ic":
+                        raise ValueError("评价入口需要 digital_ic 工程")
+                    from .domains.digital_ic.verilator import evaluate
+
+                    result = evaluate(workspace, task, project, args.config, args.target, args.verilator)
+                    code = {"pass": 0, "fail": 1, "blocked": 3, "unknown": 3}[result["verdict"]]
+                elif args.action == "plan":
                     result = plan_task(task, project, replan=args.replan)
                 elif args.action == "run":
                     result = run_task(task, project)

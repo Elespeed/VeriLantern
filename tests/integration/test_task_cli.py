@@ -22,8 +22,11 @@ def test_prompt_to_mock_report(tmp_path):
                     "user.email=test@example.invalid", "commit", "--allow-empty",
                     "-qm", "base"], check=True)
     workspace = tmp_path / "workspace"
+    imports = [str(Path(__file__).resolve().parents[2] / "src")]
+    if os.environ.get("PYTHONPATH"):
+        imports.append(os.environ["PYTHONPATH"])
     env = {**os.environ, "PYTHONIOENCODING": "utf-8", "VERILANTERN_WORKSPACE": str(workspace),
-           "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src")}
+           "PYTHONPATH": os.pathsep.join(imports)}
     invoke("workspace", "init", workspace, env=env)
     invoke("project", "create", "demo", "--repo", repo, "--domain", "digital_ic",
            "--scope", ".", env=env)
