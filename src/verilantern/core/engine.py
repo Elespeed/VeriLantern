@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from ..agents import fake
+from .incremental import node_fingerprint, reusable, valid_format_proof
 from .plan import bootstrap, validate_plan
 from .storage import read_doc, repo_lock, safe_path, task_lock, write_doc
 
@@ -66,6 +67,8 @@ def _frozen(root, state, project):
     for name, digest in state["input_hashes"].items():
         for rel in (name, f"{archive}/{name}"):
             if _sha(safe_path(root, rel).read_bytes()) != digest:
+                if name == "prompt.md" and rel == name and valid_format_proof(root, state):
+                    continue
                 raise ValueError(f"冻结输入已变化：{rel}；请显式运行 plan --replan")
     spec = read_doc(safe_path(root, "task.yaml"))
     plan = read_doc(safe_path(root, "plan.yaml"))
@@ -115,12 +118,7 @@ def plan_task(task_dir: Path, project: dict, *, replan=False) -> dict:
 
 
 def _fingerprint(state, node):
-    payload = {
-        "inputs": state["input_hashes"], "project": state["project_sha256"],
-        "node": node, "backend": "mock_fixture_v1",
-        "upstream": {dep: state["nodes"][dep]["artifact_sha256"] for dep in node["depends_on"]},
-    }
-    return _sha(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode())
+    return node_fingerprint(state, node)
 
 
 def _checked_artifact(root, state, node):
@@ -277,6 +275,12 @@ def run_task(task_dir: Path, project: dict) -> dict:
                 for dep in node["depends_on"]:
                     _checked_artifact(task_dir, state, by_id[dep])
                 current = state["nodes"][node["id"]]
+                if reusable(task_dir, state, node):
+                    current = None
+                    continue
+                if current.get("status") == "stale":
+                    current.update(status="pending", stale_reason="")
+                    _save(task_dir, state)
                 _run_node(task_dir, state, spec, node, prompt, deadline)
                 current = None
             _frozen(task_dir, state, project)

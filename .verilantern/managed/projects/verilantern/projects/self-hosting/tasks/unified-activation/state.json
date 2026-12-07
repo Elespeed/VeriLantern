@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "task_id": "unified-activation",
+  "revision": 0,
+  "status": "completed",
+  "nodes": {
+    "draft": "planned"
+  },
+  "updated_at": "2026-12-07",
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "../../acceptance.md"
+  ]
+}

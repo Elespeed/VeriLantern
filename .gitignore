@@ -1,4 +1,10 @@
-.verilantern/
+**/.verilantern/runs/
+**/.verilantern/local/
+**/.verilantern/config.local.*
+**/.verilantern/managed/**/binding.json
+**/.vl-new-*/
+**/.vl-*.lock
+.vl-workspace-id
 .venv/
 __pycache__/
 *.egg-info/

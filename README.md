@@ -26,6 +26,32 @@ verilantern run bad_expectation --config examples/counter/verilantern.toml
 
 ### 工作区与任务
 
+仓库内的 `.verilantern/managed.yaml` 和 `.verilantern/managed/` 保存 Project、Task、Prompt 和可跟踪的验收记录。外部 Workspace 使用独立的 `workspace.yaml`，运行证据和 Git 工作树保存在 Workspace 内。`.verilantern/runs/` 继续保存独立 Verilator 运行产物。
+
+```sh
+export VERILANTERN_WORKSPACE="$(dirname "$PWD")/vl-workspace"
+vl init --repo "$PWD"
+vl init "$VERILANTERN_WORKSPACE"
+vl project create-managed product --repo "$PWD"
+vl task create product verify-counter --repo "$PWD"
+vl task edit product verify-counter --repo "$PWD" --prompt-file requirements.md
+vl project create counter --repo "$PWD" --domain digital_ic --scope examples/counter
+vl task create counter verify-counter
+vl task bind product verify-counter --repo "$PWD" --runtime-project counter --runtime-task verify-counter
+vl status
+vl doctor
+vl task sync product verify-counter --repo "$PWD"
+vl task start product verify-counter --repo "$PWD" --trusted-local
+```
+
+数字 IC 启动根据注册的验证目标规划并运行矩阵。独立审核继续通过 `task review --requirements FILE` 执行。
+Python 工程使用 `--domain python`，由操作者在 Workspace 的
+`config/python/<runtime-project>/<runtime-task>.json` 预先登记受保护的测试文件、允许编辑的文件和运行预算。
+例如 `{"schema_version":1,"tests":["tests/test_api.py"],"implementation":"src/api.py","timeout":180}`。
+路径必须位于已授权范围，`implementation` 可设为 `null` 以仅做验证。引擎使用 pytest 和独立 Codex 审核作为强制门禁，通过后保留候选提交。
+
+[统一激活 Skill](skills/verilantern/SKILL.md) · [自举交付和验收](.verilantern/managed/projects/verilantern/projects/self-hosting/acceptance.md)
+
 安装后可用 `vl` 或 `verilantern`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。
 
 ```sh
@@ -41,7 +67,7 @@ vl task report counter review-reset
 
 工作区解析优先使用命令的 `--workspace` 参数，然后使用 `VERILANTERN_WORKSPACE`，最后从当前目录向上查找。使用 `task edit` 编辑需求，也可用 `--prompt-file` 从文件或标准输入写入。修改已规划任务的 prompt 后，使用 `task plan ... --backend fake --replan` 冻结新版本。
 
-`fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](docs/projects/verilantern/projects/v1/README.md)。
+`fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](.verilantern/managed/projects/verilantern/projects/v1/README.md)。
 
 对于已提交的普通 SV 目标，可以在独立任务工作树运行真实 Verilator。
 
@@ -64,7 +90,7 @@ vl task evaluate counter review-reset --config examples/counter/verilantern.toml
 | `task review PROJECT TASK --requirements FILE --trusted-local` | 核验真实评价和回归证据并调用独立审核，再生成任务结果与报告 |
 | `task integrate PROJECT TASK` | 对已验收版本重新校验并尝试本机快进，供显式调用 |
 
-当前命令范围与验收缺口见 [V1 开发任务清单](docs/projects/verilantern/projects/v1/README.md)。
+当前命令范围与验收缺口见 [V1 开发任务清单](.verilantern/managed/projects/verilantern/projects/v1/README.md)。
 
 ### Verilator 工程配置
 

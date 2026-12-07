@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "verdict": "approve",
+  "findings": [],
+  "uncovered_requirements": [],
+  "evidence_refs": {
+    "R1": [
+      "plan.json",
+      "src/verilantern/wave.py",
+      "pytest.json",
+      "pytest-a4a65a648fa84367aaf8475a139a9937.log"
+    ]
+  },
+  "limitations": [
+    "审核仅依据提供的冻结证据。候选提交的 pytest 记录覆盖两个波形测试文件，共 7 项，全部通过。"
+  ]
+}

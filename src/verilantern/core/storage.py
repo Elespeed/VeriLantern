@@ -219,6 +219,105 @@ def init_workspace(path) -> Path:
     return root
 
 
+def managed_root(repo) -> Path:
+    """返回仓库内独立于运行时工作区的托管资料根目录。"""
+    repo = Path(repo).expanduser().resolve(strict=True)
+    if not (repo / ".git").exists():
+        raise ValueError("托管资料必须位于 Git 仓库中")
+    return safe_path(repo, ".verilantern/managed")
+
+
+def managed_manifest(repo) -> dict:
+    root = managed_root(repo)
+    doc = read_doc(safe_path(root.parent, "managed.yaml"))
+    _schema(doc, {"projects"} if "projects" in doc else set())
+    projects = doc.setdefault("projects", {})
+    if not isinstance(projects, dict):
+        raise ValueError("托管清单 projects 必须是工程映射")
+    for project_id, path in projects.items():
+        _id(project_id)
+        if safe_path(root, path).name != "project.yaml":
+            raise ValueError("托管清单必须指向工程定义文件")
+    return doc
+
+
+def init_managed(repo) -> Path:
+    """初始化仓库托管区；managed.yaml 不会被运行时 workspace.yaml 识别。"""
+    root = managed_root(repo)
+    manifest = root.parent / "managed.yaml"
+    root.mkdir(parents=True, exist_ok=True)
+    with _file_lock(safe_path(root.parent, ".vl-managed-init.lock")):
+        if manifest.exists():
+            managed_manifest(repo)
+        else:
+            write_doc(manifest, {"schema_version": 1, "projects": {}})
+    return root
+
+
+def managed_project_dir(repo, project_id) -> Path:
+    root = managed_root(repo)
+    project_id = _id(project_id)
+    relative = managed_manifest(repo)["projects"].get(project_id)
+    if relative:
+        return safe_path(root, relative).parent
+    for path in (f"projects/{project_id}", f"projects/verilantern/projects/{project_id}"):
+        candidate = safe_path(root, path)
+        if candidate.is_dir():
+            return candidate
+    raise ValueError(f"托管项目不存在: {project_id}")
+
+
+def create_managed_project(repo, project_id, *, title=None) -> Path:
+    """在仓库内登记一个托管工程。运行时工程可单独注册并绑定。"""
+    root = init_managed(repo)
+    project_id = _id(project_id)
+    title = project_id if title is None else title
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("工程标题必须是非空文本")
+    projects = safe_path(root, "projects")
+    projects.mkdir(exist_ok=True)
+    with _file_lock(safe_path(root.parent, ".vl-managed-init.lock")):
+        manifest = managed_manifest(repo)
+        if project_id in manifest["projects"]:
+            raise ValueError(f"托管项目已存在: {project_id}")
+        with _new_directory(projects, project_id) as directory:
+            write_doc(directory / "project.yaml", {"schema_version": 1, "kind": "documentation-project",
+                                                   "id": project_id, "title": title})
+        manifest["projects"][project_id] = f"projects/{project_id}/project.yaml"
+        write_doc(safe_path(root.parent, "managed.yaml"), manifest)
+    return safe_path(projects, project_id)
+
+
+DRAFT_PROMPT = "# 任务目标\n\n请填写目标、约束与验收条件。\n"
+
+
+def create_managed_task(repo, project_id, task_id, *, title, prompt=None, depends_on=(), objectives=(), exit_criteria=()):
+    """建立托管任务草稿，保留原始提示词并生成定义、计划和初始状态。"""
+    project = managed_project_dir(repo, project_id)
+    _id(task_id)
+    prompt = DRAFT_PROMPT if prompt is None else prompt
+    for value in (title, prompt):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("title 和 prompt 必须是非空文本")
+    deps = [_id(value) for value in depends_on]
+    if len(set(deps)) != len(deps) or task_id in deps:
+        raise ValueError("depends_on 不得重复或引用自身")
+    objectives = list(objectives)
+    exit_criteria = list(exit_criteria)
+    if not all(isinstance(x, str) and x.strip() for x in objectives + exit_criteria):
+        raise ValueError("目标和验收条件必须是非空文本")
+    parent = safe_path(project, "tasks")
+    parent.mkdir(exist_ok=True)
+    with _new_directory(parent, task_id) as directory:
+        write_text(directory / "prompt.md", prompt)
+        write_doc(directory / "task.yaml", {"schema_version": 1, "kind": "documentation-task", "id": task_id,
+            "project_id": project_id, "title": title, "depends_on": deps, "prompt": "prompt.md",
+            "state": "state.json", "objectives": objectives, "exit_criteria": exit_criteria})
+        write_doc(directory / "state.json", {"schema_version": 1, "task_id": task_id, "revision": 0,
+            "status": "draft", "nodes": {}})
+    return parent / task_id
+
+
 def resolve_workspace(path=None) -> Path:
     explicit = path if path is not None else os.environ.get("VERILANTERN_WORKSPACE")
     if explicit is not None:
@@ -337,7 +436,7 @@ def create_task(ws, project_id, task_id, prompt=None) -> Path:
     if prompt is not None and (not isinstance(prompt, str) or not prompt.strip()):
         raise ValueError("prompt 必须是非空文本")
     with _new_directory(tasks, task_id) as directory:
-        write_text(directory / "prompt.md", prompt if prompt is not None else "# 任务目标\n\n请填写目标、约束与验收条件。\n")
+        write_text(directory / "prompt.md", prompt if prompt is not None else DRAFT_PROMPT)
         write_doc(directory / "state.json", {
             "schema_version": 1, "task_id": task_id, "revision": 0, "status": "created", "nodes": {},
         })

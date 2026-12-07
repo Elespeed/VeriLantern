@@ -7,11 +7,24 @@ from uuid import uuid4
 
 from ...agents.codex import CodexBlockedError, run_prompt
 from ...agents.router import default_models, resolve_profile
-from ...core.storage import read_doc, safe_path, task_lock, write_doc
+from ...core.storage import DRAFT_PROMPT, read_doc, safe_path, task_lock, write_doc, write_text
 from .discovery import discover
 
 
 _FIELDS = ("status", "objective", "summary", "target_ids", "clarification")
+
+
+def _archive_doc(task, previous, name):
+    path = safe_path(task, f"{previous['archive']}/{name}")
+    if hashlib.sha256(path.read_bytes()).hexdigest() != previous["documents"][name]:
+        raise ValueError("已归档的规划文件发生变化")
+    return read_doc(path)
+
+
+def _mandatory_targets(spec):
+    verification = spec["domain_config"]["verification"]
+    return {target for stage in verification["stages"] if stage["required"]
+            for target in stage["target_ids"]}
 
 
 def _schema():
@@ -91,6 +104,8 @@ def plan_existing(task, workspace, project, *, trusted_local, executable="codex"
         prompt_path = safe_path(task, "prompt.md")
         prompt_bytes = prompt_path.read_bytes()
         prompt = prompt_bytes.decode("utf-8")
+        if not prompt.strip() or prompt.strip() == DRAFT_PROMPT.strip():
+            return {"status": "blocked", "reason": "请先填写任务 Prompt"}
         prompt_sha = hashlib.sha256(prompt_bytes).hexdigest()
         settings = safe_path(workspace, "config/models.yaml")
         profile = resolve_profile(read_doc(settings) if settings.exists() else default_models(), "planning")
@@ -99,6 +114,9 @@ def plan_existing(task, workspace, project, *, trusted_local, executable="codex"
         scope_sha = hashlib.sha256(json.dumps(project, sort_keys=True).encode()).hexdigest()
         output = safe_path(task, "planning/latest.json")
         previous = read_doc(output) if output.exists() else {}
+        accepted = previous
+        if previous.get("status") == "blocked" and previous.get("previous_approved"):
+            accepted = read_doc(safe_path(task, previous["previous_approved"]))
         if previous.get("status") == "planned" and not replan:
             if any(previous.get(key) != value for key, value in
                    {"prompt_sha256": prompt_sha, "scope_sha256": scope_sha,
@@ -108,13 +126,21 @@ def plan_existing(task, workspace, project, *, trusted_local, executable="codex"
                 if hashlib.sha256(safe_path(task, f"{previous['archive']}/{name}").read_bytes()).hexdigest() != expected:
                     raise ValueError("已归档的规划文件发生变化")
             return previous
+        mandatory = set()
+        old_spec = None
+        if accepted.get("status") == "planned":
+            old_spec = _archive_doc(task, accepted, "task.yaml")
+            mandatory = _mandatory_targets(old_spec)
         archive = safe_path(task, f"planning/{uuid4().hex}")
         archive.mkdir(parents=True)
+        write_text(archive / "prompt.md", prompt)
         result = {"schema_version": 1, "backend": "codex", "task_id": task.name,
                   "archive": archive.relative_to(task).as_posix(), "prompt_sha256": prompt_sha,
                   "scope_sha256": scope_sha, "skill_sha256": skill_sha, "profile": profile}
         revision = previous.get("revision", 0) + 1
         result["revision"] = revision
+        if old_spec is not None:
+            result["previous_approved"] = f"{accepted['archive']}/planning.json"
         try:
             inventory = discover(project)
             write_doc(archive / "inventory.yaml", inventory)
@@ -130,17 +156,21 @@ def plan_existing(task, workspace, project, *, trusted_local, executable="codex"
             request = {
                 "schema_version": 1, "task_prompt": prompt, "available_targets": targets,
                 "acceptance": ["required_evaluation", "regression", "independent_review"],
+                "previous_accepted_requirements": old_spec["summary"] if old_spec else None,
+                "required_existing_target_ids": sorted(mandatory),
             }
             text = skill + "\n\n" + json.dumps(request, ensure_ascii=False)
             proposal = run_prompt(text, _schema(), archive, profile=profile, executable=executable,
                                   trusted_local=trusted_local, timeout=timeout)
             spec, plan = _planned(project, task.name, revision, prompt_sha, inventory, proposal)
+            if not mandatory <= _mandatory_targets(spec):
+                raise ValueError("新规划遗漏已有强制验证目标")
             if prompt_path.read_bytes() != prompt_bytes:
                 raise ValueError("规划期间任务目标发生变化")
             write_doc(archive / "task.yaml", spec)
             write_doc(archive / "plan.yaml", plan)
             documents = {name: hashlib.sha256((archive / name).read_bytes()).hexdigest()
-                         for name in ("task.yaml", "plan.yaml", "inventory.yaml")}
+                         for name in ("task.yaml", "plan.yaml", "inventory.yaml", "prompt.md")}
             result.update(status="planned", execution_status="pending", task=spec, plan=plan,
                           documents=documents)
         except ValueError as error:

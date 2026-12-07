@@ -1,9 +1,0 @@
-{
-  "schema_version": 1,
-  "project_id": "self-hosting",
-  "task_states": [
-    "tasks/runtime-doc-bridge/state.json",
-    "tasks/runtime-software-domain/state.json",
-    "tasks/runtime-self-hosting-pilot/state.json"
-  ]
-}

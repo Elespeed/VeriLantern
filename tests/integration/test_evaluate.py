@@ -108,6 +108,42 @@ def test_matrix_resume_rechecks_hashes_and_runs_from_stage(managed_counter):
     assert checked["stages"]["input"]["runs"][0]["manifest"] != original
 
 
+@pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
+def test_matrix_incremental_reruns_only_changed_stage_and_dependents(managed_counter):
+    from verilantern.domains.digital_ic.matrix import run_matrix
+    from verilantern.domains.digital_ic.verilator import _sha
+
+    workspace, task, project, _ = managed_counter
+    stages = [
+        {"id": key, "simulator": "verilator", "required": True, "depends_on": dependencies,
+         "cases": [{"id": "lint", "seeds": [seed], "config": "counter/verilantern.toml", "target": "lint"}]}
+        for key, dependencies, seed in (("left", [], 42), ("right", [], 43), ("join", ["right"], 44))
+    ]
+
+    def run():
+        return run_matrix(
+            workspace, task, project, {"schema_version": 1, "stages": stages},
+            executable=VERILATOR, trusted_local=True, resume=True, incremental=True,
+            expected_prompt_sha=_sha(task / "prompt.md"), expected_base=project["repository"]["base_commit"],
+        )
+
+    first = run()
+    assert first["status"] == "pass"
+    assert run() == first
+    prompt = task / "prompt.md"
+    prompt.write_bytes(b"\xef\xbb\xbf" + prompt.read_bytes().replace(b"\n", b"\r\n"))
+    format_only = run()
+    assert format_only["result"] != first["result"]
+    assert all(row["reused"] for row in format_only["stages"].values())
+    stages[1]["cases"][0]["seeds"] = [45]
+    (task / "prompt.md").write_text("Update the right lint seed.", encoding="utf-8")
+    changed = run()
+    assert changed["status"] == "pass" and changed["result"] != first["result"]
+    assert changed["stages"]["left"]["reused"] is True
+    assert not changed["stages"]["right"].get("reused")
+    assert not changed["stages"]["join"].get("reused")
+
+
 def test_invalid_or_conflicting_seed_blocks_before_tool(managed_counter):
     workspace, task, project, _ = managed_counter
     for seed in (False, 0, 2**31, "42"):

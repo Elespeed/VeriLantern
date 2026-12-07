@@ -1,0 +1,34 @@
+---
+name: verilantern
+description: 启动、继续、执行、同步和查看 VeriLantern 工程任务。用于把自然语言意图转成受工作流引擎管理的操作。
+---
+
+# VeriLantern
+
+从当前目录让 `verilantern status` 发现仓库、工程和任务；需要诊断时运行
+`verilantern doctor`。有明确 Workspace 时使用 CLI 的 `--workspace` 参数。
+核对目标 Project、Task 和当前状态。只在目标有多个匹配且无法从上下文确认时询问。
+保留工程记录中既有的 ID。用户委托新建任务时，通过 `project create` /
+`task create` 建档，将用户原始需求保存为 Prompt。
+
+| 用户意图 | 操作 |
+| --- | --- |
+| VeriLantern，启动 | 发现工程并核对当前待执行任务。已有明确任务时运行 `verilantern task start <project> <task>`。 |
+| VeriLantern，继续 V1 | 查看 V1 的状态，依依赖和当前任务记录定位明确的下一项，再运行 `task start`。 |
+| VeriLantern，执行 V1/P4 | 使用注册的 Project/Task ID 运行 `verilantern task start v1 p4`。 |
+| VeriLantern，同步 P4 | 解析任务归属并运行 `verilantern task sync <project> p4`。 |
+| VeriLantern，查看进度 | 运行 `verilantern status`，报告当前状态、阻塞原因和证据位置。 |
+
+托管工程使用 `verilantern init --repo PATH` 初始化，使用
+`project create-managed PROJECT --repo PATH` 与 `task create PROJECT TASK --repo PATH`
+建立草稿。绑定运行时任务后，使用 `task sync PROJECT TASK --repo PATH`，或
+`task start PROJECT TASK --repo PATH --workspace WORKSPACE`。`doctor` 会指出托管清单、
+未绑定历史任务与运行时 Workspace 状态；未绑定历史任务保持只读。
+
+软件任务加载[软件开发](../verilantern-software/SKILL.md)，IC 任务加载
+[数字 IC](../verilantern-ic/SKILL.md)，仿真故障加载[调试](../verilantern-debug/SKILL.md)。
+建档、调整依赖或交付时加载[工程管理](../verilantern-engineering/SKILL.md)。
+
+使用 Prompt 和规范生成计划候选，交由相应领域入口校验。汇报引擎给出的状态、
+阻塞和实际证据来源。以下操作必须沿用引擎的显式授权和运行配置：
+受信任的本地执行、外部读取、改动授权、Git 集成。V1 历史记录按其原验收范围读取。

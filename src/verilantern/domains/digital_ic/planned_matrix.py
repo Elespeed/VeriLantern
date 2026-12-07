@@ -33,6 +33,10 @@ def matrix_from_planning(task, project):
         if not isinstance(expected, str) or _sha256(content) != expected:
             raise ValueError("已归档的规划文件发生变化")
         docs[name] = read_doc(path)
+    if "prompt.md" in latest.get("documents", {}):
+        archived_prompt = safe_path(task, f"{archive}/prompt.md").read_bytes()
+        if _sha256(archived_prompt) != prompt_sha or latest["documents"]["prompt.md"] != prompt_sha:
+            raise ValueError("已归档的 Prompt 发生变化")
 
     approved, plan, inventory = docs["task.yaml"], docs["plan.yaml"], docs["inventory.yaml"]
     if (approved.get("id") != task.name or approved.get("project_id") != project.get("id")

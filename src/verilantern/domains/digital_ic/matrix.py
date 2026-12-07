@@ -78,12 +78,13 @@ def _inputs(workspace, project, matrix, snapshot, executable, external_read):
     }
 
 
-def _reuse(task, stage, row):
+def _reuse(task, stage, row, snapshot):
     if row.get("verdict") != "pass" or stage["simulator"] != "verilator":
         return False
-    expected = {(case["id"], case["target"], seed) for case in stage["cases"] for seed in case["seeds"]}
+    expected = {(case["id"], case["target"], seed): case["config"]
+                for case in stage["cases"] for seed in case["seeds"]}
     recorded = {(run["case"], run["target"], run["seed"]) for run in row["runs"]}
-    if recorded != expected or len(recorded) != len(row["runs"]):
+    if recorded != expected.keys() or len(recorded) != len(row["runs"]):
         return False
     try:
         for run in row["runs"]:
@@ -91,6 +92,10 @@ def _reuse(task, stage, row):
             manifest = read_doc(path)
             if (not run.get("manifest_sha256") or _sha(path) != run["manifest_sha256"]
                     or manifest["source"] != "real" or not manifest["simulator_executed"]
+                    or manifest["task_id"] != task.name or manifest["target"] != run["target"]
+                    or manifest["config"] != expected[run["case"], run["target"], run["seed"]]
+                    or manifest["seed"] != run["seed"] or manifest["run_id"] != path.parent.name
+                    or any(manifest["snapshot"].get(key) != value for key, value in snapshot.items())
                     or manifest["verdict"] != "pass"
                     or any(_sha(safe_path(task, name)) != checksum for name, checksum in manifest["files"].items())):
                 return False
@@ -110,7 +115,8 @@ def cancel_matrix(task):
 
 
 def run_matrix(workspace, task, project, matrix, *, executable, external_read=(), trusted_local=False,
-               resume=False, from_stage=None, expected_prompt_sha=None, expected_base=None):
+               resume=False, from_stage=None, expected_prompt_sha=None, expected_base=None,
+               incremental=False):
     stages = _ordered(matrix)
     if not trusted_local:
         raise ValueError("验证矩阵需要显式授权 trusted-local")
@@ -128,9 +134,24 @@ def run_matrix(workspace, task, project, matrix, *, executable, external_read=()
         inputs["prompt_sha256"] = _sha(safe_path(task, "prompt.md"))
         if expected_prompt_sha is not None and inputs["prompt_sha256"] != expected_prompt_sha:
             raise ValueError("验证矩阵绑定的 Prompt 已变化")
-        if previous and previous["inputs"].get("prompt_sha256") != inputs["prompt_sha256"]:
+        if incremental and (expected_prompt_sha is None or expected_base is None):
+            raise ValueError("增量验证需要绑定已校验的规划和 Git 基线")
+        old_inputs = previous.get("inputs", {})
+        if previous and old_inputs.get("prompt_sha256") != inputs["prompt_sha256"] and not incremental:
             raise ValueError("任务目标发生变化，请显式确认矩阵后重新执行 task verify")
-        old_rows = previous.get("stages", {}) if previous.get("inputs") == inputs else {}
+        old_rows = previous.get("stages", {}) if old_inputs == inputs else {}
+        if incremental and previous:
+            # 仅对注册定义、环境和上游证据未变的节点复用工具结果。
+            effective = {key: value for key, value in inputs.items() if key not in {"matrix", "prompt_sha256"}}
+            if all(old_inputs.get(key) == value for key, value in effective.items()):
+                old_stages = {stage["id"]: stage for stage in _ordered(old_inputs["matrix"])}
+                old_rows = {stage["id"]: previous["stages"][stage["id"]] for stage in stages
+                            if old_stages.get(stage["id"]) == stage and stage["id"] in previous["stages"]}
+            if (not from_stage and old_inputs == inputs and previous["status"] == "pass"
+                    and len(old_rows) == len(stages)
+                    and all(_reuse(task, stage, old_rows[stage["id"]], snapshot) for stage in stages)
+                    and read_doc(safe_path(task, previous["result"])) == previous):
+                return previous
         invalidated = {from_stage} if from_stage else set()
         out = safe_path(task, f"matrix/{uuid4().hex}")
         out.mkdir(parents=True)
@@ -154,7 +175,7 @@ def run_matrix(workspace, task, project, matrix, *, executable, external_read=()
             ready = all(result["stages"][dep]["verdict"] == "pass" for dep in stage["depends_on"])
             if invalidated.intersection(stage["depends_on"]):
                 invalidated.add(key)
-            if ready and key not in invalidated and key in old_rows and _reuse(task, stage, old_rows[key]):
+            if ready and key not in invalidated and key in old_rows and _reuse(task, stage, old_rows[key], snapshot):
                 row.update(old_rows[key], reused=True)
             elif ready:
                 invalidated.add(key)

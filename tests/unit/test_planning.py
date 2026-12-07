@@ -80,3 +80,26 @@ def test_reuse_binds_plan_to_scope_and_archives(tmp_path, monkeypatch):
     (task / first["archive"] / "task.yaml").write_text("forged!", encoding="utf-8")
     with pytest.raises(ValueError, match="归档"):
         planning.plan_existing(task, tmp_path, project, trusted_local=True)
+
+
+def test_replan_keeps_previous_mandatory_targets_after_a_rejected_candidate(tmp_path, monkeypatch):
+    task = tmp_path / "smoke"
+    task.mkdir()
+    prompt = task / "prompt.md"
+    prompt.write_text("Verify original smoke", encoding="utf-8")
+    original = {"id": "counter-smoke", "target": "smoke", "config": "counter.toml"}
+    alternative = {"id": "counter-new", "target": "new", "config": "counter.toml"}
+    inventory = deepcopy(INVENTORY)
+    inventory["resources"][0].update(top="counter_tb", targets=[original, alternative])
+    monkeypatch.setattr(planning, "discover", lambda _: inventory)
+    choices = iter([["counter-smoke"], ["counter-new"], ["counter-new"], ["counter-smoke", "counter-new"]])
+    monkeypatch.setattr(planning, "run_prompt", lambda *args, **kwargs: {**PROPOSAL, "target_ids": next(choices)})
+    project = {"id": "counter"}
+    initial = planning.plan_existing(task, tmp_path, project, trusted_local=True)
+    prompt.write_text("Verify original and new target", encoding="utf-8")
+    for _ in range(2):
+        rejected = planning.plan_existing(task, tmp_path, project, trusted_local=True, replan=True)
+        assert rejected["status"] == "blocked" and "强制" in rejected["reason"]
+    updated = planning.plan_existing(task, tmp_path, project, trusted_local=True, replan=True)
+    assert updated["status"] == "planned" and updated["revision"] == 4
+    assert (task / initial["archive"] / "prompt.md").read_text(encoding="utf-8") == "Verify original smoke"

@@ -26,7 +26,8 @@ def _git_bytes(root: Path, *argv: str, env_overrides=None, input_data=None) -> b
                GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1")
     env.update(env_overrides or {})
     command = ["git", "-C", str(root), "-c", "core.hooksPath=/dev/null",
-               "-c", "core.fsmonitor=false", "-c", "submodule.recurse=false", *argv]
+               "-c", "core.fsmonitor=false", "-c", "core.longpaths=true",
+               "-c", "submodule.recurse=false", *argv]
     try:
         stdin = {"stdin": subprocess.DEVNULL} if input_data is None else {"input": input_data}
         result = subprocess.run(
@@ -85,7 +86,17 @@ def _worktree(workspace, repo, common, project_id, task_id, leaf, base):
         _git(root, "merge-base", "--is-ancestor", base, "HEAD")
         return root
     root.parent.mkdir(parents=True, exist_ok=True)
-    _git(repo, *_filter_overrides(repo), "worktree", "add", "-b", branch, str(root), base)
+    ref = f"refs/heads/{branch}"
+    branch_tip = next((line.split()[1] for line in
+                       _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", ref).splitlines()
+                       if line.split()[0] == ref), None)
+    if branch_tip is None:
+        _git(repo, *_filter_overrides(repo), "worktree", "add", "-b", branch, str(root), base)
+    elif branch_tip == base:
+        # 工作树创建中断可能仅留下新分支，重试时保留并复用该引用。
+        _git(repo, *_filter_overrides(repo), "worktree", "add", str(root), branch)
+    else:
+        raise ValueError("已存在的任务分支偏离预期快照")
     return root
 
 

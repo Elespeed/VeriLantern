@@ -1,0 +1,13 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: unified-activation
+nodes:
+- id: discover
+  depends_on: []
+  objective: 识别仓库清单、Workspace 和唯一的任务 ID。
+- id: dispatch
+  depends_on: [discover]
+  objective: 通过统一 CLI 路由创建、同步、启动和恢复。
+- id: verify
+  depends_on: [dispatch]
+  gate: 核对新入口和兼容入口，验证未授权任务返回阻塞。

@@ -66,6 +66,9 @@ def _execute(argv: list[str], cwd: Path, log: Path, timeout: float, cancelled=No
                 except subprocess.TimeoutExpired:
                     status["timed_out"] = True
                     _stop(process)
+                except KeyboardInterrupt:
+                    _stop(process)
+                    raise
                 status["exit_code"] = process.returncode
         except OSError as error:
             status["launch_error"] = str(error)
