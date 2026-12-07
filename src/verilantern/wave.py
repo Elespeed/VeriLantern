@@ -63,7 +63,10 @@ def query_wave(path: Path, signal: str, start: int, end: int, limit: int) -> dic
         truncated = False
         for token in tokens:
             if token.startswith("#"):
-                tick = int(token[1:])
+                digits = token[1:]
+                if not (digits.isascii() and digits.isdecimal()):
+                    raise ValueError(f"Invalid VCD timestamp: {token}")
+                tick = int(digits)
                 if tick > end:
                     break
                 continue
