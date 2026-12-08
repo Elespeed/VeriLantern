@@ -23,4 +23,11 @@
 - 通用 `task status` 输出 `created`。软件域的 `software/latest.json` 显示首轮为独立审核拒绝，修订轮已完成。当前锁探测成功，运行时设计保留锁文件供以后同步使用。两套 Workspace 仍从 `codex/self-hosting-oracle` 解析注册基线，并在重放时校验或复用候选和集成工作树。
 - [Git 清理前清单](evidence/git-before.txt) · [工作树、忽略文件、磁盘和锁](evidence/resources-before.txt) · [运行时依赖](evidence/runtime-dependencies.txt)
 
-主线推送和清理结果见后续记录。
+## 主线交付与资源结果
+
+- 初始本地和远端 main 均为 `27f8d4f424d99ce615e1b6d2cac2cb4959f0616b`。验证门禁后，远端普通推送与本地 `git merge --ff-only` 均到达 `f7b0b3477b188d2dfb83100acc0e7980305d39ce`。该提交仅在已验收代码之上增加托管记录及证据。随后在 main 上登记本清理回执。
+- 清理三个独立 Codex 工作树，释放 3,934,296 字节的文件逻辑大小，另移除本次产生的草稿备份、bundle 校验副本和部分临时脚本。删除四个本地已合并分支，并原子删除远端 `codex/unified-activation` 和 `codex/v1-engineering`。远端删除前比较了两条引用的实际 SHA，GitHub 查询未返回开放 PR。
+- 删除两个 WSL 隔离测试目录，释放 WSL 文件系统已分配空间 3,777,572,864 字节。该数字来自删除前的 `du`，表示 WSL 内部可重新使用的空间。仿真日志和回执已归档。已安装的 UVM 2020.3.2 库继续保留。
+- 保留两个运行时 Workspace 及其四个 Git 工作树和分支，包括被拒绝候选对应的运行时历史，供检查点回放使用。保留 `codex/self-hosting-oracle` 分支，它仍是两个注册项目的 `base_ref`。其独立 Codex 工作树已释放。保留引擎使用的同步锁文件。
+- 保留旧 V1 detached 工作树及 `.verilantern/evidence` 的 928 个文件，约 12.0 MB，涵盖早期验收、本地运行记录和嵌套 Workspace。主工作树的既有构建目录和示例运行记录也原地保留。
+- [清理执行记录](evidence/integration-cleanup.txt) · [WSL 空间测量](evidence/wsl-cleanup.txt) · [清理后 Git 清单](evidence/git-after.txt)。Git 快照记录的是提交本回执之前的可核验主线 `f7b0b34`。

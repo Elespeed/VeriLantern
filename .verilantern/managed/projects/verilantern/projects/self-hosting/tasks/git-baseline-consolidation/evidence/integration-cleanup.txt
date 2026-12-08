@@ -1,0 +1,27 @@
+main 27f8d4f424d99ce615e1b6d2cac2cb4959f0616b -> f7b0b3477b188d2dfb83100acc0e7980305d39ce
+GitHub 开放 PR 搜索没有返回结果。远端删除使用 pre-push 校验服务器给出的原引用，并提交原子删除。
+> git -c core.hooksPath=C:/Users/123/AppData/Local/Temp/vl-push-guard-48d03448-ec52-4b96-a40f-1dd539466f16 push --atomic --porcelain origin --delete codex/unified-activation codex/v1-engineering [exit 0]
+To github.com:Elespeed/VeriLantern.git
+-	:refs/heads/codex/unified-activation	[deleted]
+-	:refs/heads/codex/v1-engineering	[deleted]
+Done
+> git worktree remove C:\Users\123\.codex\worktrees\git-baseline\VeriLantern [exit 0]
+释放 1858166 logical bytes: C:\Users\123\.codex\worktrees\git-baseline\VeriLantern
+> git worktree remove C:\Users\123\.codex\worktrees\self-hosting\VeriLantern [exit 0]
+释放 1523708 logical bytes: C:\Users\123\.codex\worktrees\self-hosting\VeriLantern
+> git worktree remove C:\Users\123\.codex\worktrees\self-hosting-oracle\VeriLantern [exit 0]
+释放 552422 logical bytes: C:\Users\123\.codex\worktrees\self-hosting-oracle\VeriLantern
+> git branch -d codex/git-baseline-consolidation [exit 0]
+Deleted branch codex/git-baseline-consolidation (was f7b0b34).
+> git branch -d codex/self-hosting-workflow [exit 0]
+Deleted branch codex/self-hosting-workflow (was 2cd6998).
+> git branch -d codex/unified-activation [exit 0]
+Deleted branch codex/unified-activation (was 97e39da).
+> git branch -d codex/v1-engineering [exit 0]
+Deleted branch codex/v1-engineering (was 2cd6998).
+Windows 工作树合计释放 3934296 logical bytes
+临时资源释放 272762 logical bytes: C:\Users\123\AppData\Local\Temp\vl-original-draft-b844a562-5f82-4cfb-85eb-de79c9375f63
+裸仓库校验副本剩余 289295 字节已释放。Git 生成的 pack 文件只读位已解除。首次递归删除在只读文件处中止，先行删除的少量文件未单独计量。
+释放 539 logical bytes: vl-final-9d1befd5-296b-49e7-a273-d3c3cea640e4.sh
+释放 813 logical bytes: vl-uvm-2aade7d6-f853-40c5-b5ca-0e29ad60dcba.sh
+释放 664 logical bytes: vl-uvm-7ae8a170-fb2a-4799-a489-05ffb7cfb17b.sh
