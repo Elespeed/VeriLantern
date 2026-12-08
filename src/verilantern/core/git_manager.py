@@ -74,7 +74,7 @@ def _filter_overrides(root: Path) -> list[str]:
             for part in ("-c", f"{driver}.{setting}")]
 
 
-def _worktree(workspace, repo, common, project_id, task_id, leaf, base):
+def _worktree(workspace, repo, common, project_id, task_id, leaf, base, *, archived_commit=None):
     branch = f"vl/{project_id}/{task_id}/{leaf}"
     _git(repo, "check-ref-format", f"refs/heads/{branch}")
     root = safe_path(workspace, f"worktrees/{project_id}/{task_id}/{leaf}")
@@ -90,9 +90,12 @@ def _worktree(workspace, repo, common, project_id, task_id, leaf, base):
     branch_tip = next((line.split()[1] for line in
                        _git(repo, "for-each-ref", "--format=%(refname) %(objectname)", ref).splitlines()
                        if line.split()[0] == ref), None)
+    tip = archived_commit or base
+    if archived_commit is not None:
+        _git(repo, "merge-base", "--is-ancestor", base, archived_commit)
     if branch_tip is None:
-        _git(repo, *_filter_overrides(repo), "worktree", "add", "-b", branch, str(root), base)
-    elif branch_tip == base:
+        _git(repo, *_filter_overrides(repo), "worktree", "add", "-b", branch, str(root), tip)
+    elif branch_tip == tip:
         # 工作树创建中断可能仅留下新分支，重试时保留并复用该引用。
         _git(repo, *_filter_overrides(repo), "worktree", "add", str(root), branch)
     else:
@@ -100,10 +103,10 @@ def _worktree(workspace, repo, common, project_id, task_id, leaf, base):
     return root
 
 
-def create_integration(workspace: Path, project: dict, task_id: str) -> Path:
+def create_integration(workspace: Path, project: dict, task_id: str, *, leaf="integration") -> Path:
     """在持有仓库写锁和任务锁的调用端复用或创建隔离工作树。"""
     repo, common, base = _registered_base(project)
-    return _worktree(workspace, repo, common, _id(project["id"]), _id(task_id), "integration", base)
+    return _worktree(workspace, repo, common, _id(project["id"]), _id(task_id), _id(leaf), base)
 
 
 def _role_branch(role, attempt_id):
@@ -119,7 +122,8 @@ def _commit_sha(commit):
 
 
 def create_role_worktree(workspace: Path, project: dict, task_id: str, role: str,
-                         attempt_id: str, *, base_commit: str) -> Path:
+                         attempt_id: str, *, base_commit: str, integration_leaf="integration",
+                         archived_commit=None) -> Path:
     """从已记录的任务集成快照建立独立角色工作树。"""
     repo, common, registered = _registered_base(project)
     project_id, task_id = _id(project["id"]), _id(task_id)
@@ -127,8 +131,11 @@ def create_role_worktree(workspace: Path, project: dict, task_id: str, role: str
     base_commit = _commit_sha(base_commit)
     _git(repo, "merge-base", "--is-ancestor", registered, base_commit)
     _git(repo, "merge-base", "--is-ancestor", base_commit,
-         f"refs/heads/vl/{project_id}/{task_id}/integration")
-    root = _worktree(workspace, repo, common, project_id, task_id, leaf, base_commit)
+         f"refs/heads/vl/{project_id}/{task_id}/{_id(integration_leaf)}")
+    if archived_commit is not None:
+        archived_commit = _commit_sha(archived_commit)
+    root = _worktree(workspace, repo, common, project_id, task_id, leaf, base_commit,
+                     archived_commit=archived_commit)
     manifest = safe_path(_git_dir(root), "verilantern-role.json")
     expected = {"schema_version": 1, "project_id": project_id, "task_id": task_id,
                 "role": role, "attempt_id": attempt_id, "base_commit": base_commit}
@@ -136,7 +143,7 @@ def create_role_worktree(workspace: Path, project: dict, task_id: str, role: str
         if read_doc(manifest) != expected:
             raise ValueError("角色工作树已绑定到其他尝试或快照")
     else:
-        if revision(root)["commit"] != base_commit:
+        if revision(root)["commit"] != (archived_commit or base_commit):
             raise ValueError("无法确认已有角色工作树的起始快照")
         write_doc(manifest, expected)
     return root
@@ -473,6 +480,26 @@ def _contains(repo: Path, tip: str, ancestor: str) -> bool:
     return not _git(repo, "rev-list", "--max-count=1", ancestor, f"^{tip}")
 
 
+def project_target(project: dict) -> tuple[Path, str]:
+    repo, _, _ = _registered_base(project)
+    metadata = project["repository"]
+    return repo, _registered_target(repo, metadata.get("target_ref", metadata["base_ref"]))
+
+
+def archive_candidate(project: dict, task_id: str, attempt_id: str, commit: str) -> str:
+    """保存不可变候选引用。调用者持有仓库写锁。"""
+    repo, _, _ = _registered_base(project)
+    ref = f"refs/verilantern/archive/{_id(project['id'])}/{_id(task_id)}/{_id(attempt_id)}"
+    commit = _commit_sha(commit)
+    existing = _git(repo, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)", ref)
+    if existing == f"{ref}\0{commit}\0":
+        return ref
+    if existing:
+        raise ValueError("长期归档引用已指向其他版本")
+    _git(repo, "update-ref", "--no-deref", ref, commit, "0" * len(commit))
+    return ref
+
+
 def fast_forward_project(project: dict, *, verified_commit: str, verified_tree: str,
                          expected_target: str) -> dict:
     """显式集成交付版本；调用者负责门禁并持有仓库写锁。"""
@@ -485,7 +512,7 @@ def fast_forward_project(project: dict, *, verified_commit: str, verified_tree: 
         raise ValueError("已验证提交与已验证 tree 不匹配")
     if not _contains(repo, verified_commit, base):
         raise ValueError("已验证提交不包含工程注册的基线")
-    ref = _registered_target(repo, project["repository"]["base_ref"])
+    _, ref = project_target(project)
     current = _target_commit(repo, ref)
     record = {"schema_version": 1, "target_ref": ref, "actual_target": current,
               "expected_target": expected_target, "verified_commit": verified_commit,

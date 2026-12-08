@@ -1,0 +1,15 @@
+schema_version: 1
+kind: documentation-task
+id: resource-lifecycle
+project_id: self-hosting
+title: 集成与资源生命周期管理
+depends_on: [git-baseline-consolidation]
+prompt: prompt.md
+state: state.json
+objectives:
+- 将历史验收、集成目标及临时资源的寿命分离。
+- 用执行、验收、集成、资源四维状态提供统一查询及回收依据。
+exit_criteria:
+- 临时仓库集成归档后，删除工作树和分支，重新查询原验收。
+- 验证失败任务的精简归档和完整归档恢复。
+- 完成独立审核和真实仓库只读回收预演，保留 V1 P4–P7 原状态。

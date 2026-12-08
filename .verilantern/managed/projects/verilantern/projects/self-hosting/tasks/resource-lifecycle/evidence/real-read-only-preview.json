@@ -1,0 +1,414 @@
+{
+  "base": "0982981f50151d732925bb6e598f41a7aaac8707",
+  "bundle": {
+    "path": "D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\self-hosting\\tasks\\git-baseline-consolidation\\artifacts\\pilot-candidates.bundle",
+    "sha256": "0d22dc423001774a9310ef3549a758bf21f550dd729bc48b7544f2331bfa7b25",
+    "verified": "The bundle contains these 2 refs:\n05444ddfcc0bd9437b7d977cc83639c89ae07978 refs/heads/vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200\na6b0ab3b610ec87c11107061f8dd3842bac9d790 refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331\nThe bundle records a complete history.\nThe bundle uses this hash algorithm: sha1",
+    "heads": [
+      "05444ddfcc0bd9437b7d977cc83639c89ae07978 refs/heads/vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200",
+      "a6b0ab3b610ec87c11107061f8dd3842bac9d790 refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331"
+    ]
+  },
+  "workspaces": [
+    {
+      "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7",
+      "project": {
+        "path": "D:\\FPGA\\VeriLantern",
+        "base_ref": "codex/self-hosting-oracle",
+        "base_commit": "d3c67ea88ab063db93efb0529353a219eb122b35",
+        "common_dir": "D:\\FPGA\\VeriLantern\\.git"
+      },
+      "status": {
+        "schema_version": 1,
+        "task_id": "runtime-self-hosting-pilot",
+        "revision": 0,
+        "status": "blocked",
+        "nodes": {},
+        "runtime": {
+          "kind": "software",
+          "record": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\software\\latest.json",
+          "reason": "独立审核结果为 reject"
+        },
+        "execution": {
+          "status": "blocked",
+          "source": "software/latest.json",
+          "reason": "独立审核结果为 reject"
+        },
+        "acceptance": {
+          "verdict": "fail",
+          "gate_ids": [
+            "independent-review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        }
+      },
+      "sizes_excluding_worktrees": {
+        "files": 31,
+        "logical_bytes": 29516,
+        "allocated_bytes": 62048,
+        "reclaimable_bytes": 62048,
+        "measurement_errors": []
+      },
+      "reclaimable": false,
+      "estimated_release_bytes": 0,
+      "dependencies": [
+        "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\project.yaml",
+        "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\software"
+      ],
+      "archive": "源码 bundle 已校验。任务回执、注册和运行时配置仍由本 Workspace 持有。",
+      "owner": "self-hosting/runtime-self-hosting-pilot",
+      "locks": {
+        "task": "available",
+        "repository": "available"
+      },
+      "resources": [
+        {
+          "kind": "git-worktree",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\worktrees\\self-hosting\\runtime-self-hosting-pilot\\integration",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [
+            "refs/heads/vl/self-hosting/runtime-self-hosting-pilot/integration"
+          ],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "files": 172,
+          "logical_bytes": 552277,
+          "allocated_bytes": 736992,
+          "reclaimable_bytes": 736992,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0,
+          "commit": "d3c67ea88ab063db93efb0529353a219eb122b35",
+          "ancestor_of_main": true,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "git-branch",
+          "path": "refs/heads/vl/self-hosting/runtime-self-hosting-pilot/integration",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [
+            "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\worktrees\\self-hosting\\runtime-self-hosting-pilot\\integration"
+          ],
+          "required_by": [],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "estimated_release_bytes": 0,
+          "commit": "d3c67ea88ab063db93efb0529353a219eb122b35",
+          "ancestor_of_main": true,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "git-worktree",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\worktrees\\self-hosting\\runtime-self-hosting-pilot\\python-a6465258159686372200",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [
+            "refs/heads/vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200"
+          ],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "files": 172,
+          "logical_bytes": 552441,
+          "allocated_bytes": 737008,
+          "reclaimable_bytes": 737008,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0,
+          "commit": "05444ddfcc0bd9437b7d977cc83639c89ae07978",
+          "ancestor_of_main": false,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "git-branch",
+          "path": "refs/heads/vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [
+            "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\worktrees\\self-hosting\\runtime-self-hosting-pilot\\python-a6465258159686372200"
+          ],
+          "required_by": [],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "estimated_release_bytes": 0,
+          "commit": "05444ddfcc0bd9437b7d977cc83639c89ae07978",
+          "ancestor_of_main": false,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "evidence",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\software",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [],
+          "archive": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\software",
+          "reclaimable": false,
+          "retain_reason": "任务检查点、验收证据或恢复归档必须保留",
+          "files": 22,
+          "logical_bytes": 28273,
+          "allocated_bytes": 60784,
+          "reclaimable_bytes": 60784,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0
+        },
+        {
+          "kind": "evidence",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\state.json",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [],
+          "archive": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\state.json",
+          "reclaimable": false,
+          "retain_reason": "任务检查点、验收证据或恢复归档必须保留",
+          "files": 1,
+          "logical_bytes": 124,
+          "allocated_bytes": 128,
+          "reclaimable_bytes": 128,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0
+        },
+        {
+          "kind": "evidence",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\prompt.md",
+          "owner": "self-hosting/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [],
+          "archive": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\prompt.md",
+          "reclaimable": false,
+          "retain_reason": "任务检查点、验收证据或恢复归档必须保留",
+          "files": 1,
+          "logical_bytes": 486,
+          "allocated_bytes": 488,
+          "reclaimable_bytes": 488,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0
+        }
+      ]
+    },
+    {
+      "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977",
+      "project": {
+        "path": "D:\\FPGA\\VeriLantern",
+        "base_ref": "codex/self-hosting-oracle",
+        "base_commit": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+        "common_dir": "D:\\FPGA\\VeriLantern\\.git"
+      },
+      "status": {
+        "schema_version": 1,
+        "task_id": "runtime-self-hosting-pilot",
+        "revision": 0,
+        "status": "completed",
+        "nodes": {},
+        "runtime": {
+          "kind": "software",
+          "record": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\software\\latest.json",
+          "reason": null
+        },
+        "execution": {
+          "status": "completed",
+          "source": "software/latest.json"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "pytest",
+            "independent-review"
+          ]
+        },
+        "integration": {
+          "status": "not_requested"
+        },
+        "resources": {
+          "status": "evidence_retained"
+        }
+      },
+      "sizes_excluding_worktrees": {
+        "files": 50,
+        "logical_bytes": 48580,
+        "allocated_bytes": 135688,
+        "reclaimable_bytes": 135688,
+        "measurement_errors": []
+      },
+      "reclaimable": false,
+      "estimated_release_bytes": 0,
+      "dependencies": [
+        "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\project.yaml",
+        "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\software"
+      ],
+      "archive": "源码 bundle 已校验。任务回执、注册和运行时配置仍由本 Workspace 持有。",
+      "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+      "locks": {
+        "task": "available",
+        "repository": "available"
+      },
+      "resources": [
+        {
+          "kind": "git-worktree",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\worktrees\\self-hosting-refinement\\runtime-self-hosting-pilot\\integration",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [
+            "refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/integration"
+          ],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "files": 172,
+          "logical_bytes": 552422,
+          "allocated_bytes": 737136,
+          "reclaimable_bytes": 737136,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0,
+          "commit": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+          "ancestor_of_main": true,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "git-branch",
+          "path": "refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/integration",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [
+            "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\worktrees\\self-hosting-refinement\\runtime-self-hosting-pilot\\integration"
+          ],
+          "required_by": [],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "estimated_release_bytes": 0,
+          "commit": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+          "ancestor_of_main": true,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "git-worktree",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\worktrees\\self-hosting-refinement\\runtime-self-hosting-pilot\\python-a108182099294833331",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [
+            "refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331"
+          ],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "files": 172,
+          "logical_bytes": 552606,
+          "allocated_bytes": 737152,
+          "reclaimable_bytes": 737152,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0,
+          "commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+          "ancestor_of_main": true,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "git-branch",
+          "path": "refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [
+            "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\worktrees\\self-hosting-refinement\\runtime-self-hosting-pilot\\python-a108182099294833331"
+          ],
+          "required_by": [],
+          "archive": null,
+          "reclaimable": false,
+          "retain_reason": "尚无验证通过的集成归档或终止回执",
+          "estimated_release_bytes": 0,
+          "commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+          "ancestor_of_main": true,
+          "source_attested_in_baseline_bundle": true
+        },
+        {
+          "kind": "evidence",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\software",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [],
+          "archive": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\software",
+          "reclaimable": false,
+          "retain_reason": "任务检查点、验收证据或恢复归档必须保留",
+          "files": 41,
+          "logical_bytes": 47107,
+          "allocated_bytes": 130808,
+          "reclaimable_bytes": 130808,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0
+        },
+        {
+          "kind": "evidence",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\state.json",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [],
+          "archive": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\state.json",
+          "reclaimable": false,
+          "retain_reason": "任务检查点、验收证据或恢复归档必须保留",
+          "files": 1,
+          "logical_bytes": 124,
+          "allocated_bytes": 128,
+          "reclaimable_bytes": 128,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0
+        },
+        {
+          "kind": "evidence",
+          "path": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\prompt.md",
+          "owner": "self-hosting-refinement/runtime-self-hosting-pilot",
+          "requires": [],
+          "required_by": [],
+          "archive": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\prompt.md",
+          "reclaimable": false,
+          "retain_reason": "任务检查点、验收证据或恢复归档必须保留",
+          "files": 1,
+          "logical_bytes": 705,
+          "allocated_bytes": 4096,
+          "reclaimable_bytes": 4096,
+          "measurement_errors": [],
+          "estimated_release_bytes": 0
+        }
+      ]
+    }
+  ],
+  "other_resources": [
+    {
+      "path": "refs/heads/codex/self-hosting-oracle",
+      "commit": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+      "ancestor_of_main": true,
+      "dependencies": [
+        "self-hosting",
+        "self-hosting-refinement"
+      ],
+      "archive": "源码历史由 main 持有。V1 注册的集成目标仍隐式使用 base_ref。",
+      "reclaimable": false,
+      "estimated_release_bytes": 0
+    },
+    {
+      "path": "D:\\FPGA\\VeriLantern-v1",
+      "commit": "2cd6998b22cc891345100b76e570108ccbd5a208",
+      "ancestor_of_main": true,
+      "files": 1221,
+      "logical_bytes": 13640250,
+      "allocated_bytes": 15248624,
+      "reclaimable_bytes": 15248624,
+      "measurement_errors": [],
+      "evidence_sizes": {
+        "files": 940,
+        "logical_bytes": 12090819,
+        "allocated_bytes": 13342592,
+        "reclaimable_bytes": 13342592,
+        "measurement_errors": []
+      },
+      "dependencies": [
+        "D:\\FPGA\\VeriLantern-v1\\.verilantern\\evidence",
+        "P4–P7 历史证据与嵌套 Workspace"
+      ],
+      "archive": "托管仓库有历史报告，旧工作树保有原始本地文件。",
+      "reclaimable": false,
+      "estimated_release_bytes": 0
+    }
+  ]
+}

@@ -14,3 +14,4 @@ tasks:
 - tasks/incremental-sync/task.yaml
 - tasks/unified-activation/task.yaml
 - tasks/git-baseline-consolidation/task.yaml
+- tasks/resource-lifecycle/task.yaml

@@ -8,6 +8,7 @@
     "tasks/managed-layout/state.json",
     "tasks/incremental-sync/state.json",
     "tasks/unified-activation/state.json",
-    "tasks/git-baseline-consolidation/state.json"
+    "tasks/git-baseline-consolidation/state.json",
+    "tasks/resource-lifecycle/state.json"
   ]
 }

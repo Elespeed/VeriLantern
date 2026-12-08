@@ -378,7 +378,7 @@ def _scope(repo, scopes):
     return names
 
 
-def create_project(ws, id, repo, domain, scopes, base_ref=None) -> dict:
+def create_project(ws, id, repo, domain, scopes, base_ref=None, target_ref=None) -> dict:
     ws = resolve_workspace(ws)
     _id(id)
     _id(domain)
@@ -396,6 +396,12 @@ def create_project(ws, id, repo, domain, scopes, base_ref=None) -> dict:
         "repository": {"path": str(repo), "base_ref": base_ref, "base_commit": commit, "common_dir": str(common)},
         "scope": {"read": scope, "write": list(scope)},
     }
+    if target_ref is not None:
+        from .git_manager import _registered_target, _target_commit
+
+        ref = _registered_target(repo, target_ref)
+        _target_commit(repo, ref)
+        doc["repository"]["target_ref"] = ref
     with _new_directory(safe_path(ws, "projects"), id) as directory:
         (directory / "tasks").mkdir()
         (directory / "memory").mkdir()
@@ -411,7 +417,8 @@ def load_project(ws, id) -> dict:
         raise ValueError("工程 ID 与目录不匹配")
     _id(doc["domain"])
     metadata = doc["repository"]
-    if (not isinstance(metadata, dict) or set(metadata) != {"path", "base_ref", "base_commit", "common_dir"}
+    required = {"path", "base_ref", "base_commit", "common_dir"}
+    if (not isinstance(metadata, dict) or set(metadata) not in (required, required | {"target_ref"})
             or not all(isinstance(value, str) for value in metadata.values())):
         raise ValueError("无效 repository 配置")
     repo = Path(metadata["path"])
@@ -419,6 +426,11 @@ def load_project(ws, id) -> dict:
             or repo.is_relative_to(ws) or _common_dir(repo) != Path(metadata["common_dir"])):
         raise ValueError("Git 仓库身份或路径不符")
     _validate_ref(repo, metadata["base_ref"])
+    if "target_ref" in metadata:
+        from .git_manager import _registered_target
+
+        if _registered_target(repo, metadata["target_ref"]) != metadata["target_ref"]:
+            raise ValueError("target_ref 必须采用完整本地分支引用")
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", metadata["base_commit"]):
         raise ValueError("无效 base_commit")
     _git(repo, "cat-file", "-e", f"{metadata['base_commit']}^{{commit}}")

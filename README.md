@@ -148,6 +148,16 @@ verilantern wave path/to/trace.vcd counter_tb.count --start 0 --end 40000 --limi
 
 退出码 `0` 表示通过，`1` 表示失败，`2` 表示命令行参数或配置无效，`3` 表示现有证据不足以判定。配套 Skill 介绍了如何利用结果文件、日志和波形查询开展 AI 辅助调试。 [VeriLantern Debug Skill](skills/verilantern-debug/SKILL.md)
 
+## Python 任务交付与资源
+
+`project create` 用 `--base-ref` 解析注册时的不可变 `base_commit`，可通过 `--target-ref` 单独指定本地集成分支。旧注册的 `base_ref` 继续用作默认集成目标。
+
+- `task status PROJECT TASK --workspace WORKSPACE --json` 显示执行、验收、集成和资源状态。`task report` 读取归档报告。两个命令均可通过 `--revision N` 查询历史 Python 验收。
+- `task integrate PROJECT TASK --workspace WORKSPACE` 授权将已通过独立审核的 Python 候选快进到配置的本地目标分支，并保留 `refs/verilantern/archive/` 下的源码引用。可用 `--expected-target SHA` 指定预期目标版本。
+- `task start PROJECT TASK --workspace WORKSPACE --trusted-local` 可恢复检查点或复用已通过的结果。`--fresh` 从当前集成目标启动新的 Python 验收。
+- `task resources PROJECT TASK --workspace WORKSPACE preview` 显示资源的归属、依赖、归档、文件逻辑字节、文件分配字节和预计可释放字节。`register PATH KIND` 登记工作区 `resources/PROJECT/TASK/` 下的独占资源，支持 `build`、`simulation`、`cache`、`test`、`log`、`waveform` 和 `evidence`。
+- `task resources PROJECT TASK --workspace WORKSPACE archive-failed` 终止当前失败尝试并保留检查点与证据。使用 `--full` 追加自包含的候选 Git bundle。使用 `restore-failed DESTINATION [--revision N]` 将完整归档恢复到指定的空闲路径，目标的父目录需已存在。
+
 ## UVM 示例
 
 将 `UVM_HOME` 设为解压后的 Accellera UVM 库目录，该目录下应包含 `src/uvm_pkg.sv`。两个 UVM 测试类共用同一个 DUT 和顶层模块。第二个用例会故意触发 scoreboard 错误。

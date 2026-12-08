@@ -13,7 +13,8 @@ def add_commands(commands):
         "workspace": ("init", "status", "doctor"),
         "project": ("create", "create-managed", "status", "scan"),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
-                 "design", "verify", "resume", "start", "sync", "bind", "debug", "cancel", "review", "integrate"),
+                 "design", "verify", "resume", "start", "sync", "bind", "debug", "cancel", "review", "integrate",
+                 "resources"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
@@ -23,7 +24,8 @@ def add_commands(commands):
                 continue
             command.add_argument("project")
             command.add_argument("--workspace", type=Path)
-            if group == "task" and action in ("start", "sync", "resume", "review", "integrate", "create", "edit"):
+            if group == "task" and action in ("start", "sync", "resume", "review", "integrate", "create", "edit",
+                                              "status", "report"):
                 command.add_argument("--repo", type=Path, help="托管文档所在仓库")
             if group == "task" and action == "bind":
                 command.add_argument("--repo", type=Path, required=True)
@@ -35,16 +37,30 @@ def add_commands(commands):
                     command.add_argument("--domain", required=True)
                     command.add_argument("--scope", action="append", required=True)
                     command.add_argument("--base-ref")
+                    command.add_argument("--target-ref")
                 elif action == "create-managed":
                     command.add_argument("--repo", required=True, type=Path)
                     command.add_argument("--title")
                 continue
             command.add_argument("task")
+            if action == "resources":
+                resource = command.add_subparsers(dest="resource_action", required=True)
+                resource.add_parser("preview")
+                register = resource.add_parser("register")
+                register.add_argument("path", type=Path)
+                register.add_argument("kind")
+                register.add_argument("--depends-on", action="append", default=[])
+                archive = resource.add_parser("archive-failed")
+                archive.add_argument("--full", action="store_true")
+                restore = resource.add_parser("restore-failed")
+                restore.add_argument("destination", type=Path)
+                restore.add_argument("--revision", type=int)
             if action in ("create", "edit"):
                 command.add_argument("--prompt-file", help="Read UTF-8 prompt from file or - for stdin")
             if action in ("plan", "run"):
                 command.add_argument("--backend", choices=("fake", "codex"), required=True)
             if action == "start":
+                command.add_argument("--fresh", action="store_true", help="从当前集成目标启动新的 Python 验收")
                 command.add_argument("--trusted-local", action="store_true")
                 command.add_argument("--codex", default="codex")
                 command.add_argument("--agent-timeout", type=int, default=120)
@@ -66,6 +82,10 @@ def add_commands(commands):
                 command.add_argument("--agent-timeout", type=int, default=120)
             if action == "status":
                 command.add_argument("--json", action="store_true")
+            if action in ("status", "report"):
+                command.add_argument("--revision", type=int, help="查询指定的 Python 验收归档")
+            if action == "integrate":
+                command.add_argument("--expected-target", help="预期的 Python 集成目标提交")
             if action == "design":
                 command.add_argument("--contract", required=True, type=Path)
                 command.add_argument("--codex", default="codex")
@@ -191,6 +211,7 @@ def _discover_status(repo_path, workspace_path=None):
 
 def _discover_runtime_status(runtime_root):
     from .core import storage
+    from .core.task_status import runtime_task_status
     runtime_root = storage.resolve_workspace(runtime_root)
     projects, tasks = [], []
     for project_dir in sorted(p for p in (runtime_root / "projects").iterdir() if p.is_dir()):
@@ -198,14 +219,7 @@ def _discover_runtime_status(runtime_root):
         task_root = project_dir / "tasks"
         if task_root.is_dir():
             for task_dir in sorted(p for p in task_root.iterdir() if p.is_dir()):
-                state = storage.read_doc(task_dir / "state.json") if (task_dir / "state.json").is_file() else {"status": "unknown"}
-                for name in ("software", "delivery", "matrix", "planning"):
-                    latest = storage.safe_path(task_dir, f"{name}/latest.json")
-                    if latest.is_file():
-                        record = storage.read_doc(latest)
-                        state["status"] = record["status"]
-                        state["runtime"] = {"kind": name, "record": str(latest), "reason": record.get("reason")}
-                        break
+                state = runtime_task_status(task_dir)
                 tasks.append({"project": project_dir.name, "task": task_dir.name, **state})
     return {"workspace": str(runtime_root), "projects": projects, "tasks": tasks, "managed": None}
 
@@ -244,7 +258,7 @@ def dispatch(args):
     else:
         managed_repo = getattr(args, "repo", None) if args.command == "task" else None
         if (args.command == "task" and args.workspace is None and managed_repo is None
-                and args.action in ("start", "sync", "resume", "review", "edit")):
+                and args.action in ("start", "sync", "resume", "review", "edit", "status", "report")):
             managed_repo = _managed_repo_from(Path.cwd(), args.project, args.task)
         if args.command == "project" and args.action == "create-managed":
             result = {"project": str(storage.create_managed_project(args.repo, args.project, title=args.title))}
@@ -261,6 +275,24 @@ def dispatch(args):
                 result = _edit(directory, args.prompt_file)
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
+        if managed_repo is not None and args.action in ("status", "report"):
+            from .core.task_status import runtime_task_status
+
+            directory = storage.safe_path(storage.managed_project_dir(managed_repo, args.project),
+                                          f"tasks/{storage._id(args.task)}")
+            binding = storage.safe_path(directory, "binding.json")
+            if args.workspace is None or not binding.is_file():
+                if not directory.is_dir():
+                    raise ValueError(f"托管任务不存在 {args.project}/{args.task}")
+                if args.revision is not None:
+                    raise ValueError("查询 Python 归档版本需要对应的运行时 Workspace")
+                if args.action == "report":
+                    print(storage.safe_path(directory, "report.md").read_text(encoding="utf-8"))
+                else:
+                    result = runtime_task_status(directory)
+                    result["binding"] = "bound" if binding.is_file() else "unbound"
+                    _print_task_status(args, result)
+                return 0
         try:
             workspace = storage.resolve_workspace(args.workspace)
         except ValueError:
@@ -288,7 +320,30 @@ def dispatch(args):
             raise
         if args.command == "project" and args.action == "create":
             result = storage.create_project(workspace, args.project, args.repo, args.domain,
-                                            args.scope, args.base_ref)
+                                            args.scope, args.base_ref, target_ref=args.target_ref)
+        elif args.command == "task" and args.action == "resources" and args.resource_action == "restore-failed":
+            from .core.resources import restore_failed
+
+            task = storage.task_path(workspace, args.project, args.task)
+            result = restore_failed(workspace, {"id": args.project}, task, args.destination,
+                                    revision=args.revision)
+        elif args.command == "task" and args.action in ("status", "report"):
+            from .core.task_status import runtime_task_status, task_report
+
+            project_id, task_id = args.project, args.task
+            if managed_repo is not None:
+                bound = storage.read_doc(binding)
+                marker = storage.safe_path(workspace, ".vl-workspace-id")
+                if (not marker.is_file()
+                        or marker.read_text(encoding="utf-8").strip() != bound["workspace_identity"]):
+                    raise ValueError("绑定指向不同的运行时工作区")
+                project_id, task_id = bound["runtime"]["project_id"], bound["runtime"]["task_id"]
+            task = storage.task_path(workspace, project_id, task_id)
+            if args.action == "report":
+                print(task_report(task, revision=args.revision))
+            else:
+                _print_task_status(args, runtime_task_status(task, revision=args.revision))
+            return 0
         else:
             managed_runtime = managed_repo is not None and args.action in (
                 "bind", "sync", "start", "resume", "review", "integrate",
@@ -354,7 +409,18 @@ def dispatch(args):
                         return 3 if runtime["status"] in ("blocked", "stale") else 0
                 if task is None:
                     task = storage.task_path(workspace, args.project, args.task)
-                if args.action == "sync":
+                if args.action == "resources":
+                    from .core import resources
+
+                    if args.resource_action == "preview":
+                        from .core.task_status import runtime_task_status
+                        result = resources.preview(workspace, project, task, runtime_task_status(task))
+                    elif args.resource_action == "register":
+                        result = resources.register_path(workspace, project, task, args.path, args.kind,
+                                                         dependencies=args.depends_on)
+                    elif args.resource_action == "archive-failed":
+                        result = resources.archive_failed(workspace, project, task, full=args.full)
+                elif args.action == "sync":
                     from .core.incremental import sync_runtime
                     result = sync_runtime(task, workspace, project)
                     if project["domain"] == "python":
@@ -375,6 +441,10 @@ def dispatch(args):
                 elif args.action in ("start", "resume"):
                     # 已有 Python 注册时，走受固定验收命令约束的软件工作流。
                     from .domains.software import python_registered
+                    if getattr(args, "fresh", False) and not (
+                        project["domain"] == "python" and python_registered(task, workspace, project)
+                    ):
+                        raise ValueError("--fresh 需要已注册的 Python 工作流")
                     if project["domain"] == "python" and python_registered(task, workspace, project):
                         if not args.trusted_local:
                             result = {"status": "blocked", "reason": "trusted_local_permission_required"}
@@ -384,7 +454,8 @@ def dispatch(args):
                             result = start_python(task, workspace, project,
                                                   trusted_local=args.trusted_local,
                                                   executable=args.codex,
-                                                  agent_timeout=args.agent_timeout)
+                                                  agent_timeout=args.agent_timeout,
+                                                  fresh=getattr(args, "fresh", False))
                             code = 0 if result.get("status") == "completed" else (1 if result.get("status") == "failed" else 3)
                     elif project["domain"] == "digital_ic":
                         if not args.trusted_local:
@@ -455,6 +526,12 @@ def dispatch(args):
                         result_path = storage.safe_path(task, "software/latest.json")
                         if result_path.is_file():
                             doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
+                elif args.action == "integrate" and project["domain"] == "python":
+                    from .domains.software import integrate_python
+
+                    result = integrate_python(task, workspace, project, authorized=True,
+                                              expected_target=args.expected_target)
+                    code = 0 if result["status"] == "merged" else 3
                 elif args.action in ("review", "integrate"):
                     if project["domain"] != "digital_ic":
                         raise ValueError("交付入口需要 digital_ic 工程")
@@ -556,31 +633,17 @@ def dispatch(args):
                         code = {"failed": 1, "blocked": 3, "interrupted": 4}.get(result["status"], 0)
                 elif args.action == "edit":
                     result = _edit(task, args.prompt_file)
-                elif args.action == "report":
-                    print(storage.safe_path(task, "reports/final.md").read_text(encoding="utf-8"))
-                    return 0
                 else:
-                    result = storage.read_doc(storage.safe_path(task, "state.json"))
-                    planning = storage.safe_path(task, "planning/latest.json")
-                    suffix = ""
-                    if planning.is_file():
-                        latest = storage.read_doc(planning)
-                        result["codex_planning"] = {
-                            key: latest[key] for key in ("status", "revision", "archive")
-                        }
-                        suffix = f"  Codex: {latest['status']}"
-                    design = storage.safe_path(task, "design/status.json")
-                    if design.is_file():
-                        result["design"] = storage.read_doc(design)
-                        suffix += f"  Design: {result['design']['status']}"
-                    delivery = storage.safe_path(task, "delivery/latest.json")
-                    if delivery.is_file():
-                        outcome = storage.read_doc(delivery)
-                        result["delivery"] = {"status": outcome["status"],
-                                              "integration_status": outcome["integration_status"]}
-                        suffix += f"  Delivery: {outcome['integration_status']}"
-                    if not args.json:
-                        print(f"{args.project}/{args.task}  {result['status']}{suffix}")
-                        return 0
+                    raise ValueError(f"未知任务操作 {args.action}")
     print(json.dumps(result, indent=2))
     return code
+
+
+def _print_task_status(args, result):
+    if args.json:
+        print(json.dumps(result, indent=2))
+        return
+    print(f"{args.project}/{args.task}  {result['status']}"
+          f"  Acceptance={result['acceptance']['verdict']}"
+          f"  Integration={result['integration']['status']}"
+          f"  Resources={result['resources']['status']}")

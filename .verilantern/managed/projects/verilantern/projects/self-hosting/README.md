@@ -11,3 +11,4 @@
 - 增量同步 · [定义](tasks/incremental-sync/task.yaml) · [提示词](tasks/incremental-sync/prompt.md)
 - 统一激活 · [定义](tasks/unified-activation/task.yaml) · [提示词](tasks/unified-activation/prompt.md)
 - Git 基线整合 · [定义](tasks/git-baseline-consolidation/task.yaml) · [状态](tasks/git-baseline-consolidation/state.json) · [报告](tasks/git-baseline-consolidation/report.md)
+- 资源生命周期 · [定义](tasks/resource-lifecycle/task.yaml) · [状态](tasks/resource-lifecycle/state.json) · [报告](tasks/resource-lifecycle/report.md)
