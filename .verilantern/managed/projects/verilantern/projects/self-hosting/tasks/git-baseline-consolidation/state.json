@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "task_id": "git-baseline-consolidation",
+  "revision": 1,
+  "status": "running",
+  "nodes": {
+    "verify-history": "completed",
+    "acceptance": "completed",
+    "integrate": "running",
+    "cleanup": "planned"
+  },
+  "updated_at": "2026-12-08",
+  "remaining": [
+    "主线快进和资源清理。"
+  ],
+  "evidence": [
+    "evidence/handoff.json",
+    "evidence/git-before.txt",
+    "artifacts/pilot-candidates.bundle",
+    "evidence/wsl-uvm-junit.xml",
+    "evidence/wsl-git-context-junit.xml",
+    "report.md"
+  ]
+}

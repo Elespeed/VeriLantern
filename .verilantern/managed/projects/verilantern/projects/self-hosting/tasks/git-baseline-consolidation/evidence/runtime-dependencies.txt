@@ -1,0 +1,112 @@
+历史 V1 验收目录: D:\FPGA\VeriLantern-v1\.verilantern\evidence 928 files 12010181 logical bytes
+历史嵌套 Workspace: D:\FPGA\VeriLantern-v1\.verilantern\evidence\p7-real-debug\workspace\workspace.yaml
+exit 0 {
+  "workspace": "D:\\FPGA\\VeriLantern-v1\\.verilantern\\evidence\\p7-real-debug\\workspace",
+  "projects": [
+    "counter"
+  ]
+}
+
+projects\counter\tasks\real-debug\state.json created 0
+projects\counter\tasks\real-debug-replay\state.json created 0
+projects\counter\tasks\real-debug-retry\state.json created 0
+历史嵌套 Workspace: D:\FPGA\VeriLantern-v1\.verilantern\evidence\p7-bridge\public-design.UWKJZB\workspace\workspace.yaml
+exit 0 {
+  "workspace": "D:\\FPGA\\VeriLantern-v1\\.verilantern\\evidence\\p7-bridge\\public-design.UWKJZB\\workspace",
+  "projects": [
+    "counter"
+  ]
+}
+
+projects\counter\tasks\public-design\state.json created 0
+历史嵌套 Workspace: D:\FPGA\VeriLantern-v1\.verilantern\evidence\p7-bridge\public-design.eh74Le\workspace\workspace.yaml
+exit 0 {
+  "workspace": "D:\\FPGA\\VeriLantern-v1\\.verilantern\\evidence\\p7-bridge\\public-design.eh74Le\\workspace",
+  "projects": [
+    "counter"
+  ]
+}
+
+projects\counter\tasks\public-design\state.json created 0
+历史嵌套 Workspace: D:\FPGA\VeriLantern-v1\.verilantern\evidence\p7-bridge\fixed-timebase-replay\workspace\workspace.yaml
+exit 0 {
+  "workspace": "D:\\FPGA\\VeriLantern-v1\\.verilantern\\evidence\\p7-bridge\\fixed-timebase-replay\\workspace",
+  "projects": [
+    "counter"
+  ]
+}
+
+projects\counter\tasks\counter\state.json created 0
+Workspace C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7 project definition schema_version: 1
+id: self-hosting
+domain: python
+repository:
+  path: D:\FPGA\VeriLantern
+  base_ref: codex/self-hosting-oracle
+  base_commit: d3c67ea88ab063db93efb0529353a219eb122b35
+  common_dir: D:\FPGA\VeriLantern\.git
+scope:
+  read:
+  - src/verilantern/wave.py
+  - tests/unit/test_wave.py
+  - tests/unit/test_wave_timestamp.py
+  write:
+  - src/verilantern/wave.py
+  - tests/unit/test_wave.py
+  - tests/unit/test_wave_timestamp.py
+
+软件任务结果 {
+  "task_id": "runtime-self-hosting-pilot",
+  "revision": 1,
+  "archive": "software/r0001-98e1c8e419064aa5893c822c561d1f2b",
+  "input_sha256": "8bcc88b4a1d7b34b8138e98f6c83ce466b119b5755805bcb2142967159634f4c",
+  "status": "blocked",
+  "reason": "独立审核结果为 reject"
+}
+
+历史证据 C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\projects\self-hosting\tasks\runtime-self-hosting-pilot\software 22
+Workspace C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977 project definition schema_version: 1
+id: self-hosting-refinement
+domain: python
+repository:
+  path: D:\FPGA\VeriLantern
+  base_ref: codex/self-hosting-oracle
+  base_commit: f5c0d2f74ae077fd6d7ecca153877a2f174c4228
+  common_dir: D:\FPGA\VeriLantern\.git
+scope:
+  read:
+  - src/verilantern/wave.py
+  - tests/unit/test_wave.py
+  - tests/unit/test_wave_timestamp.py
+  write:
+  - src/verilantern/wave.py
+  - tests/unit/test_wave.py
+  - tests/unit/test_wave_timestamp.py
+
+软件任务结果 {
+  "task_id": "runtime-self-hosting-pilot",
+  "revision": 1,
+  "archive": "software/r0001-6da8aff291874be89b64ebc8ffcd71ce",
+  "input_sha256": "72d98bb66cb9d3562e7995866f40605a71a358de4c0906d937a0f353dca34ea8",
+  "checkpoint": "checkpoints/5ceae80b51c245ea9f5851eec6cb58ec.json",
+  "checkpoint_sha256": "17bdb4626101b4d5df6ba503105089cc37d196b13d112fa1391d2163dd8e2a7b",
+  "status": "completed",
+  "source": "real",
+  "backend": "codex",
+  "git": {
+    "commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+    "tree": "0e83ad04bc2571a8cbe061e7f3f79ffad3663314"
+  },
+  "candidate_branch": "vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331",
+  "integration_status": "not_requested",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "pytest",
+      "independent-review"
+    ]
+  },
+  "receipt_sha256": "17bdb4626101b4d5df6ba503105089cc37d196b13d112fa1391d2163dd8e2a7b"
+}
+
+历史证据 C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\projects\self-hosting-refinement\tasks\runtime-self-hosting-pilot\software 41

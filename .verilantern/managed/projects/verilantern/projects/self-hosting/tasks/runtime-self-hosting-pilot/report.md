@@ -6,6 +6,6 @@
 2. 将 `#` 后必须为非空 ASCII 数字串加入冻结条件，基线更新为 `f5c0d2f`。`task start` 生成规划及候选后遇到 Windows 工作树路径长度限制。修复受管 Git worktree 的长路径和残留分支重试后，`task resume` 延续原修订并通过七个测试及独立审核。再次执行 `task start` 返回原结果。
 
 通过候选为 `a6b0ab3b610ec87c11107061f8dd3842bac9d790`，Git tree 为 `0e83ad04bc2571a8cbe061e7f3f79ffad3663314`。
-分支 `vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331` 保留供检查，运行时记录 `integration_status: not_requested`。
+试点运行时记录 `integration_status: not_requested`，当时的候选分支为 `vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331`。可通过上面的提交 ID 或[完整候选归档](../git-baseline-consolidation/artifacts/pilot-candidates.bundle)追溯；后续主线整合见[维护任务](../git-baseline-consolidation/report.md)。
 
 [修订 Prompt](evidence/refined-prompt.md) · [计划](evidence/refined-plan.json) · [pytest 输出](evidence/refined-pytest.log) · [独立审核](evidence/refined-review.json) · [版本与证据摘要](evidence/pilot.json)

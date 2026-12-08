@@ -13,3 +13,4 @@ tasks:
 - tasks/managed-layout/task.yaml
 - tasks/incremental-sync/task.yaml
 - tasks/unified-activation/task.yaml
+- tasks/git-baseline-consolidation/task.yaml

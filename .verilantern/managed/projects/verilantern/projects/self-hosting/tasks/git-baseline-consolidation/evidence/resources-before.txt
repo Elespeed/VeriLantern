@@ -1,0 +1,163 @@
+
+WORKTREE D:\FPGA\VeriLantern logical bytes / errors: (3944287, [])
+> git -c core.longpaths=true -C D:\FPGA\VeriLantern status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/artifacts/pilot-candidates.bundle
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/prompt.md
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/state.json
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/task.yaml
+!! .pytest_cache/
+!! .verilantern/.vl-managed-init.lock
+!! .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/.vl-create-git-baseline-consolidation.lock
+!! build/
+!! examples/counter/.verilantern/runs/
+!! src/verilantern.egg-info/
+!! src/verilantern/__pycache__/
+!! src/verilantern/agents/__pycache__/
+!! src/verilantern/core/__pycache__/
+!! src/verilantern/domains/__pycache__/
+!! src/verilantern/domains/digital_ic/__pycache__/
+!! tests/integration/__pycache__/
+!! tests/unit/__pycache__/
+
+WORKTREE C:\Users\123\.codex\worktrees\git-baseline\VeriLantern logical bytes / errors: (1765990, [])
+> git -c core.longpaths=true -C C:\Users\123\.codex\worktrees\git-baseline\VeriLantern status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+M .verilantern/managed/projects/verilantern/projects/self-hosting/README.md
+ M .verilantern/managed/projects/verilantern/projects/self-hosting/project.yaml
+ M .verilantern/managed/projects/verilantern/projects/self-hosting/status.json
+ M .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/report.md
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/artifacts/pilot-candidates.bundle
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-before.txt
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/handoff.json
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/resources-before.txt
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/windows-pytest.txt
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-uvm-pytest.txt
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/plan.yaml
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/prompt.md
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/state.json
+?? .verilantern/managed/projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/task.yaml
+!! .pytest_cache/
+!! src/verilantern/__pycache__/
+!! src/verilantern/agents/__pycache__/
+!! src/verilantern/core/__pycache__/
+!! src/verilantern/domains/__pycache__/
+!! src/verilantern/domains/digital_ic/__pycache__/
+!! tests/integration/__pycache__/
+!! tests/unit/__pycache__/
+
+WORKTREE C:\Users\123\.codex\worktrees\self-hosting\VeriLantern logical bytes / errors: (1523708, [])
+> git -c core.longpaths=true -C C:\Users\123\.codex\worktrees\self-hosting\VeriLantern status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+!! .pytest_cache/
+!! src/verilantern/__pycache__/
+!! src/verilantern/agents/__pycache__/
+!! src/verilantern/core/__pycache__/
+!! src/verilantern/domains/__pycache__/
+!! src/verilantern/domains/digital_ic/__pycache__/
+!! tests/integration/__pycache__/
+!! tests/unit/__pycache__/
+
+WORKTREE C:\Users\123\.codex\worktrees\self-hosting-oracle\VeriLantern logical bytes / errors: (552422, [])
+> git -c core.longpaths=true -C C:\Users\123\.codex\worktrees\self-hosting-oracle\VeriLantern status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+
+WORKTREE C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\worktrees\self-hosting\runtime-self-hosting-pilot\integration logical bytes / errors: (552277, [])
+> git -c core.longpaths=true -C C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\worktrees\self-hosting\runtime-self-hosting-pilot\integration status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+
+WORKTREE C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\worktrees\self-hosting\runtime-self-hosting-pilot\python-a6465258159686372200 logical bytes / errors: (552441, [])
+> git -c core.longpaths=true -C C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\worktrees\self-hosting\runtime-self-hosting-pilot\python-a6465258159686372200 status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+
+WORKTREE C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\worktrees\self-hosting-refinement\runtime-self-hosting-pilot\integration logical bytes / errors: (552422, [])
+> git -c core.longpaths=true -C C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\worktrees\self-hosting-refinement\runtime-self-hosting-pilot\integration status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+
+WORKTREE C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\worktrees\self-hosting-refinement\runtime-self-hosting-pilot\python-a108182099294833331 logical bytes / errors: (552606, [])
+> git -c core.longpaths=true -C C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\worktrees\self-hosting-refinement\runtime-self-hosting-pilot\python-a108182099294833331 status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+
+WORKTREE D:\FPGA\VeriLantern-v1 logical bytes / errors: (13640250, [])
+> git -c core.longpaths=true -C D:\FPGA\VeriLantern-v1 status --porcelain=v1 --untracked-files=all --ignored=matching [exit 0 ]
+!! .pytest_cache/
+!! .verilantern/
+!! src/verilantern/__pycache__/
+!! src/verilantern/agents/__pycache__/
+!! src/verilantern/core/__pycache__/
+!! src/verilantern/domains/__pycache__/
+!! src/verilantern/domains/digital_ic/__pycache__/
+!! tests/integration/__pycache__/
+!! tests/unit/__pycache__/
+
+共享 Git 对象 bytes: (909323, [])
+
+WORKSPACE C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7 logical bytes / errors: (1134234, [])
+config (180, [])
+knowledge (0, [])
+locks (0, [])
+projects (29318, [])
+worktrees (1104718, [])
+> C:\Python313\python.exe -m verilantern workspace status C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7 [exit 0 ]
+{
+  "workspace": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7",
+  "projects": [
+    "self-hosting"
+  ]
+}
+> C:\Python313\python.exe -m verilantern workspace doctor C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7 [exit 0 ]
+{
+  "workspace": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-20261207-646988f7",
+  "status": "ready",
+  "missing_directories": [],
+  "schema_version": 1
+}
+> C:\Python313\python.exe -m verilantern task status self-hosting runtime-self-hosting-pilot --workspace C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7 --json [exit 0 ]
+{
+  "schema_version": 1,
+  "task_id": "runtime-self-hosting-pilot",
+  "revision": 0,
+  "status": "created",
+  "nodes": {}
+}
+> C:\Python313\python.exe -m verilantern task start self-hosting git-baseline-consolidation --repo D:\FPGA\VeriLantern --workspace C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7 [exit 3 ]
+{
+  "status": "blocked",
+  "reason": "托管任务尚未绑定运行时任务"
+}
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\.vl-init.lock
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\projects\.vl-create-self-hosting.lock
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\projects\self-hosting\tasks\.vl-create-runtime-self-hosting-pilot.lock
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-20261207-646988f7\projects\self-hosting\tasks\runtime-self-hosting-pilot\.vl-task.lock
+
+WORKSPACE C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977 logical bytes / errors: (1153608, [])
+config (180, [])
+knowledge (0, [])
+locks (0, [])
+projects (48382, [])
+worktrees (1105028, [])
+> C:\Python313\python.exe -m verilantern workspace status C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977 [exit 0 ]
+{
+  "workspace": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977",
+  "projects": [
+    "self-hosting-refinement"
+  ]
+}
+> C:\Python313\python.exe -m verilantern workspace doctor C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977 [exit 0 ]
+{
+  "workspace": "C:\\Users\\123\\AppData\\Local\\VeriLantern\\self-hosting-refinement-20261207-927e8977",
+  "status": "ready",
+  "missing_directories": [],
+  "schema_version": 1
+}
+> C:\Python313\python.exe -m verilantern task status self-hosting-refinement runtime-self-hosting-pilot --workspace C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977 --json [exit 0 ]
+{
+  "schema_version": 1,
+  "task_id": "runtime-self-hosting-pilot",
+  "revision": 0,
+  "status": "created",
+  "nodes": {}
+}
+> C:\Python313\python.exe -m verilantern task start self-hosting git-baseline-consolidation --repo D:\FPGA\VeriLantern --workspace C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977 [exit 3 ]
+{
+  "status": "blocked",
+  "reason": "托管任务尚未绑定运行时任务"
+}
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\.vl-init.lock
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\projects\.vl-create-self-hosting-refinement.lock
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\projects\self-hosting-refinement\tasks\.vl-create-runtime-self-hosting-pilot.lock
+LOCK available C:\Users\123\AppData\Local\VeriLantern\self-hosting-refinement-20261207-927e8977\projects\self-hosting-refinement\tasks\runtime-self-hosting-pilot\.vl-task.lock
+LOCK available D:\FPGA\VeriLantern\.git\verilantern-writer.lock
+Git locks: ['D:\\FPGA\\VeriLantern\\.git\\verilantern-writer.lock']

@@ -1,0 +1,31 @@
+目标 00203ba4ccce9d5528ad91a4868bd7c0645403f4
+/var/tmp/vl-uvm-accept.3Q4WdG
+Verilator 5.048 2026-04-26 rev v5.048
+Python 3.10.12
+pytest 9.2.0
+f7064d1e5f2a87a8827b7da1ddb2ab86acf6efdec17a7ef6814fc3b3b010a366  /root/.cache/verilantern/uvm-2020.3.2/src/uvm_pkg.sv
+5730f1e372362463c9d378b6bacc85162ffd94d037dcf3f18611c7c5d3f62899  /root/.cache/verilantern/uvm-2020.3.2/src/dpi/uvm_dpi.cc
+..................................F..................................... [ 36%]
+........................................................................ [ 72%]
+.......................................................                  [100%]
+=================================== FAILURES ===================================
+______________________ test_top_level_workspace_lifecycle ______________________
+
+tmp_path = PosixPath('/var/tmp/vl-uvm-accept.3Q4WdG/test-runs/test_top_level_workspace_lifec0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7a6c493f7d30>
+capsys = <_pytest.capture.CaptureFixture object at 0x7a6c493f7760>
+
+    def test_top_level_workspace_lifecycle(tmp_path, monkeypatch, capsys):
+        root = tmp_path / "workspace"
+        monkeypatch.setattr("sys.argv", ["verilantern", "init", str(root)])
+        assert main() == 0
+        capsys.readouterr()
+        monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(root)])
+>       assert main() == 0
+E       assert 2 == 0
+E        +  where 2 = main()
+
+tests/unit/test_activation_cli.py:24: AssertionError
+----------------------------- Captured stderr call -----------------------------
+verilantern: 托管资料必须位于 Git 仓库中
+1 failed, 198 passed in 264.26s (0:04:24)

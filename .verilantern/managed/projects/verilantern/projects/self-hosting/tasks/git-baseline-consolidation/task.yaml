@@ -1,0 +1,18 @@
+schema_version: 1
+kind: documentation-task
+id: git-baseline-consolidation
+project_id: self-hosting
+title: Git 基线整合
+depends_on: [unified-activation, runtime-self-hosting-pilot]
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+report: report.md
+objectives:
+- 保留冻结波形测试及通过审核的候选提交历史。
+- 归档通过及拒绝的试点候选、命令和验收证据。
+- 快进合格开发基线并清理已证实冗余的资源。
+exit_criteria:
+- 归档可独立恢复，相关回归和独立审核均有可核验证据。
+- 核对真实 Verilator 和 UVM 环境，保留 V1 P4–P7 的原验收状态。
+- 远端和本地 main 的快进结果已验证，清理前后记录与保留理由齐全。

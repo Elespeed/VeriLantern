@@ -10,3 +10,4 @@
 - 托管布局迁移 · [定义](tasks/managed-layout/task.yaml) · [提示词](tasks/managed-layout/prompt.md)
 - 增量同步 · [定义](tasks/incremental-sync/task.yaml) · [提示词](tasks/incremental-sync/prompt.md)
 - 统一激活 · [定义](tasks/unified-activation/task.yaml) · [提示词](tasks/unified-activation/prompt.md)
+- Git 基线整合 · [定义](tasks/git-baseline-consolidation/task.yaml) · [状态](tasks/git-baseline-consolidation/state.json) · [报告](tasks/git-baseline-consolidation/report.md)

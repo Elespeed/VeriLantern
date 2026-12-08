@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: git-baseline-consolidation
+nodes:
+- id: verify-history
+  depends_on: []
+  objective: 恢复需求，检查提交关系、运行时和资源，验证候选归档。
+- id: acceptance
+  depends_on: [verify-history]
+  gate: 核对候选版本的真实回归和独立审核，检查真实 Verilator 与 UVM，保持 V1 P4–P7 原状态。
+- id: integrate
+  depends_on: [acceptance]
+  gate: 核对远端与本地目标，验证快进并确认推送结果。
+- id: cleanup
+  depends_on: [integrate]
+  gate: 先列清单，释放无修改且没有活动依赖的资源，记录保留原因与实测释放量。

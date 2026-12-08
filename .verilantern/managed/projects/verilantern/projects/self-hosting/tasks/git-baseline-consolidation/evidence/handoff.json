@@ -1,0 +1,33 @@
+{
+  "tested_commit": "00203ba4ccce9d5528ad91a4868bd7c0645403f4",
+  "source_prompt": {
+    "chat_record": "rollout-2026-12-07T13-17-32-01a24eef-8ef4-7ca0-b0ef-befbc08856eb.jsonl",
+    "line": 180,
+    "sha256": "9158f2bed03b0d28dd66c39f6310f711eb2b0224b81abf7568e7f58f920f857b"
+  },
+  "windows_pytest": {
+    "command": "python -m pytest -q -rs",
+    "env": {
+      "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+      "PYTHONPATH": "src"
+    },
+    "source": "rollout-2026-12-08T16-29-44-01a24eef-8ef4-7ca0-b0ef-befbc08856eb_01a254c5-e345-7bf0-87c7-b8f05d401ca3.jsonl",
+    "command_line": 37,
+    "result_line": 73,
+    "exit_code": 0,
+    "passed": 180,
+    "skipped": 19,
+    "output": "windows-pytest.txt"
+  },
+  "independent_review": {
+    "command": "codex review --base codex/unified-activation",
+    "base": "97e39dab287ee40cae5def3b54bb24e9618cea7e",
+    "source": "rollout-2026-12-08T16-29-44-01a24eef-8ef4-7ca0-b0ef-befbc08856eb_01a254c5-e345-7bf0-87c7-b8f05d401ca3.jsonl",
+    "command_line": 45,
+    "result_line": 66,
+    "exit_code": 0,
+    "conclusion": "The change rejects malformed VCD timestamp tokens while preserving parsing of valid ASCII decimal timestamps. No actionable regression was identified.",
+    "duration_seconds": 155.3213121,
+    "notes": "WebSocket 超时后回退到 HTTPS。递归读取 .pytest_cache 时拒绝访问，代码 diff 和解析器源码读取成功。"
+  }
+}
