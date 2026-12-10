@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import errno
+import hashlib
 import json
 import math
 import os
@@ -389,6 +390,8 @@ def create_project(ws, id, repo, domain, scopes, base_ref=None, target_ref=None)
     if base_ref is None:
         base_ref = _git(repo, "symbolic-ref", "--short", "HEAD", check=False) or _git(repo, "rev-parse", "HEAD")
     _validate_ref(repo, base_ref)
+    if target_ref is None and base_ref.startswith(("vl/", "refs/heads/vl/")):
+        raise ValueError("任务临时分支不能作为隐式交付目标，请显式指定非临时 target_ref")
     commit = _git(repo, "rev-parse", "--verify", f"{base_ref}^{{commit}}")
     scope = _scope(repo, scopes)
     doc = {
@@ -409,7 +412,7 @@ def create_project(ws, id, repo, domain, scopes, base_ref=None, target_ref=None)
     return doc
 
 
-def load_project(ws, id) -> dict:
+def load_project(ws, id, *, validate_target=True) -> dict:
     ws = resolve_workspace(ws)
     doc = read_doc(safe_path(ws, f"projects/{_id(id)}/project.yaml"))
     _schema(doc, {"id", "domain", "repository", "scope"})
@@ -438,7 +441,72 @@ def load_project(ws, id) -> dict:
         raise ValueError("无效 scope 配置")
     for entries in doc["scope"].values():
         _scope(repo, entries)
+    if validate_target:
+        project_target_override(ws, doc)
     return doc
+
+
+def project_target_override(ws, project) -> str | None:
+    """校验独立的目标登记，保留历史工程配置的原始内容。"""
+    record = _project_target_record(ws, project)
+    return record["target_ref"] if record is not None else None
+
+
+def _project_target_record(ws, project) -> dict | None:
+    from .git_manager import _registered_target
+
+    directory = safe_path(ws, f"projects/{_id(project['id'])}")
+    sidecar = safe_path(directory, "target.json")
+    if not sidecar.exists():
+        return None
+    record = read_doc(sidecar)
+    _schema(record, {"project_id", "registration_sha256", "base_commit", "target_ref"})
+    metadata = project["repository"]
+    registration = safe_path(directory, "project.yaml")
+    if (record["project_id"] != project["id"] or record["base_commit"] != metadata["base_commit"]
+            or record["registration_sha256"] != hashlib.sha256(registration.read_bytes()).hexdigest()):
+        raise ValueError("交付目标登记与原工程配置不一致")
+    ref = record["target_ref"]
+    if _registered_target(Path(metadata["path"]), ref) != ref:
+        raise ValueError("target_ref 必须采用完整本地分支引用")
+    if "target_ref" in metadata and metadata["target_ref"] != ref:
+        raise ValueError("交付目标登记与 project.yaml 中的 target_ref 冲突")
+    return record
+
+
+def migrate_project_target(ws, project_id, target_ref) -> dict:
+    """为历史工程登记交付分支，保持原注册文件及验收输入不变。"""
+    from . import git_manager as git
+
+    ws = resolve_workspace(ws)
+    directory = safe_path(ws, f"projects/{_id(project_id)}")
+    with _file_lock(safe_path(directory, ".vl-target.lock")):
+        registration = safe_path(directory, "project.yaml")
+        original = registration.read_bytes()
+        project = load_project(ws, project_id)
+        with repo_lock(project):
+            repo, _, base = git._registered_base(project)
+            ref = git._registered_target(repo, target_ref)
+            previous = _project_target_record(ws, project)
+            if previous is not None and previous["target_ref"] != ref:
+                raise ValueError("target.json 已登记其他交付目标")
+            configured = project["repository"].get("target_ref")
+            if configured is not None and configured != ref:
+                raise ValueError("project.yaml 已登记其他交付目标")
+            if not git._contains(repo, git._target_commit(repo, ref), base):
+                raise ValueError("交付目标不包含工程注册的基线")
+            if previous is not None:
+                return previous
+            if configured is not None:
+                raise ValueError("project.yaml 已登记此交付目标，无需迁移")
+            if registration.read_bytes() != original:
+                raise ValueError("迁移期间原工程配置发生变化")
+            record = {
+                "schema_version": 1, "project_id": project_id, "base_commit": base, "target_ref": ref,
+                "registration_sha256": hashlib.sha256(original).hexdigest(),
+            }
+            write_doc(safe_path(directory, "target.json"), record)
+            return record
 
 
 def create_task(ws, project_id, task_id, prompt=None) -> Path:

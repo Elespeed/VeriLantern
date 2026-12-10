@@ -224,7 +224,7 @@ def integrate(workspace, task, project):
             raise ValueError("集成前置审核证据已失效")
         integrated = fast_forward_project(
             project, verified_commit=actual["commit"], verified_tree=actual["tree"],
-            expected_target=project["repository"]["base_commit"],
+            expected_target=project["repository"]["base_commit"], workspace=workspace,
         )
         if integrated["status"] == "merged":
             if result["integration_status"] == "merged" and result["git"]["merged_commit"] == integrated["merged_commit"]:

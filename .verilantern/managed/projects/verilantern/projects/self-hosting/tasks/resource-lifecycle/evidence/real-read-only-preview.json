@@ -18,6 +18,8 @@
         "base_commit": "d3c67ea88ab063db93efb0529353a219eb122b35",
         "common_dir": "D:\\FPGA\\VeriLantern\\.git"
       },
+      "effective_target_ref": "refs/heads/codex/self-hosting-oracle",
+      "target_migrated": false,
       "status": {
         "schema_version": 1,
         "task_id": "runtime-self-hosting-pilot",
@@ -199,6 +201,8 @@
         "base_commit": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
         "common_dir": "D:\\FPGA\\VeriLantern\\.git"
       },
+      "effective_target_ref": "refs/heads/codex/self-hosting-oracle",
+      "target_migrated": false,
       "status": {
         "schema_version": 1,
         "task_id": "runtime-self-hosting-pilot",
@@ -382,7 +386,7 @@
         "self-hosting",
         "self-hosting-refinement"
       ],
-      "archive": "源码历史由 main 持有。V1 注册的集成目标仍隐式使用 base_ref。",
+      "archive": "源码历史由 main 持有。两套自举工程的旧版注册（schema_version: 1，缺少 target_ref）仍隐式使用 base_ref（需执行 project migrate-target 解除依赖）。",
       "reclaimable": false,
       "estimated_release_bytes": 0
     },

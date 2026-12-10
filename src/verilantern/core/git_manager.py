@@ -459,8 +459,8 @@ def _registered_target(repo: Path, base_ref: str) -> str:
             or _COMMIT.fullmatch(base_ref) or base_ref.startswith("-")):
         raise ValueError("交付目标必须是工程注册的本地分支")
     ref = base_ref if base_ref.startswith("refs/") else f"refs/heads/{base_ref}"
-    if not ref.startswith("refs/heads/"):
-        raise ValueError("交付目标必须是工程注册的本地分支")
+    if not ref.startswith("refs/heads/") or ref.startswith("refs/heads/vl/"):
+        raise ValueError("交付目标必须是工程注册的非临时本地分支")
     _git(repo, "check-ref-format", ref)
     return ref
 
@@ -480,10 +480,13 @@ def _contains(repo: Path, tip: str, ancestor: str) -> bool:
     return not _git(repo, "rev-list", "--max-count=1", ancestor, f"^{tip}")
 
 
-def project_target(project: dict) -> tuple[Path, str]:
+def project_target(project: dict, *, workspace=None) -> tuple[Path, str]:
+    from .storage import project_target_override
+
     repo, _, _ = _registered_base(project)
     metadata = project["repository"]
-    return repo, _registered_target(repo, metadata.get("target_ref", metadata["base_ref"]))
+    override = project_target_override(workspace, project) if workspace is not None else None
+    return repo, _registered_target(repo, metadata.get("target_ref") or override or metadata["base_ref"])
 
 
 def archive_candidate(project: dict, task_id: str, attempt_id: str, commit: str) -> str:
@@ -501,7 +504,7 @@ def archive_candidate(project: dict, task_id: str, attempt_id: str, commit: str)
 
 
 def fast_forward_project(project: dict, *, verified_commit: str, verified_tree: str,
-                         expected_target: str) -> dict:
+                         expected_target: str, workspace=None) -> dict:
     """显式集成交付版本；调用者负责门禁并持有仓库写锁。"""
     repo, _, base = _registered_base(project)
     verified_commit = _commit_sha(verified_commit)
@@ -512,7 +515,7 @@ def fast_forward_project(project: dict, *, verified_commit: str, verified_tree: 
         raise ValueError("已验证提交与已验证 tree 不匹配")
     if not _contains(repo, verified_commit, base):
         raise ValueError("已验证提交不包含工程注册的基线")
-    _, ref = project_target(project)
+    _, ref = project_target(project, workspace=workspace)
     current = _target_commit(repo, ref)
     record = {"schema_version": 1, "target_ref": ref, "actual_target": current,
               "expected_target": expected_target, "verified_commit": verified_commit,

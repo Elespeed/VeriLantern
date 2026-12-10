@@ -14,7 +14,9 @@ from xml.etree import ElementTree
 from ..agents import codex, review
 from ..agents.router import resolve_profile
 from ..core import git_manager as git
-from ..core.storage import _id, read_doc, repo_lock, safe_path, task_lock, task_path, write_doc, write_text
+from ..core.storage import (
+    _id, project_target_override, read_doc, repo_lock, safe_path, task_lock, task_path, write_doc, write_text,
+)
 from ..runner import _execute
 
 
@@ -201,7 +203,7 @@ def read_python_result(task, *, revision=None):
         raise ValueError("不完整的 Python 任务回执") from error
 
 
-def integrate_python(task, workspace, project, *, authorized, expected_target=None):
+def integrate_python(task, workspace, project, *, authorized, expected_target=None, record_existing=False):
     """显式交付已经独立验收的精确候选。"""
     if authorized is not True:
         return {"status": "blocked", "reason": "Python 集成需要显式授权"}
@@ -212,6 +214,15 @@ def integrate_python(task, workspace, project, *, authorized, expected_target=No
         if not result or result["status"] != "completed":
             return {"status": "blocked", "reason": "Python 任务尚无通过的验收回执"}
         if result["integration_status"] == "merged":
+            if not record_existing:
+                return result["integration"]
+            # 重复补登记时仍核对当前目标分支状态，同时保留既有历史交付回执不变。
+            repo, target = git.project_target(project, workspace=workspace)
+            current = git._target_commit(repo, target)
+            verified = result["git"]["commit"]
+            if not git._contains(repo, current, verified):
+                return {"status": "blocked", "reason": "target_does_not_contain_verified",
+                        "target_ref": target, "actual_target": current, "verified_commit": verified}
             return result["integration"]
         archive = safe_path(task, result["archive"])
         state = _checkpoint_data(archive, result)
@@ -222,11 +233,29 @@ def integrate_python(task, workspace, project, *, authorized, expected_target=No
         repo, _, _ = git._registered_base(project)
         if git._git(repo, "rev-parse", "--verify", f"{git._commit_sha(revision['commit'])}^{{tree}}") != revision["tree"]:
             raise ValueError("已验收提交与归档的 tree 不符")
+        base = project["repository"]["base_commit"]
+        expected = expected_target or inputs.get("source_commit", base)
+        if record_existing:
+            if not git._contains(repo, revision["commit"], base):
+                raise ValueError("已验证提交不包含工程注册的基线")
+            _, target = git.project_target(project, workspace=workspace)
+            current = git._target_commit(repo, target)
+            if not git._contains(repo, current, revision["commit"]):
+                return {"status": "blocked", "reason": "target_does_not_contain_verified",
+                        "target_ref": target, "actual_target": current, "verified_commit": revision["commit"]}
+            integration = {
+                "schema_version": 1, "status": "merged", "reason": "already_contains_verified",
+                "target_ref": target, "actual_target": current, "expected_target": git._commit_sha(expected),
+                "verified_commit": revision["commit"], "verified_tree": revision["tree"],
+                "merged_commit": revision["commit"],
+            }
+        # 补登记只在确认目标包含候选后创建归档引用。
         ref = git.archive_candidate(project, task.name, state["attempt_id"], revision["commit"])
-        integration = git.fast_forward_project(
-            project, verified_commit=revision["commit"], verified_tree=revision["tree"],
-            expected_target=expected_target or inputs.get("source_commit", project["repository"]["base_commit"]),
-        )
+        if not record_existing:
+            integration = git.fast_forward_project(
+                project, verified_commit=revision["commit"], verified_tree=revision["tree"],
+                expected_target=expected, workspace=workspace,
+            )
         integration["archive_ref"] = ref
         write_doc(safe_path(archive, "delivery.json"), {
             "schema_version": 1, "acceptance_sha256": _digest((archive / "result.json").read_bytes()),
@@ -268,7 +297,8 @@ def _commit(root, project, base, task_id, name, tests, content):
                                            expected_head=base, frozen_paths=tests)}
 
 
-def _run(archive, state, workspace, project, task, registration, prompt, profiles, executable, timeout, save):
+def _run(archive, state, workspace, project, task, registration, prompt, profiles, executable, timeout, save, *,
+         target_ref):
     deadline = monotonic() + registration["timeout"]
     base = project["repository"]["base_commit"]
     leaf = state.get("integration_leaf", "integration")
@@ -383,8 +413,7 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
             "allowed_refs": ["plan.json", outcome["log"], "pytest.json", *([name] if name else [])],
             "prompt": prompt, "plan": plan, "implementation": implementation,
             "git": {"registered_base": base, "candidate": git_revision,
-                    "target_ref": project["repository"].get("target_ref",
-                                                              project["repository"]["base_ref"]),
+                    "target_ref": target_ref,
                     "candidate_branch": git._git(root, "symbolic-ref", "--short", "HEAD")},
             "protected_tests": {item: _text(safe_path(root, item)) for item in registration["tests"]},
             "pytest": outcome, "log": _text(safe_path(archive, outcome["log"])),
@@ -403,16 +432,10 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
             "integration_status": "not_requested", "acceptance": {"verdict": "pass", "gate_ids": _GATES}}
 
 
-def _fresh_source(project):
-    metadata = project["repository"]
-    base = metadata["base_commit"]
-    try:
-        repo, ref = git.project_target(project)
-        source = git._target_commit(repo, ref)
-    except ValueError:
-        if "target_ref" in metadata:
-            raise
-        return base
+def _fresh_source(workspace, project):
+    base = project["repository"]["base_commit"]
+    repo, ref = git.project_target(project, workspace=workspace)
+    source = git._target_commit(repo, ref)
     if not git._contains(repo, source, base):
         raise ValueError("当前交付目标不包含工程注册的基线")
     return source
@@ -427,6 +450,17 @@ def start_python(task, workspace, project, *, trusted_local, executable="codex",
         return _start_locked(task, workspace, project, executable, agent_timeout, fresh)
 
 
+def _runtime_environment():
+    return {
+        "python": sys.version,
+        "python_executable": sys.executable,
+        "pytest": version("pytest"),
+        "pytest_environment_sha256": _key({k: v for k, v in os.environ.items()
+                                           if k.startswith(("PYTEST_", "PYTHONPATH"))}),
+        "workflow_sha256": _digest(Path(__file__).read_bytes()),
+    }
+
+
 def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
     try:
         historical = read_python_result(task)
@@ -438,14 +472,16 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
             if failed_archive(task):
                 return historical
         prompt = _text(safe_path(task, "prompt.md"))
-    except (ValueError, OSError) as error:
+        runtime_env = _runtime_environment()
+        if historical and historical["status"] == "completed" and not fresh:
+            # 未集成的已完成结果仅在验收环境与工作流指纹一致时复用；已集成结果已在上方独立返回。
+            frozen = read_doc(safe_path(task, f"{historical['archive']}/inputs.json"))
+            if (frozen["project"] == project and frozen["prompt_sha256"] == _digest(prompt.encode())
+                    and frozen["registration"] == _registration(task, workspace, project)
+                    and all(frozen.get(key) == value for key, value in runtime_env.items())):
+                return historical
+    except (ValueError, OSError, PackageNotFoundError) as error:
         return {"status": "blocked", "reason": str(error)}
-    if historical and historical["status"] == "completed" and not fresh:
-        # 集成交付后的历史结果必须能独立于当前源码和工作树读取。
-        frozen = read_doc(safe_path(task, f"{historical['archive']}/inputs.json"))
-        if (frozen["project"] == project and frozen["prompt_sha256"] == _digest(prompt.encode())
-                and frozen["registration"] == _registration(task, workspace, project)):
-            return historical
 
     with repo_lock(project):
         latest = safe_path(task, "software/latest.json")
@@ -460,29 +496,30 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
             models = read_doc(settings) if settings.exists() else None
             profiles = {role: resolve_profile(models, role) for role in ("planning", "design", "review")}
             inputs = {"project": project, "registration": registration, "prompt_sha256": _digest(prompt.encode()),
-                      "profiles": profiles, "python": sys.version, "python_executable": sys.executable,
-                      "pytest": version("pytest"), "codex": executable,
-                      "pytest_environment_sha256": _key({k: v for k, v in os.environ.items()
-                                                         if k.startswith(("PYTEST_", "PYTHONPATH"))}),
-                      "workflow_sha256": _digest(Path(__file__).read_bytes())}
+                      "profiles": profiles, "codex": executable, **runtime_env}
             previous = read_doc(latest) if latest.exists() else {}
-            reusable = ("checkpoint" in previous and
-                        previous.get("status") in {"running", "interrupted", "blocked"})
-            if fresh and previous.get("status") == "blocked":
-                reusable = False
+            candidate_resume = ("checkpoint" in previous
+                                and previous.get("status") in {"running", "interrupted", "blocked"})
+            previous_fresh = False
+            if candidate_resume:
+                previous_fresh = _checkpoint_data(safe_path(task, previous["archive"]), previous).get("fresh", False)
+            # 未完成的 --fresh 尝试无论经由 --fresh 还是常规 resume，均保留 fresh 语义并先校验交付目标。
+            effective_fresh = fresh or previous_fresh
+            fresh_source = _fresh_source(workspace, project) if effective_fresh else None
+            reusable = candidate_resume and not (fresh and previous.get("status") == "blocked")
             saved_inputs = {}
             if reusable:
                 saved_inputs = read_doc(safe_path(task, f"{previous['archive']}/inputs.json"))
+                # 跨 Agent/模型交接允许切换 codex 与模型配置，但验收运行环境与工作流代码必须一致。
                 reusable = all(saved_inputs.get(key) == inputs[key]
-                               for key in ("project", "registration", "prompt_sha256"))
-                if fresh:
-                    previous_archive = safe_path(task, previous["archive"])
-                    reusable = reusable and _checkpoint_data(previous_archive, previous).get("fresh", False)
+                               for key in ("project", "registration", "prompt_sha256", *runtime_env))
+                if reusable and effective_fresh:
+                    reusable = previous_fresh and saved_inputs.get("source_commit") == fresh_source
             if reusable:
                 result = previous
                 source = saved_inputs.get("source_commit", project["repository"]["base_commit"])
             else:
-                source = _fresh_source(project) if fresh else project["repository"]["base_commit"]
+                source = fresh_source if effective_fresh else project["repository"]["base_commit"]
                 inputs["source_commit"] = source
                 revision = previous.get("revision", 0) + 1
                 ref = f"software/r{revision:04d}-{uuid4().hex}"
@@ -490,7 +527,7 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
                 archive.mkdir(parents=True)
                 attempt = f"a{int(uuid4().hex[:16], 16):03d}"
                 state = {"files": {}, "attempt_id": attempt, "agent_calls": 0,
-                         "integration_leaf": f"integration-{attempt}", "fresh": fresh}
+                         "integration_leaf": f"integration-{attempt}", "fresh": effective_fresh}
                 write_text(archive / "prompt.md", prompt)
                 _record(state, archive, archive / "prompt.md")
                 _record(state, archive, archive / "inputs.json", inputs)
@@ -505,14 +542,17 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
                 _digest(receipt.read_bytes()) != read_doc(previous_result)["receipt_sha256"]
             ):
                 raise ValueError("已完成 Python 任务回执发生变化")
-            effective_project = {**project, "repository": {**project["repository"], "base_commit": source}}
+            metadata = project["repository"]
+            target_ref = project_target_override(workspace, project) or metadata.get("target_ref", metadata["base_ref"])
+            effective_project = {**project, "repository": {**metadata, "base_commit": source}}
             session = archive / f"session-{uuid4().hex}.json"
             _record(state, archive, session, {"profiles": profiles, "executable": executable,
                                              "python": sys.version, "pytest": inputs["pytest"]})
             result.update(status="running")
             _save_checkpoint(archive, state, latest, result)
             outcome = _run(archive, state, workspace, effective_project, task, registration, prompt, profiles,
-                           executable, agent_timeout, lambda: _save_checkpoint(archive, state, latest, result))
+                           executable, agent_timeout, lambda: _save_checkpoint(archive, state, latest, result),
+                           target_ref=target_ref)
             if _text(prompt_path) != prompt or _registration(task, workspace, project) != registration:
                 raise ValueError("Python 任务输入在执行期间发生变化")
             result.pop("reason", None)

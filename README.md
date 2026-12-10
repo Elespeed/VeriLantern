@@ -150,10 +150,10 @@ verilantern wave path/to/trace.vcd counter_tb.count --start 0 --end 40000 --limi
 
 ## Python 任务交付与资源
 
-`project create` 用 `--base-ref` 解析注册时的不可变 `base_commit`，可通过 `--target-ref` 单独指定本地集成分支。旧注册的 `base_ref` 继续用作默认集成目标。
+`project create` 用 `--base-ref` 解析注册时的不可变 `base_commit`，可通过 `--target-ref` 单独指定非临时本地集成分支。旧注册的 `base_ref` 继续用作默认集成目标；历史工程可通过 `project migrate-target PROJECT --workspace WORKSPACE --target-ref REF` 写入独立的 `target.json` 而不修改原 `project.yaml`。
 
 - `task status PROJECT TASK --workspace WORKSPACE --json` 显示执行、验收、集成和资源状态。`task report` 读取归档报告。两个命令均可通过 `--revision N` 查询历史 Python 验收。
-- `task integrate PROJECT TASK --workspace WORKSPACE` 授权将已通过独立审核的 Python 候选快进到配置的本地目标分支，并保留 `refs/verilantern/archive/` 下的源码引用。可用 `--expected-target SHA` 指定预期目标版本。
+- `task integrate PROJECT TASK --workspace WORKSPACE` 授权将已通过独立审核的 Python 候选快进到配置的本地目标分支，并保留 `refs/verilantern/archive/` 下的源码引用。可用 `--expected-target SHA` 指定预期目标版本；历史已合入目标分支的验收记录可用 `--record-existing` 只读核对后补登记归档引用和交付回执。
 - `task start PROJECT TASK --workspace WORKSPACE --trusted-local` 可恢复检查点或复用已通过的结果。`--fresh` 从当前集成目标启动新的 Python 验收。
 - `task resources PROJECT TASK --workspace WORKSPACE preview` 显示资源的归属、依赖、归档、文件逻辑字节、文件分配字节和预计可释放字节。`register PATH KIND` 登记工作区 `resources/PROJECT/TASK/` 下的独占资源，支持 `build`、`simulation`、`cache`、`test`、`log`、`waveform` 和 `evidence`。
 - `task resources PROJECT TASK --workspace WORKSPACE archive-failed` 终止当前失败尝试并保留检查点与证据。使用 `--full` 追加自包含的候选 Git bundle。使用 `restore-failed DESTINATION [--revision N]` 将完整归档恢复到指定的空闲路径，目标的父目录需已存在。

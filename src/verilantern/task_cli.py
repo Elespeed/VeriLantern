@@ -11,7 +11,7 @@ from pathlib import Path
 def add_commands(commands):
     for group, actions in {
         "workspace": ("init", "status", "doctor"),
-        "project": ("create", "create-managed", "status", "scan"),
+        "project": ("create", "create-managed", "migrate-target", "status", "scan"),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
                  "design", "verify", "resume", "start", "sync", "bind", "debug", "cancel", "review", "integrate",
                  "resources"),
@@ -23,7 +23,7 @@ def add_commands(commands):
                 command.add_argument("path", type=Path)
                 continue
             command.add_argument("project")
-            command.add_argument("--workspace", type=Path)
+            command.add_argument("--workspace", type=Path, required=action == "migrate-target")
             if group == "task" and action in ("start", "sync", "resume", "review", "integrate", "create", "edit",
                                               "status", "report"):
                 command.add_argument("--repo", type=Path, help="托管文档所在仓库")
@@ -38,6 +38,8 @@ def add_commands(commands):
                     command.add_argument("--scope", action="append", required=True)
                     command.add_argument("--base-ref")
                     command.add_argument("--target-ref")
+                elif action == "migrate-target":
+                    command.add_argument("--target-ref", required=True)
                 elif action == "create-managed":
                     command.add_argument("--repo", required=True, type=Path)
                     command.add_argument("--title")
@@ -86,6 +88,7 @@ def add_commands(commands):
                 command.add_argument("--revision", type=int, help="查询指定的 Python 验收归档")
             if action == "integrate":
                 command.add_argument("--expected-target", help="预期的 Python 集成目标提交")
+                command.add_argument("--record-existing", action="store_true", help="仅补登记目标中已有的 Python 验收提交")
             if action == "design":
                 command.add_argument("--contract", required=True, type=Path)
                 command.add_argument("--codex", default="codex")
@@ -321,6 +324,8 @@ def dispatch(args):
         if args.command == "project" and args.action == "create":
             result = storage.create_project(workspace, args.project, args.repo, args.domain,
                                             args.scope, args.base_ref, target_ref=args.target_ref)
+        elif args.command == "project" and args.action == "migrate-target":
+            result = storage.migrate_project_target(workspace, args.project, args.target_ref)
         elif args.command == "task" and args.action == "resources" and args.resource_action == "restore-failed":
             from .core.resources import restore_failed
 
@@ -348,7 +353,10 @@ def dispatch(args):
             managed_runtime = managed_repo is not None and args.action in (
                 "bind", "sync", "start", "resume", "review", "integrate",
             )
-            project = None if managed_runtime else storage.load_project(workspace, args.project)
+            preview_only = (args.command == "task" and args.action == "resources"
+                            and args.resource_action == "preview")
+            project = (None if managed_runtime
+                       else storage.load_project(workspace, args.project, validate_target=not preview_only))
             if args.command == "project":
                 if args.action == "scan":
                     if project["domain"] != "digital_ic":
@@ -530,9 +538,11 @@ def dispatch(args):
                     from .domains.software import integrate_python
 
                     result = integrate_python(task, workspace, project, authorized=True,
-                                              expected_target=args.expected_target)
+                                              expected_target=args.expected_target, record_existing=args.record_existing)
                     code = 0 if result["status"] == "merged" else 3
                 elif args.action in ("review", "integrate"):
+                    if args.action == "integrate" and args.record_existing:
+                        raise ValueError("--record-existing 仅适用于 Python 任务")
                     if project["domain"] != "digital_ic":
                         raise ValueError("交付入口需要 digital_ic 工程")
                     from .domains.digital_ic.delivery import deliver, integrate

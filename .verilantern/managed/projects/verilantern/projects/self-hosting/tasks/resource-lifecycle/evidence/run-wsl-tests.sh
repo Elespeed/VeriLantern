@@ -3,6 +3,7 @@ set -euo pipefail
 source_repo=${1:?需要 Windows 仓库的 WSL 路径}
 shift
 trial=$(mktemp -d /var/tmp/vl-resource-accept.XXXXXX)
+trap 'rm -rf "$trial"' EXIT
 echo "测试目录 $trial"
 git -c "safe.directory=$source_repo" clone --quiet --no-hardlinks "$source_repo" "$trial/repo"
 cd "$trial/repo"
@@ -17,5 +18,5 @@ export PYTHONPATH="$PWD/src"
 python3 --version
 git --version
 sha256sum src/verilantern/core/{git_manager,storage,resources,task_status}.py \
-    src/verilantern/{task_cli,domains/software}.py
+    src/verilantern/{task_cli,domains/software,domains/digital_ic/delivery}.py
 python3 -m pytest -q -rs --basetemp="$trial/test-runs" "$@"

@@ -169,11 +169,14 @@ def _failed_inputs(task, saved_result=None):
     archive = safe_path(task, result["archive"])
     checkpoint = safe_path(archive, result.get("checkpoint", "receipt.json"))
     state = read_doc(checkpoint)
+    inputs = read_doc(safe_path(archive, "inputs.json"))
     leaf = git._role_branch("python", state["attempt_id"])
     candidate = (git._commit_sha(read_doc(safe_path(archive, "candidate.json"))["commit"])
                  if "candidate.json" in state["files"] else None)
     return {"attempt_archive": result["archive"], "checkpoint_sha256": _hash(checkpoint),
-            "reason": result["reason"], "candidate_commit": candidate, "leaf": leaf}
+            "reason": result["reason"], "candidate_commit": candidate, "leaf": leaf,
+            "integration_leaf": state.get("integration_leaf", "integration"),
+            "source_commit": git._commit_sha(inputs.get("source_commit", inputs["project"]["repository"]["base_commit"]))}
 
 
 def failed_archive(task):
@@ -189,6 +192,8 @@ def failed_archive(task):
 
 
 def _validate_failed_archive(task, current, record):
+    # 较早的失败归档可从已校验的检查点和输入恢复这两个字段。
+    record = {key: current[key] for key in ("integration_leaf", "source_commit")} | record
     if any(record.get(key) != value for key, value in current.items()) or record.get("schema_version") != 1:
         raise ValueError("失败归档回执和检查点不一致")
     if record["mode"] == "full":
@@ -293,31 +298,109 @@ def restore_failed(workspace, project, task, destination, *, revision=None):
     return {"path": str(target), "candidate_commit": record["candidate_commit"]}
 
 
+def _delivery_pin_for_result(repo, task, owner, result):
+    delivery = result.get("integration", {}) if result else {}
+    archive_ref = delivery.get("archive_ref")
+    verified = delivery.get("verified_commit")
+    accepted = (result is not None
+                and result.get("status") == "completed"
+                and result.get("acceptance", {}).get("verdict") == "pass"
+                and delivery.get("status") == "merged"
+                and isinstance(archive_ref, str) and archive_ref.startswith(f"refs/verilantern/archive/{owner}/")
+                and isinstance(verified, str))
+    if not accepted:
+        return None
+    try:
+        # 长期归档引用必须直接指向已验证提交，拒绝指向临时分支的符号引用。
+        expected = f"{archive_ref}\0{git._commit_sha(verified)}\0"
+        if (git._git(repo, "for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)",
+                     archive_ref) != expected
+                or git._git(repo, "rev-parse", f"{verified}^{{tree}}") != delivery.get("verified_tree")):
+            return None
+        receipt = read_doc(safe_path(safe_path(task, result["archive"]), "receipt.json"))
+        integration_leaf = receipt.get("integration_leaf", "integration")
+        candidate_leaf = result["candidate_branch"].removeprefix(f"vl/{owner}/")
+        return archive_ref, verified, {integration_leaf, candidate_leaf}
+    except (ValueError, KeyError, OSError, TypeError, AttributeError):
+        return None
+
+
 def _delivery_pin(repo, task, owner, status):
     from ..domains.software import read_python_result
 
     delivery = status.get("integration", {})
-    archive_ref = delivery.get("archive_ref")
-    verified = delivery.get("verified_commit")
-    accepted = (status.get("execution", {}).get("status") == "completed"
-                and status.get("acceptance", {}).get("verdict") == "pass"
-                and delivery.get("status") == "merged"
-                and isinstance(archive_ref, str) and archive_ref.startswith(f"refs/verilantern/archive/{owner}/")
-                and isinstance(verified, str))
-    if accepted:
+    if (status.get("execution", {}).get("status") != "completed"
+            or status.get("acceptance", {}).get("verdict") != "pass"
+            or delivery.get("status") != "merged"):
+        return None
+    try:
+        result = read_python_result(task)
+    except ValueError:
+        return None
+    if not result or result.get("integration") != delivery:
+        return None
+    return _delivery_pin_for_result(repo, task, owner, result)
+
+
+def _historical_delivery_pins(repo, task, owner):
+    from ..domains.software import _read_result
+
+    software_dir = safe_path(task, "software")
+    if not software_dir.is_dir():
+        return []
+    pins = []
+    for result_path in sorted(software_dir.glob("r*/result.json")):
         try:
-            if (git._git(repo, "rev-parse", "--verify", archive_ref) == git._commit_sha(verified)
-                    and git._git(repo, "rev-parse", f"{verified}^{{tree}}") == delivery.get("verified_tree")):
-                result = read_python_result(task)
-                if not result or result.get("integration") != delivery:
-                    return None
-                receipt = read_doc(safe_path(safe_path(task, result["archive"]), "receipt.json"))
-                integration_leaf = receipt.get("integration_leaf", "integration")
-                candidate_leaf = result["candidate_branch"].removeprefix(f"vl/{owner}/")
-                return archive_ref, verified, {integration_leaf, candidate_leaf}
-        except ValueError:
-            pass
-    return None
+            result = _read_result(task, read_doc(safe_path(task, result_path.relative_to(task))))
+        except (ValueError, KeyError, OSError, TypeError, AttributeError):
+            continue
+        pin = _delivery_pin_for_result(repo, task, owner, result)
+        if pin is not None:
+            pins.append(pin)
+    return pins
+
+
+def _historical_failed_archives(task):
+    resources_dir = safe_path(task, "resources")
+    if not resources_dir.is_dir():
+        return []
+    records = []
+    for item in sorted(resources_dir.glob("failed-r*.json")):
+        try:
+            version = read_doc(safe_path(task, item.relative_to(task)))
+            record = version["archive"]
+            saved_result = version["result"]
+            if not isinstance(record, dict) or not isinstance(saved_result, dict):
+                continue
+            current = _failed_inputs(task, saved_result)
+            if current is None or item.name != f"failed-{Path(current['attempt_archive']).name}.json":
+                continue
+            records.append(_validate_failed_archive(task, current, record))
+        except (ValueError, KeyError, OSError, TypeError, AttributeError):
+            continue
+    return records
+
+
+def _active_attempt_leaves(task, owner, latest_delivery, latest_failure):
+    if latest_delivery is not None or latest_failure is not None:
+        return frozenset()
+    latest_path = safe_path(task, "software/latest.json")
+    if not latest_path.is_file():
+        return frozenset()
+    leaves = set()
+    try:
+        latest = read_doc(latest_path)
+        archive = safe_path(task, latest["archive"])
+        state = read_doc(safe_path(archive, latest.get("checkpoint", "receipt.json")))
+        leaves.add(state.get("integration_leaf", "integration"))
+        if "attempt_id" in state:
+            leaves.add(git._role_branch("python", state["attempt_id"]))
+        branch = latest.get("candidate_branch")
+        if isinstance(branch, str) and branch.startswith(f"vl/{owner}/"):
+            leaves.add(branch.removeprefix(f"vl/{owner}/"))
+    except (ValueError, KeyError, OSError, TypeError, AttributeError):
+        return None
+    return frozenset(leaves)
 
 
 def git_worktrees(repo):
@@ -343,12 +426,13 @@ def git_worktrees(repo):
     return rows
 
 
-def _git_inventory(workspace, repo, owner, delivery, failure, busy):
+def _git_inventory(workspace, repo, owner, deliveries, failures, busy, *,
+                   protected_refs=frozenset(), active_leaves=frozenset()):
     prefix = f"refs/heads/vl/{owner}/"
     worktrees = {}
     for fields in git_worktrees(repo):
         if fields.get("branch", "").startswith(prefix):
-            worktrees[fields["branch"]] = fields
+            worktrees.setdefault(fields["branch"], []).append(fields)
     refs = git._git(repo, "for-each-ref", "--format=%(refname) %(objectname)", prefix)
     for line in refs.splitlines():
         ref, commit = line.split()
@@ -356,19 +440,51 @@ def _git_inventory(workspace, repo, owner, delivery, failure, busy):
         if "/" in leaf:
             continue
         root = safe_path(workspace, f"worktrees/{owner}/{leaf}")
-        checkout = worktrees.get(ref)
-        exact = (checkout is not None and Path(checkout["worktree"]) == root and checkout.get("HEAD") == commit)
+        checkouts = worktrees.get(ref, [])
         preserve = "尚无验证通过的集成归档或终止回执"
         archived = None
-        if (delivery and leaf in delivery[2] and git._contains(repo, delivery[1], commit)):
-            archived = delivery[0]
-            preserve = None
-        if failure and failure["leaf"] == leaf and failure["candidate_commit"] == commit:
-            archived = failure.get("bundle", failure["attempt_archive"])
-            preserve = None
+        if leaf not in active_leaves:
+            for delivery in deliveries:
+                if leaf in delivery[2] and git._contains(repo, delivery[1], commit):
+                    archived = delivery[0]
+                    preserve = None
+                    break
+            if not archived:
+                for failure in failures:
+                    if failure["leaf"] == leaf and failure["candidate_commit"] == commit:
+                        archived = failure.get("bundle", failure["attempt_archive"])
+                        preserve = None
+                        break
+                    if leaf == failure["integration_leaf"] and commit == failure["source_commit"]:
+                        candidate = failure["candidate_commit"]
+                        if failure["mode"] == "full" and candidate:
+                            try:
+                                if git._contains(repo, candidate, commit):
+                                    archived = failure["bundle"]
+                            except ValueError:
+                                # 候选对象可能已经被回收，继续检查独立引用。
+                                pass
+                        if not archived:
+                            refs_containing_source = git._git(repo, "for-each-ref", f"--contains={commit}",
+                                                              "--format=%(refname)%00%(symref)",
+                                                              "refs/heads/", "refs/verilantern/archive/")
+                            for entry in refs_containing_source.splitlines():
+                                name, symbolic = entry.split("\0")
+                                # 排除全部任务临时分支，避免不同任务的临时分支互相作为基线保留依据。
+                                if not symbolic and not name.startswith("refs/heads/vl/"):
+                                    archived = name
+                                    break
+                        preserve = None if archived else "失败尝试的基线提交未在其他分支或完整归档中保留"
+                        if archived:
+                            break
         if busy:
             preserve = "观察时任务锁或仓库锁已被占用"
-        if checkout is not None:
+        if ref in protected_refs:
+            preserve = "该分支仍被工程用作交付目标引用"
+        if len(checkouts) == 1:
+            checkout = checkouts[0]
+            actual = Path(checkout["worktree"])
+            exact = (actual == root and checkout.get("HEAD") == commit)
             if not exact or "locked" in checkout:
                 preserve = "工作树绑定不一致或 Git 工作树已锁定"
             else:
@@ -376,11 +492,21 @@ def _git_inventory(workspace, repo, owner, delivery, failure, busy):
                     git.assert_clean(root)
                 except ValueError as error:
                     preserve = str(error)
-            yield _decision("git-worktree", str(root), owner, [], archived, preserve, measure(root),
+            sizes = measure(actual) if actual.exists() else None
+            yield _decision("git-worktree", str(actual), owner, [], archived, preserve, sizes,
                             required_by=[ref])
+        elif len(checkouts) > 1:
+            # 强制检出可能使同一分支绑定多个工作树，全部保留并列入分支依赖。
+            preserve = "同一任务分支绑定了多个工作树"
+            for checkout in checkouts:
+                actual = Path(checkout["worktree"])
+                sizes = measure(actual) if actual.exists() else None
+                yield _decision("git-worktree", str(actual), owner, [], archived, preserve, sizes,
+                                required_by=[ref])
         elif root.exists():
             preserve = "路径存在但未绑定为任务 Git 工作树"
-        yield _decision("git-branch", ref, owner, [str(root)] if checkout else [], archived, preserve)
+        yield _decision("git-branch", ref, owner, [str(Path(item["worktree"])) for item in checkouts],
+                        archived, preserve)
 
 
 def _decision(kind, name, owner, dependencies, archive, preserve, sizes=None, *, required_by=()):
@@ -413,6 +539,63 @@ def _observed_lock(path):
     return "available"
 
 
+def _normalize_target_ref(name):
+    return name if name.startswith("refs/") else f"refs/heads/{name}"
+
+
+def _protected_target_refs(workspace, project, common):
+    """汇总同一工作区下共享仓库的所有工程交付目标引用，防止预演误回收跨工程目标。"""
+    refs = set()
+    candidates = [(project, safe_path(workspace, f"projects/{_id(project['id'])}"))]
+    projects_dir = safe_path(workspace, "projects")
+    if projects_dir.is_dir():
+        for directory in sorted(projects_dir.iterdir()):
+            manifest = directory / "project.yaml"
+            if directory.is_dir() and manifest.is_file() and directory.name != project["id"]:
+                sibling = read_doc(safe_path(workspace, f"projects/{directory.name}/project.yaml"))
+                repo_meta = sibling.get("repository", {})
+                common_dir = repo_meta.get("common_dir") if isinstance(repo_meta, dict) else None
+                if isinstance(common_dir, str) and Path(common_dir) == common:
+                    candidates.append((sibling, directory))
+    for item, directory in candidates:
+        metadata = item["repository"]
+        configured = metadata.get("target_ref")
+        has_valid_target = isinstance(configured, str) and bool(configured)
+        if has_valid_target:
+            refs.add(_normalize_target_ref(configured))
+        sidecar = safe_path(directory, "target.json")
+        sidecar_valid = False
+        if sidecar.is_file():
+            try:
+                record = read_doc(sidecar)
+            except ValueError:
+                record = {}
+            value = record.get("target_ref")
+            if isinstance(value, str) and value:
+                refs.add(_normalize_target_ref(value))
+            manifest = safe_path(directory, "project.yaml")
+            if (set(record) == {"schema_version", "project_id", "registration_sha256", "base_commit", "target_ref"}
+                    and type(record.get("schema_version")) is int and record["schema_version"] == 1
+                    and record.get("project_id") == item.get("id")
+                    and record.get("base_commit") == metadata.get("base_commit")
+                    and record.get("registration_sha256") == _hash(manifest)
+                    and isinstance(value, str)):
+                try:
+                    repo_path = Path(metadata["path"])
+                    sidecar_valid = (
+                        git._registered_target(repo_path, value) == value
+                        and git._contains(repo_path, git._target_commit(repo_path, value),
+                                          metadata["base_commit"])
+                    )
+                except ValueError:
+                    sidecar_valid = False
+        if not has_valid_target and not sidecar_valid:
+            base_ref = metadata.get("base_ref")
+            if isinstance(base_ref, str) and base_ref:
+                refs.add(_normalize_target_ref(base_ref))
+    return frozenset(refs)
+
+
 def preview(workspace, project, task, status):
     """只读预演。只有经过验证的终止回执允许将独占资源列为可回收。"""
     owner = _ownership(workspace, project, task)
@@ -423,7 +606,19 @@ def preview(workspace, project, task, status):
     busy = any(value in {"busy", "unknown"} for value in locks.values())
     delivery = _delivery_pin(repo, task, owner, status)
     settled = failure is not None or delivery is not None
-    inventory = list(_git_inventory(workspace, repo, owner, delivery, failure, busy))
+    active_leaves = _active_attempt_leaves(task, owner, delivery, failure)
+    if active_leaves is None:
+        deliveries, failures, active_leaves = (), (), frozenset()
+    else:
+        deliveries = list(_historical_delivery_pins(repo, task, owner))
+        if delivery is not None and delivery not in deliveries:
+            deliveries.insert(0, delivery)
+        failures = list(_historical_failed_archives(task))
+        if failure is not None and failure not in failures:
+            failures.insert(0, failure)
+    protected_refs = _protected_target_refs(workspace, project, common)
+    inventory = list(_git_inventory(workspace, repo, owner, deliveries, failures, busy,
+                                    protected_refs=protected_refs, active_leaves=active_leaves))
     for name in ("software", "delivery", "reports", "resources", "resources.json", "state.json", "prompt.md"):
         path = safe_path(task, name)
         if path.exists():

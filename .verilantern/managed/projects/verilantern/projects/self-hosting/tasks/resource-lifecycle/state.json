@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task_id": "resource-lifecycle",
-  "revision": 3,
+  "revision": 4,
   "status": "completed",
   "nodes": {
     "baseline": "completed",
@@ -10,14 +10,14 @@
     "independent-review": "completed",
     "read-only-pilot": "completed"
   },
-  "updated_at": "2026-12-08",
+  "updated_at": "2026-12-10",
   "branch": "codex/resource-lifecycle",
   "base_commit": "0982981f50151d732925bb6e598f41a7aaac8707",
   "acceptance": {"verdict": "pass", "gate_ids": ["isolated-lifecycle", "independent-review", "read-only-pilot"]},
-  "integration": {"status": "development_branch"},
+  "integration": {"status": "merged", "target_ref": "refs/heads/main"},
   "resources": {"status": "preview_complete", "estimated_release_bytes": 0, "released_bytes": 0},
   "remaining": [],
   "evidence": ["report.md", "evidence/windows-pytest.txt", "evidence/windows-final-lifecycle.txt",
                "evidence/wsl-pytest.txt", "evidence/wsl-lifecycle.txt", "evidence/review.md",
-               "evidence/real-read-only-preview.json"]
+               "evidence/isolated-legacy-migration.json", "evidence/real-read-only-preview.json"]
 }

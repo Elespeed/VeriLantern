@@ -1,8 +1,15 @@
 Python 3.13.5
 git version 2.50.1.windows.1
-ssss.sss.ss.s.......sss.ssssss.......................................... [ 35%]
-........................................................................ [ 70%]
-............................................................             [100%]
+9f112aa1167b7d6685eb714084c4bff6597a9fbff50636af4cf130ddf59f9ef4  src/verilantern/core/git_manager.py
+a2edc8d4c734d2c558ae6313d4f4c7df9c47d4dea0c97c96f404bd3b50c1f5fd  src/verilantern/core/storage.py
+4c0d10173d250fbabfce99fffd46cc189efd5695c7bbfbe273ae4dcde681301c  src/verilantern/core/resources.py
+96e12e430c6b843c7a0bc3c69e2e95f175b2a050eac3469d9d1d23f1a25ff7f9  src/verilantern/core/task_status.py
+9acbe5582db4fafff7ce36c30653a20b61f208d3252043fcd19245fc5273ca44  src/verilantern/task_cli.py
+9533b6637162c58b42f4f7e6e00b876f8599878a5198a3c4bf0efcece92c06a8  src/verilantern/domains/software.py
+54c61abbc62ab62fe8569d7dfe4f8990239f134bf1a769d990a5d3bb7507b193  src/verilantern/domains/digital_ic/delivery.py
+ssss.sss.ss.s.......sss.ssssss.......................................... [ 33%]
+........................................................................ [ 67%]
+......................................................................   [100%]
 =========================== short test summary info ===========================
 SKIPPED [2] tests\integration\test_debug_loop.py:15: Verilator is unavailable
 SKIPPED [2] tests\integration\test_design.py:14: Verilator is unavailable
@@ -17,4 +24,4 @@ SKIPPED [1] tests\integration\test_run.py:50: Verilator is unavailable
 SKIPPED [1] tests\integration\test_run.py:56: Verilator is unavailable
 SKIPPED [1] tests\integration\test_run.py:62: Verilator is unavailable
 SKIPPED [2] tests\integration\test_run.py:73: Set UVM_HOME to run UVM integration
-185 passed, 19 skipped in 153.72s (0:02:33)
+195 passed, 19 skipped in 201.40s (0:03:21)
