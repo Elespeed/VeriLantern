@@ -2,17 +2,44 @@
   "schema_version": 1,
   "project_id": "workflow-automation",
   "task_id": "automation-acceptance",
-  "collected_at": "2026-12-12T12:01:58.004603+00:00",
+  "collected_at": "2026-12-12T15:54:45.893383+00:00",
   "git": {
-    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "head_commit": "5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36",
+    "candidate_commit": "5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36",
+    "candidate_tree": "f16063dec8cb94dd266d3aab9b757e56aa5d429d",
+    "source_snapshot_sha256": "cad6e9dad4e759f8a9e9da915dcbece18e06c01c416579ceee593c4d34240c12",
     "branch": "feat/workflow-automation",
-    "clean": false
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md"
+    ],
+    "status_ok": true
   },
   "tests": {
     "source": "wsl-full-junit.xml",
-    "command": "WSL: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python3 -B -m pytest -q -p no:cacheprovider -rs (246 passed, 5 skipped); Windows: 231 passed, 20 skipped",
-    "total": 251,
-    "passed": 246,
+    "junit_sha256": "33272d3be687ab5d3e5d0e102fe20c315e0eb748d350282eb94b101919052fa1",
+    "junit_mtime_utc": "2026-12-12T15:54:30.298255+00:00",
+    "stale_for_candidate_commit": false,
+    "command": "WSL: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python3 -B -m pytest -q -p no:cacheprovider -rs (269 passed, 5 skipped); Windows: 254 passed, 20 skipped",
+    "total": 274,
+    "passed": 269,
     "failed": 0,
     "errors": 0,
     "skipped": 5,
@@ -22,38 +49,54 @@
     {
       "path": "report.md",
       "exists": true,
-      "bytes": 4490,
-      "sha256": "bec13ea60623c1df5a04e2519821d8c8ee08ca38672da613ce8a61e48e23b542"
+      "bytes": 9993,
+      "sha256": "5ef315b6ba63da15f837401de8abfadd8da5ae547b1bd08f70437b1aeffb6b1e"
     },
     {
       "path": "evidence/wsl-full-pytest.txt",
       "exists": true,
-      "bytes": 702,
-      "sha256": "62a4e98809e952520493d8c5097b08ea4de4ee300586024d429176d2024b2f57"
+      "bytes": 700,
+      "sha256": "31e90962e66a6c415da5f0526cc158aba50961bd9ed20df9377d75f59460f79a"
     },
     {
       "path": "evidence/wsl-full-junit.xml",
       "exists": true,
-      "bytes": 33764,
-      "sha256": "9198a98cdda0a2a662fb57a6efe4cc477dac532127c55471f9386d79066bd7e2"
+      "bytes": 36815,
+      "sha256": "33272d3be687ab5d3e5d0e102fe20c315e0eb748d350282eb94b101919052fa1"
     },
     {
       "path": "evidence/windows-full-pytest.txt",
       "exists": true,
-      "bytes": 1565,
-      "sha256": "f72c5fa85afff750b98bcd1c385d9ea6f591cea69aa78b537ea4521635f851cc"
+      "bytes": 3066,
+      "sha256": "97f5c326f117c515aff6acbdcf3edc315fb966d01f811a25253b43ea97dd0a65"
     },
     {
       "path": "evidence/windows-full-junit.xml",
       "exists": true,
-      "bytes": 36358,
-      "sha256": "5ceade8e5e844a2128014320a4e28db6b9412ba0521761e6f0f74651a83e0136"
+      "bytes": 39413,
+      "sha256": "ebdc09fc9d798f99ade586c96a12778f9b8398b05f3bdebf1f47db578f4527dd"
     },
     {
       "path": "evidence/self-hosting-pilot.json",
       "exists": true,
       "bytes": 1466,
       "sha256": "467e0a0ab69cc7cee86e37148a0abbcec45d8287a304f4c5bdf1906874d0525b"
+    },
+    {
+      "path": "evidence/collected.json",
+      "exists": true,
+      "bytes": 4225,
+      "sha256": "119560f7cc56ce989d7271b1cb23eb309bed8e99459fd53d31c33403619e9851"
+    },
+    {
+      "path": "evidence/review.json",
+      "exists": true,
+      "bytes": 3260,
+      "sha256": "f0ea907dc40897d6371737a3be63a6ad484ea1c984d1bca309ca0de53c9c01f7"
     }
-  ]
+  ],
+  "scoped_source_sha256": {},
+  "junit_snapshot_history": {
+    "33272d3be687ab5d3e5d0e102fe20c315e0eb748d350282eb94b101919052fa1": "cad6e9dad4e759f8a9e9da915dcbece18e06c01c416579ceee593c4d34240c12"
+  }
 }

@@ -2,21 +2,45 @@
   "schema_version": 1,
   "project_id": "workflow-automation",
   "task_id": "automation-acceptance",
-  "reviewer": "codex:gpt-6.2-sol+gpt-6-luna",
+  "reviewer": "codex:gpt-6.2-sol(medium)+gpt-6-luna(high)",
   "verdict": "approve",
   "findings": [],
   "evidence_sha256": {
-    "report.md": "bec13ea60623c1df5a04e2519821d8c8ee08ca38672da613ce8a61e48e23b542",
-    "evidence/collected.json": "0ad5d2e4a561cdfd1c7a1eded3ac766039f9cdedbc069f98dcb02cd278b2a9b2",
-    "evidence/wsl-full-junit.xml": "9198a98cdda0a2a662fb57a6efe4cc477dac532127c55471f9386d79066bd7e2",
-    "evidence/windows-full-junit.xml": "5ceade8e5e844a2128014320a4e28db6b9412ba0521761e6f0f74651a83e0136",
+    "report.md": "5ef315b6ba63da15f837401de8abfadd8da5ae547b1bd08f70437b1aeffb6b1e",
+    "evidence/collected.json": "fa3e566d77b4b3ea436e1c2c8ed2144ac0b75066d051fccd08a8f52319740d99",
+    "evidence/wsl-full-junit.xml": "33272d3be687ab5d3e5d0e102fe20c315e0eb748d350282eb94b101919052fa1",
+    "evidence/windows-full-junit.xml": "ebdc09fc9d798f99ade586c96a12778f9b8398b05f3bdebf1f47db578f4527dd",
     "evidence/self-hosting-pilot.json": "467e0a0ab69cc7cee86e37148a0abbcec45d8287a304f4c5bdf1906874d0525b"
   },
-  "summary": "全部 5 项实现任务独立代码复核 approve，系统级 14 项验收场景与 Windows/WSL 全量回归零失败零回归，真实自举试点数据无虚构",
+  "summary": "阶段 A（A1–A4）针对不可变冻结候选提交 5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36 完成 5 轮独立深度审核与合规/Python3.10/历史保护核验，全部 blocking/major 问题清零（approve，0 findings），WSL 269 passed / 5 skipped，Windows 254 passed / 20 skipped，6 项历史 pending_acceptance 零改动",
   "git": {
-    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "head_commit": "5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36",
+    "candidate_commit": "5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36",
+    "candidate_tree": "f16063dec8cb94dd266d3aab9b757e56aa5d429d",
+    "source_snapshot_sha256": "cad6e9dad4e759f8a9e9da915dcbece18e06c01c416579ceee593c4d34240c12",
     "branch": "feat/workflow-automation",
-    "clean": false
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md"
+    ],
+    "status_ok": true
   },
-  "recorded_at": "2026-12-12T12:01:58.266320+00:00"
+  "recorded_at": "2026-12-12T15:54:46.445479+00:00"
 }

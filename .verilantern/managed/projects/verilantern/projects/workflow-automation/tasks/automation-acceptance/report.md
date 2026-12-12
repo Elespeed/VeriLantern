@@ -1,10 +1,19 @@
 # automation-acceptance 系统级独立验收报告
 
-## 验收范围与双环境全量回归结果
+## 阶段 A 可靠性审计与修复验收（冻结候选源码 `5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36`）
 
-- **验收基线**：`main`（`447885cd35ac1e31500a69c172532cbd27bf17ea`），开发分支 `feat/workflow-automation`。
-- **WSL Ubuntu 22.04（Python 3.10.12 + Verilator 5.048）全量回归**：`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python3 -B -m pytest -q -p no:cacheprovider -rs` -> **246 passed, 5 skipped**（5 项需要 `UVM_HOME`，与基线完全一致，零失败、零回归；详见 `evidence/wsl-full-pytest.txt` 与 `evidence/wsl-full-junit.xml`）。
-- **Windows（Python 3.13.5）全量回归**：`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python -m pytest -q -rs` -> **231 passed, 20 skipped**（19 项需要 Verilator/UVM，1 项为 Windows 非管理员无目录符号链接权限跳过，零失败、零回归；详见 `evidence/windows-full-pytest.txt` 与 `evidence/windows-full-junit.xml`）。
+- **验收基线**：`main`（`447885cd35ac1e31500a69c172532cbd27bf17ea`），开发分支 `feat/workflow-automation`（初版候选 `a00b1ae20c68af170c736ce27545a9e45747c50b` -> 阶段 A 冻结源码候选 `5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36`）。
+- **交付跟踪 Issue**：`[VL][DELIVERY] workflow-automation`（#1，https://github.com/Elespeed/VeriLantern/issues/1）。
+- **WSL Ubuntu 22.04（Python 3.10.12 + Verilator 5.048）全量回归**：`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python3 -B -m pytest -q -p no:cacheprovider -rs` -> **269 passed, 5 skipped**（新增 23 项阶段 A 回归用例，5 项需要 `UVM_HOME`，零失败、零回归；详见 `evidence/wsl-full-pytest.txt` 与 `evidence/wsl-full-junit.xml`）。
+- **Windows（Python 3.13.5）全量回归**：`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python -m pytest -q -rs` -> **254 passed, 20 skipped**（新增 23 项阶段 A 回归用例，19 项需要 Verilator/UVM，1 项因 Windows 非管理员无目录符号链接权限跳过，零失败、零回归；详见 `evidence/windows-full-pytest.txt` 与 `evidence/windows-full-junit.xml`）。
+- **阶段 A（A1–A4）独立审计确认与修复闭环**：
+  - **A1 审核与测试证据不可变版本绑定（`core/lifecycle.py`）**：`collect_evidence` 与 `record_review_receipt` 绑定 `candidate_commit`、`candidate_tree`、`source_snapshot_sha256`、`source_clean` 及 `junit_snapshot_history`；严格限定冻结后仅允许补充受控项目/任务交付记录（排除 `spec/**` 与非 `.verilantern/` 路径）；Git 状态查询启用 `--no-replace-objects`、前后 HEAD 一致性校验、`assume-unchanged`/`skip-worktree` 检出与 fail-closed 语义；`_verify_completion_gates` 与 `_verify_git_integration` 均经 `verify_candidate_binding` 拒绝脏工作树、审核后源码漂移、伪造版本绑定、跨快照复用旧 JUnit 与仅凭旧提交祖先关系认定验收/集成；历史旧格式回执保持只读兼容且绝不伪造缺失哈希。
+  - **A2 Agent 上下文强制约束保护与引擎独立执行（`core/context_builder.py`、`core/lifecycle.py`、`task_cli.py`）**：严格区分不可裁剪强制约束（`allowed_actions`、`forbidden_actions`、`protected_files`、`exit_criteria`、`required_gates`）与可裁剪背景；最小安全上下文超预算时抛出 `ContextBudgetError` 阻断执行且绝不写入不安全缓存；受保护文件路径不受敏感词过滤静默丢弃且缓存命中校验强制字段完整；执行引擎在 `transition_task` 进入 `running` 时自动钉住 `base_commit`，通过 `--no-renames`、目录前缀与 Windows 大小写无关匹配独立拦截 `protected_files` 修改，并在 `task start`/`resume` 启动前校验上下文预算与受保护实现路径。
+  - **A3 作用域版本指纹与未更新状态源码漂移检测（`core/scheduler.py`、`core/context_builder.py`）**：`_task_version_fingerprint` 覆盖任务定义、作用域源码/接口/受保护文件、项目级约束与 `spec/**`、绑定运行态及验收证据（不哈希无关仓库文件）；`detect_task_source_drift` 优先采用 Git 语义对比兼容 Windows CRLF 与模式变化，对 `assume-unchanged`/`skip-worktree` 按 fail-closed 报错并级联阻断下游。
+  - **A4 并发租约 fencing、续租与中断恢复（`core/scheduler.py`、`core/lifecycle.py`、`core/doc_bridge.py`、`task_cli.py`、`agents/budget.py`）**：新增单调代次 `lease_epoch`、`lease_token` 强制校验、`renew_claim`（不将在途预留误判为续租失败）与后台 `LeaseHeartbeat`；统一按 `.vl-task.lock` -> `.vl-claim-<project>.lock` 顺序持双锁覆盖 fencing 校验与写入（含 `doc_bridge.link_runtime_result` 原位校验）；`recover_task` 支持租约过期异常退出自动恢复并颁发递增代次替代租约；操作日志引入 `last_op_id`、`derived_refreshed`/`derived_refresh_failed`、`reconcile_task`（`task recover --reconcile-only`）与 `idempotency_key` 幂等防重，并由 `doctor` 统一检出日志与派生状态不一致。
+- **多轮独立源码审核闭环**：
+  - 合规/Python 3.10/文档/历史保护审核（`codex:gpt-6-luna` high）：`approve`（0 findings）。
+  - 深度安全与可靠性源码审核（`codex:gpt-6.2-sol` medium）：历经 5 轮独立源码审查（第 1 轮 18 项 -> 第 2 轮 7 项 -> 第 3 轮 3 项 -> 第 4 轮 1 major + 1 minor -> 第 5 轮针对冻结提交 `5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36` 正式签字 **`approve`（0 findings）**）。
 - **系统级 14 项验收场景**：由 [test_workflow_automation_acceptance.py](../../../../../../tests/integration/test_workflow_automation_acceptance.py) 覆盖并在 Windows 与 WSL 均全部通过：
   1. 修改 Task 状态后父项目及多层祖先自动更新；
   2. 重复执行更新操作零 Git Diff；
@@ -37,9 +46,9 @@
 ## 已知限制、未完成事项与后续建议
 
 1. **历史待验收任务保持只读**：`v1/p4..p7`、`v1/self-hosting-refactor` 与 `self-hosting/incremental-sync` 均保持原 `pending_acceptance` 状态及原文件哈希，未在本次升级中静默变更。
-2. **Git 主分支集成待显式授权**：全部提交位于本地开发分支 `feat/workflow-automation`，本地 `main` 与远程 `origin/main` 均未改动，待用户显式授权后再执行合并或推送。
-3. **UVM 实机门禁**：本机 WSL 未设置 `UVM_HOME`，5 项 UVM 集成用例按基线跳过；后续配置 `UVM_HOME` 后可补充 UVM 全量复测。
-4. **后续建议**：可进一步为长时运行的 `task start` 增加后台租约心跳续租（heartbeat），并在更多真实第三方模型后端接入时补充对应 `usage_parser` 适配器以获得完整 Token/费用统计。
+2. **Git 主分支集成待显式授权**：全部提交位于开发分支 `feat/workflow-automation` 并已推送至 `origin/feat/workflow-automation`，本地与远程 `main` 均未改动，待外部审核及用户显式集成授权后再执行主分支合并。
+3. **UVM 实机门禁**：本机 WSL 未设置 `UVM_HOME`，5 项 UVM 集成用例按基线跳过；Windows 端因无 Verilator/UVM 及目录符号链接权限跳过 20 项。
+4. **本地仓库信任边界说明**：在无外部签名密钥的本地工作树中，具有操作系统写权限的主体在理论上可直接改写本地 JSON；VeriLantern 引擎已防止工作流内的脏树验收、源码漂移、跨快照复用旧 JUnit 与伪造 Git 提交绑定。后续阶段 B（`delivery-orchestration`）将在此可靠基础上建设统一策略、分支发布、结构化多轮审核历史、交付回执、GitHub 交接及能力地图。
 
 <!-- verilantern:report-auto:start -->
 ## 客观状态与证据统计
@@ -50,9 +59,9 @@
 - 集成状态：`unknown`
 - 资源状态：`unrecorded`
 - 操作日志记录数：4（未提交异常：0，已按修订对账：0）
-- 独立审核回执：verdict=`approve` reviewer=`codex:gpt-6.2-sol+gpt-6-luna`
-- Git 基线：branch=`feat/workflow-automation` head=`2446c893240834015ef52c1e45c7cab82fc6966a` clean=`False`
-- 自动化测试：total=251 passed=246 failed=0 errors=0 skipped=5 all_passed=True（来源：`wsl-full-junit.xml`）
+- 独立审核回执：verdict=`approve` reviewer=`codex:gpt-6.2-sol(medium)+gpt-6-luna(high)`
+- Git 基线：branch=`feat/workflow-automation` candidate=`5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36` source_clean=`True` clean=`False` snapshot=`cad6e9dad4e7`
+- 自动化测试：total=274 passed=269 failed=0 errors=0 skipped=5 all_passed=True（来源：`wsl-full-junit.xml`）
 
 ### 执行节点
 
