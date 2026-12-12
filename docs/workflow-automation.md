@@ -32,16 +32,16 @@
 2. **依赖管理与确定性调度（`src/verilantern/core/scheduler.py`）**
    - 校验 Task 级与 Node 级 DAG（环路径、缺失依赖、自依赖、重复依赖、非法引用）。
    - 支持三档前置条件：`execution`（执行完成）、`acceptance`（验收通过，默认）、`integration`（已集成 `merged`）。
-   - 计算 `Ready`/`Blocked`/`Running`/`Pending Acceptance`/`Completed` 与并行执行波次 `waves`，检测上游版本指纹变化引发的下游传递失效。
-   - 提供原子并发领取租约（`claim_task`/`release_claim`），防止多 Agent 重复领取，对同 owner 重复启动幂等返回；不绕过执行授权与预算门禁。
+   - 计算 `Ready`/`Blocked`/`Running`/`Pending Acceptance`/`Completed` 与并行执行波次 `waves`；任务版本指纹覆盖任务定义、作用域源码/接口/受保护文件、项目级约束与验收证据（不哈希无关仓库文件），可识别未更新任务状态时的源码漂移（`source_drifted`）并传递失效下游证据。
+   - 提供原子并发领取、单调代次（`lease_epoch`）与 `lease_token` fencing 校验、租约续租（`renew_claim`）及长时后台心跳（`LeaseHeartbeat`），防止多 Agent 重复领取与过期租约继续写入。
 3. **Agent 上下文自动构建（`src/verilantern/core/context_builder.py`）**
    - 按需收集目标任务需求、约束、当前执行节点与角色、设计文件与受保护文件、直接上游结果、检查点/失败原因、证据索引、Git 基线、剩余目标与允许/禁止操作。
-   - 同时支持结构化 JSON 与紧凑纯文本输出，支持字符预算裁剪、敏感文件过滤与密钥/凭据脱敏。
-   - 上下文缓存与 Agent 语义摘要绑定当前任务指纹与直接上游指纹，上游变更时自动失效并重建，绝不复用过期摘要。
+   - 严格区分不可裁剪的强制约束（`allowed_actions`、`forbidden_actions`、`protected_files`、`exit_criteria`、`required_gates`）与可裁剪背景信息；最小安全上下文超出字符预算时抛出 `ContextBudgetError` 阻断执行且不写入不安全缓存。
+   - 上下文缓存与 Agent 语义摘要绑定当前任务指纹与传递上游指纹，上游变更时自动失效并重建，绝不复用过期摘要。
 4. **生命周期自动化（`src/verilantern/core/lifecycle.py`）**
-   - 集中式确定性状态机（`transition_task`），强制检验完成门禁（`acceptance.verdict == "pass"`、计划门禁节点全部完成、真实证据文件存在、`remaining` 清空）与显式集成授权门禁（`authorized_integration=True`）。
-   - 每次合法状态变更均写入操作日志（`oplog`），并在落盘后自动触发 `refresh_ancestors` 刷新所有祖先项目状态。
-   - 内置 `collect_evidence`（JUnit XML + Git 基线 + 证据 SHA-256）、`generate_report` 与 `recover_task`（中断恢复、带上限的失败重试、失效节点 DAG 局部重跑）。
+   - 集中式确定性状态机（`transition_task`），强制检验完成门禁（`acceptance.verdict == "pass"`、计划门禁节点全部完成、真实证据文件存在、`remaining` 清空）、执行引擎独立受保护文件校验（`protected_files`）、不可变候选源码快照绑定（`verify_candidate_binding`）与显式集成授权门禁（`authorized_integration=True`）。
+   - 测试回执（`collect_evidence`）与独立审核回执（`record_review_receipt`）均绑定 `candidate_commit`、`candidate_tree`、`source_snapshot_sha256` 与 `source_clean`；允许冻结候选源码后仅补充明确允许的交付记录（`evidence/**`、`report.md`、`state.json`、`status.json`、`README.md`），拒绝脏工作树、审核后源码漂移、伪造版本绑定及仅凭旧提交祖先关系认定验收或集成；历史旧格式回执保持只读兼容且不伪造缺失哈希。
+   - 每次合法状态变更均在操作日志（`oplog`）记录 `started` / `committed` / `derived_refreshed`（或失败状态），支持 `reconcile_task`（`task recover --reconcile-only`）补齐中断的祖先刷新、`idempotency_key` 幂等防重与租约过期异常退出恢复，并由 `doctor` 统一检出日志与派生状态不一致。
 5. **Agent 用量与预算管理（`src/verilantern/agents/budget.py`、`src/verilantern/agents/router.py`）**
    - 完全与模型供应商解耦，源码不硬编码任何模型名称或价格；通过 `BackendCapabilities` 适配器适配不同后端能力。
    - 记录模型调用次数、Token 用量、耗时、重试次数与可选实际费用；无法获取真实用量时显式标记 `"unknown"`，混合场景标记 `"partial"`，绝不伪造精确统计。

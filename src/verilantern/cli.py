@@ -86,6 +86,7 @@ def main() -> int:
                 candidate = next((parent for parent in (candidate, *candidate.parents)
                                   if (parent / ".verilantern" / "managed.yaml").is_file()), candidate)
                 if (candidate / ".verilantern" / "managed.yaml").is_file():
+                    from .core.lifecycle import inspect_oplog
                     from .core.state_aggregator import aggregate_repository
                     from .task_cli import _discover_status
                     ws_env = os.environ.get("VERILANTERN_WORKSPACE")
@@ -95,11 +96,38 @@ def main() -> int:
                     stale_derived = sorted({
                         pid for root in agg["roots"] for pid in root.get("stale_derived_projects", [])
                     })
+                    oplog_inconsistencies = []
+                    for tinfo in status["tasks"]:
+                        pid, tid = tinfo.get("project"), tinfo.get("task")
+                        if not isinstance(pid, str) or not isinstance(tid, str):
+                            continue
+                        try:
+                            olog = inspect_oplog(candidate, pid, tid)
+                        except ValueError:
+                            continue
+                        if not olog.get("consistent", True):
+                            oplog_inconsistencies.append({
+                                "project": pid,
+                                "task": tid,
+                                "uncommitted": len(olog.get("uncommitted", [])),
+                                "pending_derived_refresh": len(olog.get("pending_derived_refresh", [])),
+                                "inconsistencies": olog.get("inconsistencies", []),
+                            })
                     reasons = []
                     if error_issues:
                         reasons.append(f"integrity_errors:{len(error_issues)}")
+                    if stale_derived:
+                        reasons.append(f"stale_derived_projects:{','.join(stale_derived)}")
+                    if oplog_inconsistencies:
+                        reasons.append(f"oplog_inconsistencies:{len(oplog_inconsistencies)}")
                     if not status["runtime_workspace"]:
                         reasons.append("runtime_workspace_not_found; set VERILANTERN_WORKSPACE")
+                    is_ready = bool(
+                        status["runtime_workspace"]
+                        and agg["healthy"]
+                        and not stale_derived
+                        and not oplog_inconsistencies
+                    )
                     result = {"repository": str(candidate), "managed_manifest": str(candidate / ".verilantern" / "managed.yaml"),
                               "managed_projects": len(status["projects"]),
                               "managed_tasks": len(status["tasks"]),
@@ -108,7 +136,8 @@ def main() -> int:
                               "healthy": agg["healthy"],
                               "integrity_issues": agg["issues"],
                               "stale_derived_projects": stale_derived,
-                              "status": "ready" if (status["runtime_workspace"] and agg["healthy"]) else "blocked",
+                              "oplog_inconsistencies": oplog_inconsistencies,
+                              "status": "ready" if is_ready else "blocked",
                               "reason": "; ".join(reasons) if reasons else None}
                 else:
                     result = _doctor(args.path)

@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import subprocess
 
+import pytest
+
 from verilantern.cli import main
 from verilantern.core import context_builder as cb
 from verilantern.core import storage
@@ -96,11 +98,13 @@ def test_context_builder_on_demand_redaction_and_formats(tmp_path, monkeypatch, 
     cached = cb.build_context(repo, "ctx", "down")
     assert cached["cache_hit"] is True
     assert cached["cache_key"] == bundle["cache_key"]
+    assert cached["budget"]["used_chars"] == cb._json_len(cached)
 
     # 紧凑文本输出包含恢复工作所需关键信息
     compact = cb.render_compact_text(bundle)
     assert "# Context: ctx/down" in compact
     assert "Protected Files (DO NOT MODIFY): tests/test_api.py" in compact
+    assert "Required Gates: verify (运行测试)" in compact
     assert "Remaining: 修复接口并返回 200" in compact
 
     # CLI 验证 text 与 json 双输出
@@ -138,29 +142,117 @@ def test_context_cache_and_semantic_summary_invalidate_on_upstream_change(tmp_pa
 
 def test_context_budget_truncation_keeps_core_constraints(tmp_path):
     repo = _init_repo(tmp_path)
-    storage.create_managed_project(repo, "bud", title="预算裁剪")
-    storage.create_managed_task(repo, "bud", "big", title="大文本", prompt="X" * 5000)
-    bundle = cb.build_context(repo, "bud", "big", max_chars=1500, use_cache=False)
+    project = storage.create_managed_project(repo, "bud", title="预算裁剪", scope="背景" * 200)
+    up = storage.create_managed_task(repo, "bud", "up", title="上游", prompt="上游规格")
+    task = storage.create_managed_task(
+        repo, "bud", "big", title="大文本", prompt='实现接口 "A"\n' * 500, depends_on=["up"],
+        exit_criteria=["单测通过", "独立评审通过", "记录证据"],
+    )
+    tdoc = storage.read_doc(task / "task.yaml")
+    tdoc["protected_files"] = ["tests/test_a.py", "tests/test_b.py", "docs/contract.md"]
+    tdoc["design_files"] = ["src/" + "nested/" * 40 + f"module{i}.py" for i in range(5)]
+    storage.write_doc(task / "task.yaml", tdoc)
+    storage.write_doc(task / "plan.yaml", {"nodes": [
+        {"id": "verify", "role": "verification", "depends_on": [], "gate": "运行单测"},
+        {"id": "review", "role": "review", "depends_on": ["verify"], "gate": True},
+    ]})
+    for directory, count in ((up, 1), (task, 6)):
+        state = storage.read_doc(directory / "state.json")
+        state["evidence"] = [f"evidence/run-{i}.log" for i in range(count)]
+        storage.write_doc(directory / "state.json", state)
+    (project / "memory").mkdir(exist_ok=True)
+    (project / "memory" / "accepted-facts.jsonl").write_text('{"fact":"verified"}\n', encoding="utf-8")
+    cb.save_semantic_summary(repo, "bud", "big", summary_id="up", source="up/prompt.md", summary="上游摘要")
+
+    full = cb.build_context(repo, "bud", "big", authorized_write=True, use_cache=False)
+    bundle = cb.build_context(repo, "bud", "big", max_chars=1600, authorized_write=True, use_cache=False)
+    for section in ("semantic_summaries", "accepted_facts", "evidence_index", "upstream_results"):
+        assert full[section]
+        assert bundle[section] == []
+    assert full["upstream_results"][0]["evidence"]
+    assert full["files"]["design_files"] and bundle["files"]["design_files"] == []
+    assert bundle["budget"]["truncated_sections"][:6] == [
+        "semantic_summaries", "accepted_facts", "evidence_index", "upstream_results.evidence",
+        "upstream_results", "files.design_files",
+    ]
     assert "task.prompt" in bundle["budget"]["truncated_sections"]
     assert "...[TRUNCATED_FOR_BUDGET]" in bundle["task"]["prompt"]
-    assert bundle["budget"]["used_chars"] <= 1500
-    assert bundle["allowed_actions"]
-    assert bundle["forbidden_actions"]
+    assert bundle["budget"]["mandatory_preserved"] is True
+    assert bundle["budget"]["min_safe_chars"] <= bundle["budget"]["used_chars"]
+    assert bundle["budget"]["used_chars"] == len(json.dumps(bundle, ensure_ascii=False, separators=(",", ":"))) <= 1600
+    for section in ("allowed_actions", "forbidden_actions"):
+        assert bundle[section] == full[section]
+    assert bundle["files"]["protected_files"] == tdoc["protected_files"]
+    assert bundle["task"]["exit_criteria"] == tdoc["exit_criteria"]
+    assert bundle["task"]["required_gates"] == ["verify (运行单测)", "review"]
 
-    # 紧预算 512 字符（即使包含很长的受保护路径和超长 role/node_id）也必须严格满足 used_chars <= 512
-    tdoc = storage.read_doc(repo / ".verilantern/managed/projects/bud/tasks/big/task.yaml")
-    tdoc["protected_files"] = ["very/long/" + "nested/" * 30 + "test_file.py"]
-    storage.write_doc(repo / ".verilantern/managed/projects/bud/tasks/big/task.yaml", tdoc)
-    tight = cb.build_context(
-        repo, "bud", "big", node_id="n" * 300, role="r" * 300, max_chars=512, use_cache=False,
-    )
-    assert tight["budget"]["used_chars"] <= 512
-    assert len(json.dumps(tight, ensure_ascii=False, separators=(",", ":"))) <= 512
+    compact = cb.render_compact_text(bundle)
+    assert "Protected Files (DO NOT MODIFY): " + ", ".join(tdoc["protected_files"]) in compact
+    assert "Exit Criteria: " + "; ".join(tdoc["exit_criteria"]) in compact
+    assert "Required Gates: verify (运行单测); review" in compact
+    assert "Allowed Actions: " + ", ".join(full["allowed_actions"]) in compact
+    assert "Forbidden Actions: " + ", ".join(full["forbidden_actions"]) in compact
+    assert "Git:" not in compact
+
+    cache_path = repo / ".verilantern/local/context-cache/bud/big.json"
+    with pytest.raises(cb.ContextBudgetError) as exc:
+        cb.build_context(repo, "bud", "big", node_id="n" * 300, role="r" * 300, max_chars=512)
+    assert exc.value.required_chars > exc.value.max_chars == 512
+    assert not cache_path.exists()
+
+    minimum = bundle["budget"]["min_safe_chars"]
+    boundary = cb.build_context(repo, "bud", "big", max_chars=minimum, authorized_write=True)
+    assert boundary["budget"]["used_chars"] == boundary["budget"]["min_safe_chars"] == minimum
+    assert boundary["task"]["prompt"] == ""
+    assert "Prompt:" not in cb.render_compact_text(boundary)
+    cached_bytes = cache_path.read_bytes()
+    with pytest.raises(cb.ContextBudgetError) as exc:
+        cb.build_context(repo, "bud", "big", max_chars=minimum - 1, authorized_write=True)
+    assert exc.value.required_chars == minimum
+    assert cache_path.read_bytes() == cached_bytes
+
+
+@pytest.mark.parametrize("section", ["protected_files", "exit_criteria", "required_gates"])
+def test_context_budget_blocks_oversized_mandatory_section(tmp_path, section):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "bud", title="预算裁剪")
+    task = storage.create_managed_task(repo, "bud", "big", title="大文本", prompt="原始需求")
+    if section == "required_gates":
+        storage.write_doc(task / "plan.yaml", {"nodes": [
+            {"id": "verify", "depends_on": [], "role": "verification", "gate": "验收" * 800},
+        ]})
+    else:
+        tdoc = storage.read_doc(task / "task.yaml")
+        tdoc[section] = (
+            ["tests/" + "nested/" * 250 + "test_file.py"] if section == "protected_files"
+            else [f"验收条件 {i}" for i in range(250)]
+        )
+        storage.write_doc(task / "task.yaml", tdoc)
+
+    with pytest.raises(cb.ContextBudgetError) as exc:
+        cb.build_context(repo, "bud", "big", max_chars=1200)
+    assert exc.value.required_chars > exc.value.max_chars == 1200
+    assert any(path.endswith(section) for path in exc.value.mandatory_sections)
+    assert not (repo / ".verilantern/local/context-cache/bud/big.json").exists()
+
+
+def test_context_cli_reports_insufficient_budget(tmp_path, monkeypatch, capsys):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "bud", title="预算裁剪")
+    storage.create_managed_task(repo, "bud", "big", title="大文本", prompt="原始需求")
+    monkeypatch.setattr("sys.argv", [
+        "verilantern", "task", "context", "bud", "big", "--repo", str(repo), "--max-chars", "512",
+    ])
+    assert main() != 0
+    result = capsys.readouterr()
+    assert not result.out
+    assert "上下文预算不足" in result.err
+    assert "512" in result.err
+    assert "拒绝丢弃强制约束" in result.err
+    assert not (repo / ".verilantern/local/context-cache/bud/big.json").exists()
 
 
 def test_context_rejects_sensitive_prompt_redacts_keys_and_transitive_invalidation(tmp_path):
-    import pytest
-
     repo = _init_repo(tmp_path)
     pdir = storage.create_managed_project(repo, "sec", title="sk-secretkey1234567890abcd 项目")
     ta = storage.create_managed_task(repo, "sec", "a", title="A", prompt="A v1")

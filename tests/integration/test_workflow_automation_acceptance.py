@@ -59,6 +59,7 @@ def test_acceptance_01_02_03_multilevel_idempotent_git_diff_and_rebuild(tmp_path
         f"# Module\n\n人工说明。\n\n{agg.AUTO_START}\n{agg.AUTO_END}\n\n尾注。\n",
         encoding="utf-8",
     )
+    _commit_all(repo, "freeze-module-inputs")
     ev = _pass_evidence(repo, "module", "t1", tmp_path, reviewer="reviewer-1")
     lifecycle.transition_task(repo, "module", "t1", "running", authorized=True)
     lifecycle.transition_task(
@@ -129,6 +130,10 @@ def test_acceptance_05_06_07_08_corruption_concurrency_cycles_and_upstream_inval
         tdir = storage.create_managed_task(repo, "conc", f"w{i}", title=f"W{i}")
         (tdir / "report.md").write_text(f"# W{i}\n", encoding="utf-8")
 
+    tu = storage.create_managed_task(repo, "dag", "up", title="上游", prompt="v1")
+    td = storage.create_managed_task(repo, "dag", "down", title="下游", depends_on=["up"])
+    _commit_all(repo, "freeze-conc-and-dag-inputs")
+
     def finish_worker(idx):
         tid = f"w{idx}"
         ev = _pass_evidence(repo, "conc", tid, tmp_path, reviewer="reviewer-conc")
@@ -147,8 +152,6 @@ def test_acceptance_05_06_07_08_corruption_concurrency_cycles_and_upstream_inval
     assert storage.read_doc(root / "status.json")["summary"]["children"]["conc"]["status"] == "completed"
 
     # 上游变更 -> 下游证据失效
-    tu = storage.create_managed_task(repo, "dag", "up", title="上游", prompt="v1")
-    td = storage.create_managed_task(repo, "dag", "down", title="下游", depends_on=["up"])
     ev_up = _pass_evidence(repo, "dag", "up", tmp_path)
     lifecycle.transition_task(repo, "dag", "up", "running", authorized=True, refresh_derived=False)
     lifecycle.transition_task(
@@ -190,6 +193,7 @@ def test_acceptance_09_10_11_context_recovery_invalidation_and_budget_stop_resum
     storage.create_managed_project(repo, "ops", title="运维恢复")
     tu = storage.create_managed_task(repo, "ops", "up", title="上游", prompt="API v1")
     td = storage.create_managed_task(repo, "ops", "down", title="下游", prompt="实现调用", depends_on=["up"])
+    _commit_all(repo, "freeze-ops-inputs")
     ev_ops = _pass_evidence(repo, "ops", "up", tmp_path)
     lifecycle.transition_task(repo, "ops", "up", "running", authorized=True, refresh_derived=False)
     lifecycle.transition_task(

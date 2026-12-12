@@ -331,90 +331,125 @@ def _json_len(obj: dict) -> int:
     return len(json.dumps(obj, ensure_ascii=False, separators=(",", ":")))
 
 
+_MANDATORY_SECTIONS = (
+    "schema_version", "cache_key", "cache_hit", "project.id",
+    "task.id", "task.status", "task.exit_criteria", "task.required_gates",
+    "current_execution.node_id", "current_execution.role", "files.protected_files",
+    "allowed_actions", "forbidden_actions", "budget",
+)
+
+
+class ContextBudgetError(ValueError):
+    """字符预算不足以容纳必须保留的上下文约束。"""
+
+    def __init__(self, required_chars: int, max_chars: int) -> None:
+        self.required_chars: int = required_chars
+        self.max_chars: int = max_chars
+        self.mandatory_sections: tuple[str, ...] = _MANDATORY_SECTIONS
+        super().__init__(
+            f"上下文预算不足：至少需要 {required_chars} 字符（min_safe_chars），"
+            f"当前上限为 {max_chars} 字符（max_chars）。拒绝丢弃强制约束 "
+            "（forbidden_actions / protected_files / allowed_actions / exit_criteria / required_gates）"
+        )
+
+
+def _measure_budget(bundle: dict, *, minimum: bool = False) -> int:
+    budget = bundle["budget"]
+    size = _json_len(bundle)
+    # 字符计数也占用空间，跨位数时继续计算直至稳定。
+    while budget["used_chars"] != size or (minimum and budget["min_safe_chars"] != size):
+        budget["used_chars"] = size
+        if minimum:
+            budget["min_safe_chars"] = size
+        size = _json_len(bundle)
+    return size
+
+
 def _apply_budget(bundle: dict, max_chars: int) -> dict:
-    """按优先级确定性裁剪上下文长度，严格保证最终序列化长度 <= max_chars。"""
-    truncated: list[str] = []
+    """按固定顺序裁剪背景信息，完整保留必须传递给 Agent 的约束。"""
+    trims = []
 
-    def _fit_check() -> bool:
-        bundle["budget"] = {"max_chars": max_chars, "used_chars": 0, "truncated_sections": truncated}
-        return _json_len(bundle) + 12 <= max_chars
+    def add_trim(section: str, replacement, *, path: str | None = None) -> None:
+        trims.append((section, (path or section).split("."), replacement))
 
-    if not _fit_check() and bundle.get("semantic_summaries"):
-        bundle["semantic_summaries"] = []
-        truncated.append("semantic_summaries")
-    if not _fit_check() and bundle.get("accepted_facts"):
-        bundle["accepted_facts"] = []
-        truncated.append("accepted_facts")
-    if not _fit_check() and bundle.get("evidence_index"):
-        bundle["evidence_index"] = bundle["evidence_index"][:3]
-        truncated.append("evidence_index")
-    if not _fit_check() and bundle.get("upstream_results"):
-        for item in bundle["upstream_results"]:
-            item.pop("evidence", None)
-        truncated.append("upstream_results.evidence")
-    if not _fit_check():
-        prompt_text = bundle["task"].get("prompt", "")
-        if len(prompt_text) > 120:
-            excess = (_json_len(bundle) + 32) - max_chars
-            keep = max(80, len(prompt_text) - excess - 32)
-            bundle["task"]["prompt"] = prompt_text[:keep] + "...[TRUNCATED_FOR_BUDGET]"
-            truncated.append("task.prompt")
-    if not _fit_check():
-        # 紧预算兜底：仅保留最小核心恢复字段，确保严格满足 <= max_chars
-        for key in ("evidence_index", "upstream_results", "invalidated_summaries"):
-            if bundle.get(key):
-                bundle[key] = []
-                truncated.append(key)
-        bundle["task"]["prompt"] = bundle["task"].get("prompt", "")[:40] + "...[TRUNCATED_FOR_BUDGET]"
-        if "task.prompt" not in truncated:
-            truncated.append("task.prompt")
-    if not _fit_check():
-        minimal = {
-            "schema_version": 1,
-            "cache_key": bundle["cache_key"],
-            "cache_hit": bundle.get("cache_hit", False),
-            "project": {"id": bundle["project"]["id"]},
-            "task": {"id": bundle["task"]["id"], "status": bundle["task"]["status"], "prompt": "...[TRUNCATED]"},
-            "current_execution": {"node_id": bundle["current_execution"]["node_id"], "role": bundle["current_execution"]["role"]},
-            "files": bundle["files"],
-            "remaining_objectives": bundle["remaining_objectives"][:1],
-            "allowed_actions": bundle["allowed_actions"][:2],
-            "forbidden_actions": bundle["forbidden_actions"][:1],
-            "budget": {"max_chars": max_chars, "used_chars": 0, "truncated_sections": ["minimal_envelope"]},
-        }
-        if _json_len(minimal) + 6 > max_chars:
-            minimal["files"] = {"design_files": [], "protected_files": minimal["files"]["protected_files"][:1]}
-            minimal["remaining_objectives"] = []
-        if _json_len(minimal) + 6 > max_chars:
-            minimal["allowed_actions"] = minimal["allowed_actions"][:1]
-            minimal["forbidden_actions"] = []
-            minimal["task"]["prompt"] = ""
-        if _json_len(minimal) + 6 > max_chars:
-            # 兜底裁剪长文件路径，严格保证最终序列化长度 <= max_chars
-            minimal["files"] = {"design_files": [], "protected_files": []}
-            minimal["budget"]["truncated_sections"] = ["minimal_envelope", "files"]
-        if _json_len(minimal) + 6 > max_chars:
-            raw_nid = bundle["current_execution"]["node_id"]
-            raw_role = bundle["current_execution"]["role"]
-            minimal = {
-                "schema_version": 1,
-                "cache_key": bundle["cache_key"][:16],
-                "cache_hit": bundle.get("cache_hit", False),
-                "project": {"id": str(bundle["project"]["id"])[:24]},
-                "task": {"id": str(bundle["task"]["id"])[:24], "status": str(bundle["task"]["status"])[:24]},
-                "current_execution": {
-                    "node_id": str(raw_nid)[:24] if raw_nid is not None else None,
-                    "role": str(raw_role)[:24] if raw_role is not None else None,
-                },
-                "budget": {"max_chars": max_chars, "used_chars": 0, "truncated_sections": ["hard_cap"]},
-            }
-        minimal["budget"]["used_chars"] = _json_len(minimal)
-        minimal["budget"]["used_chars"] = _json_len(minimal)
-        return minimal
+    for section in ("semantic_summaries", "accepted_facts", "invalidated_summaries"):
+        if bundle[section]:
+            add_trim(section, [])
+    if len(bundle["evidence_index"]) > 3:
+        add_trim("evidence_index", bundle["evidence_index"][:3])
+    if bundle["evidence_index"]:
+        add_trim("evidence_index", [])
+    if any("evidence" in item for item in bundle["upstream_results"]):
+        add_trim(
+            "upstream_results.evidence",
+            [{key: value for key, value in item.items() if key != "evidence"}
+             for item in bundle["upstream_results"]],
+            path="upstream_results",
+        )
+    if bundle["upstream_results"]:
+        add_trim("upstream_results", [])
+    if bundle["files"]["design_files"]:
+        add_trim("files.design_files", [])
+    for section in (
+        "task.objectives", "remaining_objectives", "project.scope", "project.title",
+        "task.title", "current_execution.node", "current_execution.ready_nodes",
+        "current_execution.completed_nodes", "current_execution.stale_nodes",
+        "checkpoint", "git_baseline", "upstream_stale_reasons", "task.fingerprint",
+    ):
+        add_trim(section, None)
 
-    bundle["budget"] = {"max_chars": max_chars, "used_chars": 0, "truncated_sections": truncated}
-    bundle["budget"]["used_chars"] = _json_len(bundle)
-    bundle["budget"]["used_chars"] = _json_len(bundle)
+    def apply_trim(target: dict, section: str, path: list[str], replacement) -> None:
+        parent = target[path[0]] if len(path) == 2 else target
+        if replacement is None:
+            del parent[path[-1]]
+        else:
+            parent[path[-1]] = replacement
+        truncated = target["budget"]["truncated_sections"]
+        if section not in truncated:
+            truncated.append(section)
+
+    bundle["budget"] = {
+        "max_chars": max_chars, "used_chars": 0, "truncated_sections": [],
+        "mandatory_preserved": True, "min_safe_chars": 0,
+    }
+    prompt = bundle["task"]["prompt"]
+    # 裁剪只替换字段，复制会被改写的字典即可计算最小安全包。
+    minimum = {**bundle, **{key: dict(bundle[key]) for key in (
+        "project", "task", "current_execution", "files", "budget",
+    )}}
+    minimum["budget"]["truncated_sections"] = []
+    for trim in trims:
+        apply_trim(minimum, *trim)
+    if prompt:
+        apply_trim(minimum, "task.prompt", ["task", "prompt"], "")
+    min_safe_chars = _measure_budget(minimum, minimum=True)
+
+    bundle["budget"]["min_safe_chars"] = min_safe_chars
+    if _measure_budget(bundle) <= max_chars:
+        return bundle
+    for trim in trims:
+        apply_trim(bundle, *trim)
+        if _measure_budget(bundle) <= max_chars:
+            return bundle
+
+    if min_safe_chars > max_chars:
+        raise ContextBudgetError(min_safe_chars, max_chars)
+    # 按实际 JSON 长度查找可保留的最长前缀，计入转义字符及截断标记。
+    bundle = minimum
+    marker = "...[TRUNCATED_FOR_BUDGET]"
+    low, high = 1, len(prompt) - 1
+    best = ""
+    while low <= high:
+        keep = (low + high) // 2
+        candidate = prompt[:keep] + marker
+        bundle["task"]["prompt"] = candidate
+        if _measure_budget(bundle) <= max_chars:
+            best = candidate
+            low = keep + 1
+        else:
+            high = keep - 1
+    bundle["task"]["prompt"] = best
+    _measure_budget(bundle)
     return bundle
 
 
@@ -522,6 +557,7 @@ def build_context(repo, project_id: str, task_id: str, *,
     accepted_facts, facts_sha = _load_accepted_facts(managed, project_rel)
 
     cache_key = _sha_json({
+        "context_budget_version": 2,
         "project_id": project_id,
         "task_id": task_id,
         "task_fp": task_fp,
@@ -529,6 +565,7 @@ def build_context(repo, project_id: str, task_id: str, *,
         "transitive_upstream_fps": transitive_upstream_fps,
         "project_scope": project_doc.get("scope"),
         "binding_sha": binding_sha,
+        "runtime_protected_files": protected_files,
         "checkpoint": checkpoint_info,
         "evidence_index": evidence_index,
         "facts_sha": facts_sha,
@@ -547,8 +584,9 @@ def build_context(repo, project_id: str, task_id: str, *,
             if cached.get("cache_key") == cache_key and cached.get("schema_version") == 1:
                 cached = _redact_obj(cached)
                 cached["cache_hit"] = True
-                return cached
-        except ValueError:
+                if _measure_budget(cached) <= max_chars:
+                    return cached
+        except (KeyError, ValueError):
             pass
 
     prompt_text = redact_sensitive(prompt_path.read_text(encoding="utf-8", errors="replace")) if prompt_path.is_file() else ""
@@ -570,11 +608,18 @@ def build_context(repo, project_id: str, task_id: str, *,
             selected_node_id = node_sched["stale"][0]
 
     selected_node = None
-    if plan_doc and isinstance(plan_doc.get("nodes"), list) and selected_node_id:
-        for item in plan_doc["nodes"]:
-            if isinstance(item, dict) and item.get("id") == selected_node_id:
+    required_gates: list[str] = []
+    plan_nodes = plan_doc.get("nodes", []) if plan_doc else []
+    if isinstance(plan_nodes, list):
+        for item in plan_nodes:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                continue
+            nid = item["id"]
+            if nid == selected_node_id and selected_node is None:
                 selected_node = dict(item)
-                break
+            gate = item.get("gate")
+            if gate:
+                required_gates.append(f"{nid} ({gate})" if isinstance(gate, str) else nid)
     effective_role = role or (selected_node.get("role") if selected_node else None) or "implementation"
 
     for item in task_doc.get("design_files", []) if isinstance(task_doc.get("design_files"), list) else []:
@@ -642,6 +687,7 @@ def build_context(repo, project_id: str, task_id: str, *,
             "status": state_doc.get("status"),
             "objectives": task_doc.get("objectives", []),
             "exit_criteria": task_doc.get("exit_criteria", []),
+            "required_gates": required_gates,
             "prompt": prompt_text,
             "fingerprint": task_fp,
         },
@@ -690,14 +736,17 @@ def render_compact_text(bundle: dict) -> str:
     lines = [
         f"# Context: {p['id']}/{t['id']} ({t.get('title', t['id'])})",
         f"Status: {t['status']} | Role: {ce['role']} | Node: {ce['node_id'] or 'none'}",
-        f"Git: branch={git_b.get('branch')} head={git_b.get('head_commit') or 'unknown'} clean={git_b.get('clean')}",
     ]
+    if git_b:
+        lines.append(f"Git: branch={git_b.get('branch')} head={git_b.get('head_commit') or 'unknown'} clean={git_b.get('clean')}")
     if p.get("scope"):
         lines.append(f"Scope: {p['scope']}")
     if t.get("objectives"):
         lines.append("Objectives: " + "; ".join(t["objectives"]))
     if t.get("exit_criteria"):
         lines.append("Exit Criteria: " + "; ".join(t["exit_criteria"]))
+    if t.get("required_gates"):
+        lines.append("Required Gates: " + "; ".join(t["required_gates"]))
     if ce.get("node"):
         node = ce["node"]
         detail = node.get("objective") or node.get("gate") or ""
@@ -732,5 +781,6 @@ def render_compact_text(bundle: dict) -> str:
         ))
     lines.append("Allowed Actions: " + ", ".join(bundle.get("allowed_actions", [])))
     lines.append("Forbidden Actions: " + ", ".join(bundle.get("forbidden_actions", [])))
-    lines.append(f"Prompt:\n{t.get('prompt', '').strip()}")
+    if t.get("prompt"):
+        lines.append(f"Prompt:\n{t['prompt'].strip()}")
     return "\n".join(lines) + "\n"

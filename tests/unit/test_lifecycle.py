@@ -38,6 +38,11 @@ def _branch(repo):
     ).stdout.strip()
 
 
+def _commit_all(repo, msg="freeze"):
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", msg], check=True)
+
+
 def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tmp_path):
     repo = _init_repo(tmp_path)
     root = storage.create_managed_project(repo, "root", title="根项目")
@@ -50,6 +55,7 @@ def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tm
             {"id": "review", "depends_on": ["impl"], "gate": "独立审核"},
         ],
     })
+    _commit_all(repo, "freeze candidate inputs")
 
     # draft -> completed 非法跳过
     with pytest.raises(ValueError, match="非法状态流转"):
@@ -75,7 +81,7 @@ def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tm
             remaining=[], evidence=["report.md"],
         )
 
-    # 先收集结构化测试回执，再签署绑定了 evidence/collected.json 的独立审核回执
+    # 先收集结构化测试回执，再签署绑定了 evidence/collected.json 与不可变候选源码快照的独立审核回执
     junit = tmp_path / "pass.xml"
     junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
     lifecycle.collect_evidence(repo, "sub", "t1", junit_xml=junit, extra_evidence=["report.md"])
@@ -102,7 +108,7 @@ def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tm
             authorized_integration=True,
         )
 
-    # 满足真实测试+审核回执与真实 Git 提交绑定后合法 completed，且自动刷新祖先状态
+    # 满足真实测试+审核回执与不可变 Git 提交绑定后合法 completed，且自动刷新祖先状态
     r_done = lifecycle.transition_task(
         repo, "sub", "t1", "completed",
         nodes_update={"review": "completed"},
@@ -117,8 +123,11 @@ def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tm
     assert storage.read_doc(root / "status.json")["summary"]["acceptance_counts"] == {"pass": 1}
 
     oplog = lifecycle.inspect_oplog(repo, "sub", "t1")
-    assert len(oplog["entries"]) == 6
+    # 每次流转包含 started / committed / derived_refreshed 三阶段日志
+    assert len(oplog["entries"]) == 9
     assert oplog["uncommitted"] == []
+    assert oplog["pending_derived_refresh"] == []
+    assert oplog["consistent"] is True
 
 
 def test_evidence_collection_all_skipped_is_not_passed_and_report_preserves_narrative(tmp_path):
@@ -211,3 +220,266 @@ def test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation(tmp_
     )
     assert main() == 3
     assert json.loads(capsys.readouterr().out)["recovered"] is False
+
+
+def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ancestor_only(tmp_path):
+    """A1 回归：脏工作树、源码漂移、伪造版本绑定、仅凭旧祖先集成均须拒绝，仅允许冻结后补充交付记录。"""
+    repo = _init_repo(tmp_path)
+    (repo / "src").mkdir()
+    (repo / "src" / "app.py").write_text("VALUE = 1\n", encoding="utf-8")
+    storage.create_managed_project(repo, "bind", title="版本绑定测试")
+    t1 = storage.create_managed_task(repo, "bind", "t1", title="任务一")
+    _commit_all(repo, "freeze-c1")
+    c1 = _head(repo)
+
+    lifecycle.transition_task(repo, "bind", "t1", "running", authorized=True)
+    (t1 / "report.md").write_text("# Report\n", encoding="utf-8")
+    junit = tmp_path / "junit.xml"
+    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
+
+    # 1. 脏源码工作树：collect_evidence 诚实标记 source_clean=False，record_review_receipt 拒绝 approve
+    (repo / "src" / "app.py").write_text("VALUE = 2 # dirty\n", encoding="utf-8")
+    dirty_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    assert dirty_col["git"]["source_clean"] is False
+    assert "src/app.py" in dirty_col["git"]["dirty_source_paths"]
+    with pytest.raises(ValueError, match="未提交的非交付源码变更"):
+        lifecycle.record_review_receipt(
+            repo, "bind", "t1", reviewer="rev", verdict="approve",
+            evidence_refs=["report.md", "evidence/collected.json"],
+        )
+    # 即使强行写入 require_clean_source=False 的审核回执，完成门禁与 verify_candidate_binding 仍必须拒绝
+    lifecycle.record_review_receipt(
+        repo, "bind", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+        require_clean_source=False,
+    )
+    with pytest.raises(ValueError, match="脏源码工作树"):
+        lifecycle.transition_task(
+            repo, "bind", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        )
+
+    # 2. 冻结候选源码提交 C2 后，仅补充交付记录（report/evidence/state/status）允许完成验收
+    _commit_all(repo, "freeze-c2")
+    c2 = _head(repo)
+    assert c2 != c1
+    clean_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    assert clean_col["git"]["source_clean"] is True
+    assert clean_col["git"]["candidate_commit"] == c2
+    lifecycle.record_review_receipt(
+        repo, "bind", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+
+    # 3. 审核后工作树源码漂移（修改 src/app.py）-> 拒绝 completed
+    (repo / "src" / "app.py").write_text("VALUE = 3 # drifted\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="未提交的非交付源码变更"):
+        lifecycle.transition_task(
+            repo, "bind", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        )
+
+    # 4. 审核后新提交 C3 修改 src/app.py -> 不能沿用 C2 审核完成或仅凭 C2 是 C3 祖先认定 C3 已集成
+    _commit_all(repo, "unverified-c3")
+    c3 = _head(repo)
+    with pytest.raises(ValueError, match="非交付记录源码变更"):
+        lifecycle.transition_task(
+            repo, "bind", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        )
+    with pytest.raises(ValueError, match="非交付记录源码变更"):
+        lifecycle.verify_candidate_binding(repo, "bind", "t1", target_commit=c3)
+
+    # 5. 重新对 C3 采集测试与审核，再仅提交交付记录产生 C4 -> C4 与 C3 源码快照一致，允许验收与集成
+    lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    lifecycle.record_review_receipt(
+        repo, "bind", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+    _commit_all(repo, "delivery-records-c4")
+    c4 = _head(repo)
+    bound = lifecycle.verify_candidate_binding(repo, "bind", "t1", target_commit=c4)
+    assert bound["valid"] is True
+    assert bound["candidate_commit"] == c3
+    assert bound["verified_target_commit"] == c4
+    assert all(lifecycle.is_allowed_delivery_record_path(p) for p in bound["post_freeze_delivery_paths"])
+
+    # 6. 伪造版本绑定（篡改 collected/review 中的 source_snapshot_sha256 并同步重算哈希）-> 必须被 Git 重算识破
+    col_path = t1 / "evidence/collected.json"
+    rev_path = t1 / "evidence/review.json"
+    orig_col = col_path.read_bytes()
+    orig_rev = rev_path.read_bytes()
+    forged_col = storage.read_doc(col_path)
+    forged_col["git"]["source_snapshot_sha256"] = "a" * 64
+    storage.write_doc(col_path, forged_col)
+    forged_rev = storage.read_doc(rev_path)
+    forged_rev["git"]["source_snapshot_sha256"] = "a" * 64
+    forged_rev["evidence_sha256"]["evidence/collected.json"] = lifecycle._sha_file(col_path)
+    storage.write_doc(rev_path, forged_rev)
+    with pytest.raises(ValueError, match="拒绝伪造或篡改绑定"):
+        lifecycle.verify_candidate_binding(repo, "bind", "t1", target_commit=c4)
+    col_path.write_bytes(orig_col)
+    rev_path.write_bytes(orig_rev)
+
+    # 7. 历史回执兼容性：缺少 candidate_commit/source_snapshot_sha256 的旧回执 allow_legacy=True 只读返回 legacy，allow_legacy=False 拒绝新验收
+    legacy_col = storage.read_doc(col_path)
+    legacy_col["git"] = {"head_commit": c3, "branch": "master", "clean": False}
+    storage.write_doc(col_path, legacy_col)
+    legacy_rev = storage.read_doc(rev_path)
+    legacy_rev["git"] = {"head_commit": c3, "branch": "master", "clean": False}
+    storage.write_doc(rev_path, legacy_rev)
+    leg = lifecycle.verify_candidate_binding(repo, "bind", "t1", allow_legacy=True)
+    assert leg["legacy"] is True
+    assert leg["valid"] is False
+    with pytest.raises(ValueError, match="拒绝旧格式回执"):
+        lifecycle.verify_candidate_binding(repo, "bind", "t1", allow_legacy=False)
+
+    # 恢复真实回执，使用 C4 完成任务与 merged 集成登记
+    col_path.write_bytes(orig_col)
+    rev_path.write_bytes(orig_rev)
+    done = lifecycle.transition_task(
+        repo, "bind", "t1", "completed",
+        acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+        integration={"status": "merged", "target_ref": _branch(repo), "verified_commit": c4},
+        remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        authorized_integration=True,
+    )
+    assert done["status"] == "completed"
+
+
+def test_a2_engine_independently_enforces_protected_files(tmp_path):
+    """A2 回归：即使不依赖 Agent 上下文，执行引擎完成门禁仍独立阻断对 protected_files 的修改。"""
+    repo = _init_repo(tmp_path)
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_locked.py").write_text("def test_ok(): assert True\n", encoding="utf-8")
+    storage.create_managed_project(repo, "prot", title="受保护文件门禁")
+    t1 = storage.create_managed_task(repo, "prot", "t1", title="受保护测试")
+    tdoc = storage.read_doc(t1 / "task.yaml")
+    tdoc["protected_files"] = ["tests/test_locked.py"]
+    storage.write_doc(t1 / "task.yaml", tdoc)
+    _commit_all(repo, "base")
+    base = _head(repo)
+
+    sdoc = storage.read_doc(t1 / "state.json")
+    sdoc["base_commit"] = base
+    storage.write_doc(t1 / "state.json", sdoc)
+    lifecycle.transition_task(repo, "prot", "t1", "running", authorized=True)
+
+    # 修改受保护文件并提交 -> 完成门禁必须独立拦截
+    (repo / "tests" / "test_locked.py").write_text("def test_ok(): assert 1 == 1 # tampered\n", encoding="utf-8")
+    _commit_all(repo, "tamper protected")
+    (t1 / "report.md").write_text("# Report\n", encoding="utf-8")
+    junit = tmp_path / "junit.xml"
+    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
+    lifecycle.collect_evidence(repo, "prot", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    lifecycle.record_review_receipt(
+        repo, "prot", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+    with pytest.raises(ValueError, match="受保护文件.*违反执行引擎强制约束"):
+        lifecycle.transition_task(
+            repo, "prot", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        )
+
+
+def test_a4_lease_fencing_derived_interrupt_oplog_reconciliation_and_crash_recovery(tmp_path, monkeypatch, capsys):
+    """A4 回归：租约过期旧 Agent 写入阻断、祖先刷新中断对账、异常退出恢复与幂等防重复重试。"""
+    from verilantern.core import scheduler, state_aggregator as agg
+
+    repo = _init_repo(tmp_path)
+    root = storage.create_managed_project(repo, "root", title="根项目")
+    sub = storage.create_managed_project(repo, "sub", title="子项目", parent_id="root")
+    t1 = storage.create_managed_task(repo, "sub", "t1", title="并发恢复任务")
+    _commit_all(repo, "init-a4")
+
+    # 1. Agent A 领取短租约并进入 running
+    t0 = 1_700_000_000.0
+    c_a = scheduler.claim_task(repo, "sub", "t1", owner_id="agent-a", ttl_seconds=10, authorized=True, now=t0)
+    assert c_a["claimed"] is True
+    token_a = c_a["claim"]["lease_token"]
+    epoch_a = c_a["claim"]["lease_epoch"]
+    # 模拟真实时间：使用真实时间戳重测，使 transition_task 内默认 now() 校验生效
+    scheduler.release_claim(repo, "sub", "t1", owner_id="agent-a", lease_token=token_a)
+    c_a_live = scheduler.claim_task(repo, "sub", "t1", owner_id="agent-a", ttl_seconds=60, authorized=True)
+    token_a = c_a_live["claim"]["lease_token"]
+    epoch_a = c_a_live["claim"]["lease_epoch"]
+    assert epoch_a == 2
+    lifecycle.transition_task(
+        repo, "sub", "t1", "running",
+        nodes_update={"step1": "running"},
+        actor="agent-a", lease_token=token_a, authorized=True,
+    )
+
+    # 2. 模拟租约过期后旧 Agent A 试图继续写入 -> 必须被 fencing 拒绝
+    cfile = scheduler._claim_file(repo, "sub", "t1", create=False)
+    expired_doc = storage.read_doc(cfile)
+    expired_doc["expires_at_epoch"] = 1.0
+    storage.write_doc(cfile, expired_doc)
+    with pytest.raises(ValueError, match="租约"):
+        lifecycle.transition_task(
+            repo, "sub", "t1", "blocked",
+            reason="stale write", actor="agent-a", lease_token=token_a,
+        )
+    # 不传 lease_token 的旧 Agent A 同样被过期租约阻断
+    with pytest.raises(ValueError, match="租约"):
+        lifecycle.transition_task(
+            repo, "sub", "t1", "blocked",
+            reason="stale write no token", actor="agent-a",
+        )
+
+    # 3. 进程异常退出（status=running + 租约已过期 + 无未提交 oplog）-> Agent B 无需 force 即可恢复
+    rec = lifecycle.recover_task(repo, "sub", "t1", authorized=True, actor="agent-b")
+    assert rec["recovered"] is True
+    assert rec["mode"] == "interrupt_resume"
+    assert rec["reset_nodes"] == ["step1"]
+    assert storage.read_doc(t1 / "state.json")["nodes"]["step1"] == "pending"
+
+    # 4. Task 状态已提交但祖先刷新中断 -> state.json 保留、oplog 标出 pending_derived_refresh、doctor 检出、reconcile_task 补齐
+    def fail_refresh(*args, **kwargs):
+        raise OSError("simulated crash during ancestor refresh")
+
+    monkeypatch.setattr(agg, "refresh_ancestors", fail_refresh)
+    with pytest.raises(OSError, match="simulated crash"):
+        lifecycle.transition_task(
+            repo, "sub", "t1", "failed",
+            reason="boom", actor="agent-b", idempotency_key="fail-once",
+        )
+    # state.json 已原子提交为 failed，但 root/status.json 仍停留在旧状态 running
+    assert storage.read_doc(t1 / "state.json")["status"] == "failed"
+    assert storage.read_doc(root / "status.json")["status"] == "running"
+    olog = lifecycle.inspect_oplog(repo, "sub", "t1")
+    assert olog["consistent"] is False
+    assert len(olog["pending_derived_refresh"]) == 1
+    assert any(i["code"] == "derived_refresh_incomplete" for i in olog["inconsistencies"])
+
+    # doctor 必须检出 stale_derived_projects 与 oplog_inconsistencies
+    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
+    monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(repo)])
+    assert main() == 3
+    doc_out = json.loads(capsys.readouterr().out)
+    assert "root" in doc_out["stale_derived_projects"]
+    assert doc_out["oplog_inconsistencies"]
+
+    # 恢复 refresh_ancestors 并执行幂等对账（reconcile_only），祖先状态补齐且不重复流转 state.json
+    monkeypatch.undo()
+    rev_before = storage.read_doc(t1 / "state.json")["revision"]
+    rec_only = lifecycle.recover_task(repo, "sub", "t1", reconcile_only=True, actor="ops")
+    assert rec_only["recovered"] is True
+    assert rec_only["consistent"] is True
+    assert storage.read_doc(t1 / "state.json")["revision"] == rev_before
+    assert storage.read_doc(root / "status.json")["status"] == "blocked"
+    assert storage.read_doc(root / "status.json")["summary"]["execution_counts"] == {"failed": 1}
+
+    # 5. 幂等恢复键：重复调用 recover_task(idempotency_key=...) 不会重复累加 retry_count
+    r1 = lifecycle.recover_task(repo, "sub", "t1", authorized=True, actor="agent-b", idempotency_key="retry-k1")
+    assert r1["recovered"] is True and r1["retry_count"] == 1
+    r2 = lifecycle.recover_task(repo, "sub", "t1", authorized=True, actor="agent-b", idempotency_key="retry-k1")
+    assert r2["recovered"] is True
+    assert r2.get("idempotent_replay") is True
+    assert storage.read_doc(t1 / "state.json")["retry_count"] == 1
+

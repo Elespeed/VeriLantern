@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from concurrent.futures import ThreadPoolExecutor
+
+import pytest
 
 from verilantern.cli import main
 from verilantern.core import scheduler, storage
@@ -253,4 +256,231 @@ def test_node_level_acceptance_integration_requirements_and_real_budget_gate(tmp
     sched = scheduler.schedule_project(repo, "bg", authorized=True)
     assert sched["executable_now"] == []
     assert "t1" in sched["blocked"]
+
+
+def _completed_state(task, **fields):
+    storage.write_doc(task / "state.json", {
+        "schema_version": 1, "task_id": task.name, "status": "completed",
+        "acceptance": {"verdict": "pass", "gate_ids": ["g"]},
+        "remaining": [], "evidence": [], **fields,
+    })
+
+
+@pytest.mark.parametrize("change", [
+    "design", "interface", "collected", "review", "declared_evidence", "project_spec",
+    "project_constraints", "unrelated",
+])
+def test_upstream_scoped_fingerprint_tracks_inputs(tmp_path, change):
+    repo = _init_repo(tmp_path)
+    project = storage.create_managed_project(repo, "flow", title="Flow")
+    upstream = storage.create_managed_task(repo, "flow", "a", title="A")
+    downstream = storage.create_managed_task(repo, "flow", "b", title="B", depends_on=["a"])
+    definition = storage.read_doc(upstream / "task.yaml")
+    definition.update(design_files=["design.txt"], interface_files="interfaces")
+    storage.write_doc(upstream / "task.yaml", definition)
+    paths = {
+        "design": repo / "design.txt",
+        "interface": repo / "interfaces" / "api.txt",
+        "collected": upstream / "evidence" / "collected.json",
+        "review": upstream / "evidence" / "review.json",
+        "declared_evidence": upstream / "evidence" / "output.txt",
+        "project_spec": project / "spec" / "protocol.txt",
+        "unrelated": repo / "unrelated.txt",
+    }
+    for path in paths.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"{}\n")
+    _completed_state(upstream, evidence=["evidence/output.txt"])
+    _completed_state(downstream, upstream_fingerprints=scheduler.capture_upstream_fingerprints(repo, "flow", "b"))
+    before = scheduler.schedule_project(repo, "flow")
+    state_bytes = (upstream / "state.json").read_bytes()
+    assert before["stale_downstream"] == {}
+
+    if change == "declared_evidence":
+        paths[change].unlink()
+    elif change == "project_constraints":
+        manifest = project / "project.yaml"
+        storage.write_doc(manifest, {**storage.read_doc(manifest), "constraints": ["protocol v2"]})
+    else:
+        paths[change].write_bytes(b'{"version": 2}\n')
+        if change == "unrelated":
+            cache = repo / "interfaces" / "__pycache__"
+            cache.mkdir()
+            (cache / "generated.pyc").write_bytes(b"cache")
+    after = scheduler.schedule_project(repo, "flow")
+    assert (upstream / "state.json").read_bytes() == state_bytes
+    if change == "unrelated":
+        assert after["fingerprints"] == before["fingerprints"]
+        assert after["stale_downstream"] == {}
+    else:
+        assert after["fingerprints"]["a"] != before["fingerprints"]["a"]
+        assert set(after["stale_downstream"]) == {"b"}
+        assert "b" in after["blocked"]
+
+
+def test_completed_source_drift_blocks_task_and_all_dependents(tmp_path):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "flow", title="Flow")
+    a = storage.create_managed_task(repo, "flow", "a", title="A")
+    storage.create_managed_task(repo, "flow", "b", title="B", depends_on=["a"])
+    storage.create_managed_task(repo, "flow", "c", title="C", depends_on=["b"])
+    definition = storage.read_doc(a / "task.yaml")
+    storage.write_doc(a / "task.yaml", {**definition, "source_files": ["scoped"]})
+    source = repo / "scoped"
+    source.mkdir()
+    (source / "modified").write_bytes(b"old")
+    (source / "deleted").write_bytes(b"old")
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(repo), *args]).decode().strip()
+
+    git("add", "--", "scoped")
+    base = git("commit-tree", git("write-tree"), "-m", "accepted source")
+    _completed_state(a)
+    receipt = a / "evidence" / "collected.json"
+    receipt.parent.mkdir(exist_ok=True)
+    storage.write_doc(receipt, {"git": {"candidate_commit": base, "source_clean": True}})
+    assert scheduler.schedule_project(repo, "flow")["source_drifted"] == {}
+
+    (source / "modified").write_bytes(b"new")
+    (source / "deleted").unlink()
+    (source / "added").write_bytes(b"new")
+    result = scheduler.schedule_project(repo, "flow", authorized=True)
+    assert set(result["source_drifted"]) == {"a"}
+    reasons = result["source_drifted"]["a"]
+    assert any("内容已变更" in reason and "scoped/modified" in reason for reason in reasons)
+    assert any("已删除" in reason and "scoped/deleted" in reason for reason in reasons)
+    assert any("已新增" in reason and "scoped/added" in reason for reason in reasons)
+    assert set(result["stale_downstream"]) == {"a", "b", "c"}
+    assert set(result["blocked"]) == {"a", "b", "c"}
+    assert result["executable_now"] == []
+
+    storage.write_doc(receipt, {"scoped_source_sha256": {"scoped/modified": scheduler._sha_file(source / "modified")}})
+    assert scheduler.schedule_project(repo, "flow")["source_drifted"] == {}
+    (source / "modified").write_bytes(b"another version")
+    assert set(scheduler.schedule_project(repo, "flow")["source_drifted"]) == {"a"}
+
+
+def test_bound_python_paths_require_matching_workspace(tmp_path):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "flow", title="Flow")
+    a = storage.create_managed_task(repo, "flow", "a", title="A")
+    storage.create_managed_task(repo, "flow", "b", title="B", depends_on=["a"])
+    ws = storage.init_workspace(tmp_path / "workspace")
+    storage.write_text(ws / ".vl-workspace-id", "workspace-id\n")
+    storage.write_doc(a / "binding.json", {
+        "workspace_identity": "workspace-id",
+        "runtime": {"project_id": "runtime", "task_id": "task"},
+    })
+    config = ws / "config" / "python" / "runtime" / "task.json"
+    config.parent.mkdir(parents=True)
+    storage.write_doc(config, {"implementation": "impl.py", "tests": ["test_impl.py"]})
+
+    def capture(workspace=None):
+        return scheduler.capture_upstream_fingerprints(repo, "flow", "b", workspace=workspace)
+
+    unbound, bound = capture(), capture(ws)
+    (repo / "impl.py").write_bytes(b"print(1)")
+    assert capture(ws) != bound
+    bound = capture(ws)
+    (repo / "test_impl.py").write_bytes(b"assert True")
+    assert capture(ws) != bound
+    assert capture() == unbound
+    storage.write_text(ws / ".vl-workspace-id", "different-id\n")
+    assert capture(ws) == unbound
+
+
+@pytest.fixture
+def lease_repo(tmp_path):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "lease", title="Lease")
+    storage.create_managed_task(repo, "lease", "task", title="Task")
+    return repo
+
+
+def test_lease_renewal_and_fencing(lease_repo):
+    repo = lease_repo
+    args = (repo, "lease", "task")
+    cfile = scheduler._claim_file(*args, create=False)
+    assert scheduler.verify_claim_fence(*args, actor="agent")["allowed"]
+    assert not cfile.parent.parent.exists()
+    first = scheduler.claim_task(*args, owner_id="agent", authorized=True, ttl_seconds=10, now=100)["claim"]
+    token = first["lease_token"]
+    renewal = scheduler.renew_claim(*args, owner_id="agent", lease_token=token, ttl_seconds=20, now=105)
+    assert renewal["renewed"]
+    assert renewal["claim"]["expires_at_epoch"] == 125
+    assert renewal["claim"]["renew_count"] == 1
+    assert renewal["claim"]["lease_epoch"] == first["lease_epoch"]
+    assert not scheduler.is_claim_expired(cfile, now=124)
+    assert scheduler.is_claim_expired(cfile, now=125)
+    assert scheduler.renew_claim(*args, owner_id="agent", now=125)["reason"] == "lease_expired"
+    assert scheduler.verify_claim_fence(*args, actor="agent", now=125)["code"] == "lease_expired"
+    assert scheduler.verify_claim_fence(*args, actor="agent", lease_token=token, now=125)["code"] == "lease_expired"
+
+    second = scheduler.claim_task(*args, owner_id="agent", authorized=True, now=125)["claim"]
+    assert second["lease_epoch"] == first["lease_epoch"] + 1
+    assert second["lease_token"] != token
+    assert scheduler.renew_claim(*args, owner_id="agent", lease_token=token, now=126)["reason"] == "lease_token_mismatch"
+    assert scheduler.release_claim(*args, owner_id="agent", lease_token=token, now=126)["reason"] == "lease_token_mismatch"
+    assert scheduler.verify_claim_fence(*args, actor="agent", lease_token=token, now=126)["code"] == "lease_superseded"
+    assert scheduler.verify_claim_fence(*args, actor="agent", lease_epoch=first["lease_epoch"], now=126)["code"] == "lease_superseded"
+    assert scheduler.verify_claim_fence(*args, actor="other", now=126)["code"] == "owned_by_other_agent"
+
+    token = second["lease_token"]
+    assert scheduler.release_claim(*args, owner_id="agent", lease_token=token, now=127)["released"]
+    assert scheduler.verify_claim_fence(*args, actor="agent", lease_token=token, now=128)["code"] == "lease_released"
+    assert not scheduler.is_claim_expired(cfile, now=128)
+    third = scheduler.claim_task(*args, owner_id="other", authorized=True, now=128)["claim"]
+    assert third["lease_epoch"] == second["lease_epoch"] + 1
+
+
+def test_claim_captures_transitive_upstreams(tmp_path):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "flow", title="Flow")
+    a = storage.create_managed_task(repo, "flow", "a", title="A")
+    b = storage.create_managed_task(repo, "flow", "b", title="B", depends_on=["a"])
+    storage.create_managed_task(repo, "flow", "c", title="C", depends_on=["b"])
+    _completed_state(a)
+    _completed_state(b)
+    claim = scheduler.claim_task(repo, "flow", "c", owner_id="agent", authorized=True)["claim"]
+    assert set(claim["upstream_fingerprints"]) == {"a", "b"}
+    assert claim["upstream_fingerprints"] == scheduler.capture_upstream_fingerprints(repo, "flow", "c")
+
+
+def test_lease_renewal_respects_live_budget_and_authorization(lease_repo):
+    from verilantern.agents import budget
+
+    args = (lease_repo, "lease", "task")
+    first = scheduler.claim_task(*args, owner_id="agent", authorized=True, now=100)["claim"]
+    assert scheduler.renew_claim(*args, owner_id="agent", authorized=False, now=101)["reason"] == "execution_not_authorized"
+    budget.set_budget_limits(lease_repo, "lease", task_id="task", task_limits={"max_agent_calls": 1})
+    budget.record_usage(*args, role="design", backend="generic_cli", elapsed_seconds=0.2)
+    result = scheduler.renew_claim(*args, owner_id="agent", lease_token=first["lease_token"], now=102)
+    assert not result["renewed"]
+    assert result["reason"] == budget.check_budget(*args)["reason"]
+    assert scheduler._read_claim(scheduler._claim_file(*args, create=False)) == first
+
+
+def test_lease_heartbeat_renews_then_stops(lease_repo):
+    args = (lease_repo, "lease", "task")
+    first = scheduler.claim_task(*args, owner_id="agent", authorized=True, ttl_seconds=1)["claim"]
+    token = first["lease_token"]
+    with scheduler.LeaseHeartbeat(*args, owner_id="agent", lease_token=token, ttl_seconds=1) as heartbeat:
+        deadline = time.monotonic() + 4
+        while time.time() <= first["expires_at_epoch"] + 0.05 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert heartbeat.renewals >= 2
+        assert not heartbeat.lost_lease
+        assert scheduler.verify_claim_fence(*args, actor="agent", lease_token=token)["allowed"]
+    assert not heartbeat._thread.is_alive()
+    claim = scheduler._read_claim(scheduler._claim_file(*args, create=False))
+    assert claim["renew_count"] == heartbeat.renewals
+
+    with scheduler.LeaseHeartbeat(*args, owner_id="agent", lease_token=token, interval_seconds=0.05) as heartbeat:
+        assert scheduler.release_claim(*args, owner_id="agent", lease_token=token)["released"]
+        deadline = time.monotonic() + 2
+        while not heartbeat.lost_lease and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert heartbeat.last_error == "not_claimed"
+    assert not heartbeat._thread.is_alive()
 

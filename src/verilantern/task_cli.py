@@ -115,12 +115,16 @@ def add_commands(commands):
                 command.add_argument("--to", dest="target_status", required=True, help="目标任务状态")
                 command.add_argument("--reason", help="阻塞或失败原因")
                 command.add_argument("--actor", default="cli", help="操作者标识")
+                command.add_argument("--lease-token", dest="lease_token", help="当前持有的租约 fencing 令牌")
+                command.add_argument("--idempotency-key", dest="idempotency_key", help="幂等流转键")
                 command.add_argument("--authorized", action="store_true", help="显式授予执行授权（进入 running 时必填）")
                 command.add_argument("--no-refresh", action="store_true", help="跳过自动刷新祖先项目索引")
             if action == "recover":
                 command.add_argument("--max-retries", type=int, default=3, help="最大失败重试次数")
                 command.add_argument("--actor", default="cli", help="操作者标识")
                 command.add_argument("--authorized", action="store_true", help="显式授予恢复执行授权")
+                command.add_argument("--reconcile-only", action="store_true", help="仅对账操作日志并补齐祖先派生刷新，不改变权威任务状态")
+                command.add_argument("--idempotency-key", dest="idempotency_key", help="幂等恢复键")
             if action == "status":
                 command.add_argument("--json", action="store_true")
             if action in ("status", "report"):
@@ -444,6 +448,8 @@ def dispatch(args):
             result = transition_task(
                 managed_repo, args.project, args.task, args.target_status,
                 reason=args.reason, actor=args.actor,
+                lease_token=args.lease_token,
+                idempotency_key=args.idempotency_key,
                 workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
                 authorized=args.authorized,
                 refresh_derived=not args.no_refresh,
@@ -456,6 +462,8 @@ def dispatch(args):
                 managed_repo, args.project, args.task,
                 max_retries=args.max_retries, actor=args.actor,
                 authorized=args.authorized,
+                reconcile_only=args.reconcile_only,
+                idempotency_key=args.idempotency_key,
                 workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -640,6 +648,7 @@ def dispatch(args):
                 elif args.action in ("start", "resume"):
                     # 托管任务启动/恢复前强制在租约锁内实时核验调度依赖、并发租约与预算账本，绝不绕过门禁。
                     managed_claim_owner = None
+                    managed_lease_token = None
                     if managed_runtime:
                         from .core import scheduler as task_scheduler
 
@@ -665,101 +674,120 @@ def dispatch(args):
                                 print(json.dumps(result, indent=2, ensure_ascii=False))
                                 return 3
                             managed_claim_owner = None
+                        else:
+                            managed_lease_token = (claimed.get("claim") or {}).get("lease_token")
 
+                    from contextlib import nullcontext
+                    heartbeat_ctx = (
+                        task_scheduler.LeaseHeartbeat(
+                            managed_repo, args.project, args.task,
+                            owner_id=managed_claim_owner,
+                            lease_token=managed_lease_token,
+                            workspace=workspace,
+                            authorized=bool(args.trusted_local),
+                        )
+                        if (managed_runtime and managed_claim_owner is not None and managed_lease_token)
+                        else nullcontext()
+                    )
                     try:
-                        # 已有 Python 注册时，走受固定验收命令约束的软件工作流。
-                        from .domains.software import python_registered
-                        if getattr(args, "fresh", False) and not (
-                            project["domain"] == "python" and python_registered(task, workspace, project)
-                        ):
-                            raise ValueError("--fresh 需要已注册的 Python 工作流")
-                        if project["domain"] == "python" and python_registered(task, workspace, project):
-                            if not args.trusted_local:
-                                result = {"status": "blocked", "reason": "trusted_local_permission_required"}
-                                code = 3
-                            else:
-                                from .domains.software import start_python
-                                bctx = (managed_repo, args.project, args.task) if managed_runtime else None
-                                result = start_python(task, workspace, project,
-                                                      trusted_local=args.trusted_local,
-                                                      executable=args.codex,
-                                                      agent_timeout=args.agent_timeout,
-                                                      fresh=getattr(args, "fresh", False),
-                                                      budget_context=bctx)
-                                code = 0 if result.get("status") == "completed" else (1 if result.get("status") == "failed" else 3)
-                        elif project["domain"] == "digital_ic":
-                            if not args.trusted_local:
-                                result = {"status": "blocked", "reason": "trusted_local_permission_required"}
-                            elif args.action == "start":
-                                planning = storage.safe_path(task, "planning/latest.json")
-                                if not planning.is_file():
-                                    if not args.trusted_local:
-                                        result = {"status": "blocked", "reason": "trusted_local_permission_required",
-                                                  "next": "task start --trusted-local"}
-                                        code = 3
-                                    else:
-                                        from .domains.digital_ic.planning import plan_existing
-                                        result = plan_existing(task, workspace, project,
-                                                               trusted_local=args.trusted_local,
-                                                               executable=args.codex,
-                                                               timeout=args.agent_timeout)
-                                        if result.get("status") == "blocked":
+                        with heartbeat_ctx:
+                            # 已有 Python 注册时，走受固定验收命令约束的软件工作流。
+                            from .domains.software import python_registered
+                            if getattr(args, "fresh", False) and not (
+                                project["domain"] == "python" and python_registered(task, workspace, project)
+                            ):
+                                raise ValueError("--fresh 需要已注册的 Python 工作流")
+                            if project["domain"] == "python" and python_registered(task, workspace, project):
+                                if not args.trusted_local:
+                                    result = {"status": "blocked", "reason": "trusted_local_permission_required"}
+                                    code = 3
+                                else:
+                                    from .domains.software import start_python
+                                    bctx = (managed_repo, args.project, args.task) if managed_runtime else None
+                                    result = start_python(task, workspace, project,
+                                                          trusted_local=args.trusted_local,
+                                                          executable=args.codex,
+                                                          agent_timeout=args.agent_timeout,
+                                                          fresh=getattr(args, "fresh", False),
+                                                          budget_context=bctx)
+                                    code = 0 if result.get("status") == "completed" else (1 if result.get("status") == "failed" else 3)
+                            elif project["domain"] == "digital_ic":
+                                if not args.trusted_local:
+                                    result = {"status": "blocked", "reason": "trusted_local_permission_required"}
+                                elif args.action == "start":
+                                    planning = storage.safe_path(task, "planning/latest.json")
+                                    if not planning.is_file():
+                                        if not args.trusted_local:
+                                            result = {"status": "blocked", "reason": "trusted_local_permission_required",
+                                                      "next": "task start --trusted-local"}
                                             code = 3
                                         else:
-                                            planning = storage.safe_path(task, "planning/latest.json")
-                                            if not planning.is_file():
-                                                result = {"status": "blocked", "reason": "plan_not_materialized"}
+                                            from .domains.digital_ic.planning import plan_existing
+                                            result = plan_existing(task, workspace, project,
+                                                                   trusted_local=args.trusted_local,
+                                                                   executable=args.codex,
+                                                                   timeout=args.agent_timeout)
+                                            if result.get("status") == "blocked":
                                                 code = 3
                                             else:
-                                                from .domains.digital_ic.planned_matrix import matrix_from_planning
-                                                from .domains.digital_ic.matrix import run_matrix
-                                                matrix, prompt_hash = matrix_from_planning(task, project)
-                                                result = run_matrix(workspace, task, project, matrix,
-                                                                    executable=args.verilator,
-                                                                    external_read=args.external_read,
-                                                                    trusted_local=args.trusted_local,
-                                                                    resume=True, incremental=True,
-                                                                    expected_prompt_sha=prompt_hash,
-                                                                    expected_base=project["repository"]["base_commit"])
-                                else:
-                                    plan_refresh = _refresh_changed_prompt_plan(task, workspace, project, args)
-                                    if plan_refresh and plan_refresh.get("status") == "blocked":
-                                        result = plan_refresh
-                                        code = 3
-                                        planning = None
+                                                planning = storage.safe_path(task, "planning/latest.json")
+                                                if not planning.is_file():
+                                                    result = {"status": "blocked", "reason": "plan_not_materialized"}
+                                                    code = 3
+                                                else:
+                                                    from .domains.digital_ic.planned_matrix import matrix_from_planning
+                                                    from .domains.digital_ic.matrix import run_matrix
+                                                    matrix, prompt_hash = matrix_from_planning(task, project)
+                                                    result = run_matrix(workspace, task, project, matrix,
+                                                                        executable=args.verilator,
+                                                                        external_read=args.external_read,
+                                                                        trusted_local=args.trusted_local,
+                                                                        resume=True, incremental=True,
+                                                                        expected_prompt_sha=prompt_hash,
+                                                                        expected_base=project["repository"]["base_commit"])
                                     else:
-                                        planning = True
-                                    if planning:
-                                        from .domains.digital_ic.planned_matrix import matrix_from_planning
-                                        from .domains.digital_ic.matrix import run_matrix
-                                        matrix, prompt_hash = matrix_from_planning(task, project)
-                                        result = run_matrix(workspace, task, project, matrix, executable=args.verilator,
-                                                            external_read=args.external_read,
-                                                            trusted_local=args.trusted_local,
-                                                            resume=True, incremental=True,
-                                                            expected_prompt_sha=prompt_hash,
-                                                            expected_base=project["repository"]["base_commit"])
+                                        plan_refresh = _refresh_changed_prompt_plan(task, workspace, project, args)
+                                        if plan_refresh and plan_refresh.get("status") == "blocked":
+                                            result = plan_refresh
+                                            code = 3
+                                            planning = None
+                                        else:
+                                            planning = True
+                                        if planning:
+                                            from .domains.digital_ic.planned_matrix import matrix_from_planning
+                                            from .domains.digital_ic.matrix import run_matrix
+                                            matrix, prompt_hash = matrix_from_planning(task, project)
+                                            result = run_matrix(workspace, task, project, matrix, executable=args.verilator,
+                                                                external_read=args.external_read,
+                                                                trusted_local=args.trusted_local,
+                                                                resume=True, incremental=True,
+                                                                expected_prompt_sha=prompt_hash,
+                                                                expected_base=project["repository"]["base_commit"])
+                                else:
+                                    from .domains.digital_ic.matrix import run_matrix
+                                    prior = storage.read_doc(storage.safe_path(task, "matrix/latest.json"))
+                                    result = run_matrix(workspace, task, project, prior["inputs"]["matrix"],
+                                                        executable=args.verilator, external_read=args.external_read,
+                                                        trusted_local=args.trusted_local, resume=True,
+                                                        from_stage=args.from_stage)
+                                code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3,
+                                        "interrupted": 4, "completed": 0, "failed": 1}[result.get("status", "blocked")]
                             else:
-                                from .domains.digital_ic.matrix import run_matrix
-                                prior = storage.read_doc(storage.safe_path(task, "matrix/latest.json"))
-                                result = run_matrix(workspace, task, project, prior["inputs"]["matrix"],
-                                                    executable=args.verilator, external_read=args.external_read,
-                                                    trusted_local=args.trusted_local, resume=True,
-                                                    from_stage=args.from_stage)
-                            code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3,
-                                    "interrupted": 4, "completed": 0, "failed": 1}[result.get("status", "blocked")]
-                        else:
-                            result = {"status": "blocked", "reason": "unsupported_domain_or_missing_registration",
-                                      "hint": f"Python tasks require workspace config/python/{args.project}/{args.task}.json"}
-                            code = 3
-                        if managed_repo is not None and code == 0:
-                            result_path = storage.safe_path(task, "software/latest.json")
-                            if result_path.is_file():
-                                doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
+                                result = {"status": "blocked", "reason": "unsupported_domain_or_missing_registration",
+                                          "hint": f"Python tasks require workspace config/python/{args.project}/{args.task}.json"}
+                                code = 3
+                            if managed_repo is not None and code == 0:
+                                result_path = storage.safe_path(task, "software/latest.json")
+                                if result_path.is_file():
+                                    doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
                     finally:
                         if managed_runtime and managed_claim_owner is not None:
                             from .core import scheduler as task_scheduler
-                            task_scheduler.release_claim(managed_repo, args.project, args.task, owner_id=managed_claim_owner)
+                            task_scheduler.release_claim(
+                                managed_repo, args.project, args.task,
+                                owner_id=managed_claim_owner,
+                                lease_token=managed_lease_token,
+                            )
                 elif args.action == "integrate" and project["domain"] == "python":
                     from .domains.software import integrate_python
 
