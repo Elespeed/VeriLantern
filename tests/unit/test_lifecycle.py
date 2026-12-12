@@ -260,13 +260,16 @@ def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ance
             remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
         )
 
-    # 2. 冻结候选源码提交 C2 后，仅补充交付记录（report/evidence/state/status）允许完成验收
+    # 2. 冻结候选源码提交 C2 后，产出针对 C2 的新 JUnit 报告，仅补充交付记录（report/evidence/state/status）允许完成验收
     _commit_all(repo, "freeze-c2")
     c2 = _head(repo)
     assert c2 != c1
-    clean_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    junit_c2 = tmp_path / "junit-c2.xml"
+    junit_c2.write_text('<testsuite tests="1" name="c2"><testcase name="ok_c2"/></testsuite>\n', encoding="utf-8")
+    clean_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c2, extra_evidence=["report.md"])
     assert clean_col["git"]["source_clean"] is True
     assert clean_col["git"]["candidate_commit"] == c2
+    assert clean_col["tests"]["all_passed"] is True
     lifecycle.record_review_receipt(
         repo, "bind", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -293,8 +296,20 @@ def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ance
     with pytest.raises(ValueError, match="非交付记录源码变更"):
         lifecycle.verify_candidate_binding(repo, "bind", "t1", target_commit=c3)
 
-    # 5. 重新对 C3 采集测试与审核，再仅提交交付记录产生 C4 -> C4 与 C3 源码快照一致，允许验收与集成
-    lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    # 5. 若跨源码快照原封不动复用 C2 的旧 JUnit 文件 -> 必须标记 stale_for_candidate_commit 并拒绝 approve 与 completed
+    reused_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c2, extra_evidence=["report.md"])
+    assert reused_col["tests"]["stale_for_candidate_commit"] is True
+    assert reused_col["tests"]["all_passed"] is False
+    with pytest.raises(ValueError, match="早于当前候选提交"):
+        lifecycle.record_review_receipt(
+            repo, "bind", "t1", reviewer="rev", verdict="approve",
+            evidence_refs=["report.md", "evidence/collected.json"],
+        )
+
+    # 重新对 C3 运行并产出新的 JUnit 报告后再采集测试与审核，仅提交交付记录产生 C4 -> C4 与 C3 源码快照一致，允许验收与集成
+    junit_c3 = tmp_path / "junit-c3.xml"
+    junit_c3.write_text('<testsuite tests="1" name="c3"><testcase name="ok_c3"/></testsuite>\n', encoding="utf-8")
+    lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c3, extra_evidence=["report.md"])
     lifecycle.record_review_receipt(
         repo, "bind", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -545,10 +560,29 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
             remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
         )
 
-    # 恢复受保护文件后，验证 A1-06：collect_evidence 与 record_review_receipt 之间存在纯交付记录提交仍可一致通过
+    # 恢复受保护文件后，先验证将受保护文件移出目录（rename）仍被 --no-renames 拦截，再验证 A1-06 纯交付提交一致通过
+    (repo / "tests" / "test_guard.py").rename(repo / "moved_guard.py")
+    _commit_all(repo, "rename-protected-out")
+    junit_rename = tmp_path / "junit-rename.xml"
+    junit_rename.write_text('<testsuite tests="1" name="rename"><testcase name="ok_r"/></testsuite>\n', encoding="utf-8")
+    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit_rename, extra_evidence=["report.md"])
+    lifecycle.record_review_receipt(
+        repo, "hard", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+    with pytest.raises(ValueError, match="受保护文件.*违反执行引擎强制约束"):
+        lifecycle.transition_task(
+            repo, "hard", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        )
+
+    (repo / "moved_guard.py").unlink()
     (repo / "tests" / "test_guard.py").write_text("def test_g(): assert True\n", encoding="utf-8")
     _commit_all(repo, "restore-protected")
-    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    junit_clean = tmp_path / "junit-clean.xml"
+    junit_clean.write_text('<testsuite tests="1" name="clean"><testcase name="ok_c"/></testsuite>\n', encoding="utf-8")
+    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit_clean, extra_evidence=["report.md"])
     _commit_all(repo, "delivery-only-after-collect")
     lifecycle.record_review_receipt(
         repo, "hard", "t1", reviewer="rev", verdict="approve",

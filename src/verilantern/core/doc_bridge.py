@@ -199,11 +199,29 @@ def _effective_inputs(repo, project_id, task_id, workspace, visiting):
     return {"definition_sha256": _hash(definition_path), "specifications": specs, "dependency_results": results}
 
 
-def link_runtime_result(repo, managed_project_id, managed_task_id, workspace, result_path) -> dict:
-    """核验并记录当前运行时验收和证据引用。"""
+def link_runtime_result(repo, managed_project_id, managed_task_id, workspace, result_path, *,
+                        lease_owner: str | None = None, lease_token: str | None = None) -> dict:
+    """核验并记录当前运行时验收和证据引用；持任务锁与项目租约锁原位校验租约有效性与输入未漂移。"""
     managed = _managed_task(repo, managed_project_id, managed_task_id)
     workspace = storage.resolve_workspace(workspace)
-    with storage.task_lock(managed):
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    with ExitStack() as stack:
+        stack.enter_context(storage.task_lock(managed))
+        if lease_owner is not None or lease_token is not None:
+            from . import scheduler
+            stack.enter_context(storage.file_lock_retry(
+                scheduler._claim_lock_path(repo_path, managed_project_id, workspace, create=True),
+            ))
+            fence = scheduler.verify_claim_fence(
+                repo_path, managed_project_id, managed_task_id,
+                actor=lease_owner or "",
+                lease_token=lease_token,
+                require_active_if_claimed=True,
+                workspace=workspace,
+                _already_locked=True,
+            )
+            if not fence["allowed"]:
+                raise ValueError(fence["reason"] or "任务租约已失效，拒绝回链运行时结果")
         path = storage.safe_path(managed, "binding.json")
         binding = storage.read_doc(path)
         if binding.get("workspace_identity") != _workspace_id(workspace):

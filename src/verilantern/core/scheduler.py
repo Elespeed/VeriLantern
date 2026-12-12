@@ -499,7 +499,7 @@ def _task_version_fingerprint(managed_root: Path, task_rel_dir: str, *,
 
 def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: str, *,
                              workspace: Path | None = None) -> list[str]:
-    """核对已完成任务的当前源码与验收时记录的哈希或 Git 提交（兼容 Windows CRLF 且检测权限模式变更）。"""
+    """核对已完成任务的当前源码与验收时记录的 Git 提交或哈希（优先 Git 语义对比以兼容 Windows CRLF）。"""
     state = _safe_doc(managed_root, f"{task_rel_dir}/state.json")
     if state.get("status") != "completed":
         return []
@@ -507,41 +507,78 @@ def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: 
     binding = _safe_doc(managed_root, f"{task_rel_dir}/binding.json")
     paths = _scoped_source_paths(tdoc, binding, workspace)
     reasons: dict[str, str] = {}
+    git_verified_paths: set[str] = set()
     checked_commit = False
-    for rel in _ACCEPTANCE_RECEIPTS:
-        receipt = _safe_doc(managed_root, f"{task_rel_dir}/{rel}")
+
+    # 第一阶段：优先通过 Git 语义对比核查已验收提交，原生兼容 LF/CRLF 转换并识别文件模式变更
+    receipt_docs: list[tuple[str, dict]] = [
+        (rel, _safe_doc(managed_root, f"{task_rel_dir}/{rel}"))
+        for rel in _ACCEPTANCE_RECEIPTS
+    ]
+    for _rel, receipt in receipt_docs:
+        git = receipt.get("git")
+        if checked_commit or not isinstance(git, dict):
+            continue
+        commit = git.get("candidate_commit") or git.get("head_commit")
+        if not ((git.get("clean") is True or git.get("source_clean") is True) and isinstance(commit, str)):
+            continue
+        effective_paths = set(paths)
+        hashes = receipt.get("scoped_source_sha256")
+        if not isinstance(hashes, dict):
+            hashes = git.get("scoped_source_sha256")
+        if isinstance(hashes, dict):
+            effective_paths.update(k for k in hashes if isinstance(k, str) and k.strip())
+        # 若 task.yaml 未显式列出源码路径，但 state 记录了 base_commit 且与验收 commit 不同，自动推导该任务自身改动范围
+        base_c = state.get("base_commit")
+        if not effective_paths and isinstance(base_c, str) and base_c and base_c != commit:
+            try:
+                raw = git_manager._git_bytes(
+                    repo_path, "--no-replace-objects", "diff", "--no-renames", "--name-only", "-z", base_c, commit,
+                )
+                for entry in raw.split(b"\0"):
+                    if entry:
+                        name = os.fsdecode(entry).replace("\\", "/")
+                        if not name.startswith(".verilantern/"):
+                            effective_paths.add(name)
+            except ValueError:
+                pass
+        if effective_paths:
+            changes = _git_source_drift(repo_path, effective_paths, commit)
+            if changes is not None:
+                checked_commit = True
+                for name, reason in changes.items():
+                    reasons.setdefault(name, reason)
+                # 记录经 Git 验证与已验收提交一致的跟踪路径，避免跨平台 CRLF 造成原始字节哈希误报
+                try:
+                    base = git_manager._git_bytes(
+                        repo_path, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}",
+                    ).decode().strip()
+                    tracked_raw = git_manager._git_bytes(
+                        repo_path, "--no-replace-objects", "ls-tree", "-r", "--name-only", "-z", base,
+                        "--", *sorted(effective_paths),
+                    )
+                    for entry in tracked_raw.split(b"\0"):
+                        if entry:
+                            tname = os.fsdecode(entry).replace("\\", "/")
+                            if tname not in changes:
+                                git_verified_paths.add(tname)
+                except ValueError:
+                    pass
+
+    # 第二阶段：对未能通过 Git 跟踪对比核验的路径，回退至 scoped_source_sha256 精确哈希检查
+    for rel, receipt in receipt_docs:
         git = receipt.get("git")
         hashes = receipt.get("scoped_source_sha256")
         if not isinstance(hashes, dict) and isinstance(git, dict):
             hashes = git.get("scoped_source_sha256")
         if isinstance(hashes, dict):
             for name, expected in sorted(hashes.items()):
+                if name in git_verified_paths:
+                    continue
                 actual = _file_digest(repo_path, name)
                 if actual != expected:
                     detail = {"missing": "已删除", "unsafe": "路径不安全"}.get(actual, "内容已变更")
-                    reasons[name] = f"验收后源码{detail}：{name}（{rel}）"
-        if not checked_commit and isinstance(git, dict):
-            commit = git.get("candidate_commit") or git.get("head_commit")
-            if (git.get("clean") is True or git.get("source_clean") is True) and isinstance(commit, str):
-                effective_paths = set(paths)
-                # 若 task.yaml 未显式列出源码路径，但 state 记录了 base_commit 且与验收 commit 不同，自动推导该任务自身改动范围
-                base_c = state.get("base_commit")
-                if not effective_paths and isinstance(base_c, str) and base_c and base_c != commit:
-                    try:
-                        raw = git_manager._git_bytes(repo_path, "diff", "--name-only", "-z", base_c, commit)
-                        for entry in raw.split(b"\0"):
-                            if entry:
-                                name = os.fsdecode(entry).replace("\\", "/")
-                                if not name.startswith(".verilantern/"):
-                                    effective_paths.add(name)
-                    except ValueError:
-                        pass
-                if effective_paths:
-                    changes = _git_source_drift(repo_path, effective_paths, commit)
-                    if changes is not None:
-                        checked_commit = True
-                        for name, reason in changes.items():
-                            reasons.setdefault(name, reason)
+                    reasons.setdefault(name, f"验收后源码{detail}：{name}（{rel}）")
     return [reasons[name] for name in sorted(reasons)]
 
 

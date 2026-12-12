@@ -339,7 +339,7 @@ def _source_snapshot_for_commit(repo: Path, commit_ref: str) -> dict:
 
 
 def _git_diff_paths(repo: Path, base_commit: str, target_commit: str) -> list[str]:
-    rc, raw = _git_run_raw(repo, "diff", "--name-only", "-z", base_commit, target_commit)
+    rc, raw = _git_run_raw(repo, "diff", "--no-renames", "--name-only", "-z", base_commit, target_commit)
     if rc != 0:
         raise ValueError(f"无法计算 {base_commit}..{target_commit} 的变更列表")
     return sorted({item.replace("\\", "/") for item in raw.split("\x00") if item})
@@ -507,6 +507,9 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
             raise ValueError("测试回执声明的提交或源码快照与真实 Git 对象不符，禁止签署 approve")
         if col_commit != git_info["candidate_commit"]:
             _verify_delivery_only_commit_pair(repo_path, col_commit, git_info["candidate_commit"], col_snap)
+        col_tests = collected_doc.get("tests")
+        if isinstance(col_tests, dict) and col_tests.get("stale_for_candidate_commit") is True:
+            raise ValueError("测试回执 evidence/collected.json 引用了早于当前候选提交的旧 JUnit 报告，禁止签署 approve")
 
     receipt = {
         "schema_version": 1,
@@ -677,13 +680,21 @@ def _normalize_repo_rel_path(rel: str) -> PurePosixPath | None:
     return PurePosixPath(norm)
 
 
+def _path_matches_protected(changed: PurePosixPath, protected: PurePosixPath) -> bool:
+    if os.name == "nt":
+        c_norm = PurePosixPath(changed.as_posix().casefold())
+        p_norm = PurePosixPath(protected.as_posix().casefold())
+        return c_norm == p_norm or c_norm.is_relative_to(p_norm)
+    return changed == protected or changed.is_relative_to(protected)
+
+
 def _match_protected_paths(changed_paths: list[str], protected_paths: list[PurePosixPath]) -> list[str]:
     touched: list[str] = []
     for raw in changed_paths:
         cpath = _normalize_repo_rel_path(raw)
         if cpath is None:
             continue
-        if any(cpath == prot or cpath.is_relative_to(prot) for prot in protected_paths):
+        if any(_path_matches_protected(cpath, prot) for prot in protected_paths):
             touched.append(cpath.as_posix())
     return sorted(set(touched))
 
@@ -799,6 +810,8 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
         if (not isinstance(tests, dict) or tests.get("all_passed") is not True
                 or type(tests.get("passed")) is not int or tests["passed"] < 1):
             raise ValueError("结构化测试回执缺少有效测试通过结果（all_passed 须为 True 且 passed >= 1），禁止标记 completed")
+        if tests.get("stale_for_candidate_commit") is True:
+            raise ValueError("测试回执引用的 JUnit 报告早于当前候选提交生成，禁止沿用旧测试结果标记 completed")
 
         review_path = storage.safe_path(task_dir, "evidence/review.json")
         if not review_path.is_file():
@@ -881,6 +894,13 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
                 if rc_rt == 0 and full_rt == resolved_commit and (rt_tree is None or (rc_rt_t == 0 and full_rt_t == rt_tree)):
                     runtime_matched = True
 
+    # 无论本地回执还是运行时回执，均强制检查当前工作树源码干净度，防止在脏源码工作树上登记 merged
+    cur_git = _git_info(repo_path)
+    if not cur_git.get("status_ok"):
+        raise ValueError("Git 工作树状态查询失败或 HEAD 并发漂移，按 fail-closed 拒绝登记 merged")
+    if not cur_git.get("source_clean"):
+        raise ValueError(f"当前工作树存在未提交的非交付源码变更，拒绝登记 merged: {cur_git.get('dirty_source_paths')}")
+
     if not runtime_matched:
         verify_candidate_binding(
             repo_path, project_id, task_id,
@@ -896,17 +916,24 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
     if rc_anc != 0:
         raise ValueError(f"目标分支 {target_ref} 尚未包含已验证提交 {verified_commit}，拒绝登记 merged")
 
-    # 若目标分支就是当前开发分支且其尖端已领先 verified_commit，禁止仅凭旧提交祖先关系掩盖尖端未验证源码变更
+    # 若目标分支就是当前开发分支且其尖端已领先 verified_commit，无论本地还是运行时路径均禁止掩盖尖端未验证源码变更
     rc_cur, cur_ref = _git_run(repo_path, "symbolic-ref", "HEAD")
     rc_norm_t, norm_target = _git_run(repo_path, "rev-parse", "--symbolic-full-name", target_ref)
-    if (not runtime_matched and rc_cur == 0 and rc_norm_t == 0
-            and cur_ref and cur_ref == norm_target and resolved_target != resolved_commit):
-        verify_candidate_binding(
-            repo_path, project_id, task_id,
-            target_commit=resolved_target,
-            require_clean_worktree=True,
-            allow_legacy=False,
-        )
+    if (rc_cur == 0 and rc_norm_t == 0 and cur_ref and cur_ref == norm_target and resolved_target != resolved_commit):
+        if runtime_matched:
+            changed = _git_diff_paths(repo_path, resolved_commit, resolved_target)
+            disallowed = [p for p in changed if not is_allowed_delivery_record_path(p)]
+            if disallowed:
+                raise ValueError(
+                    f"当前分支尖端 {resolved_target[:12]} 在已验收提交 {resolved_commit[:12]} 之后包含未验证源码变更: {disallowed}"
+                )
+        else:
+            verify_candidate_binding(
+                repo_path, project_id, task_id,
+                target_commit=resolved_target,
+                require_clean_worktree=True,
+                allow_legacy=False,
+            )
 
 
 def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
@@ -947,13 +974,10 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
     idempotent_replay_op: dict | None = None
 
     with ExitStack() as stack:
-        # 严格遵守统一加锁顺序：先任务锁，再项目租约锁（消除 fencing 校验与 state 提交之间的 TOCTOU 窗口）
+        # 严格遵守统一加锁顺序：先任务锁，再始终获取项目租约锁（消除首次建锁与首次 claim 的竞态窗口）
         stack.enter_context(storage.file_lock_retry(storage.safe_path(task_dir, ".vl-task.lock")))
-        claims_dir = scheduler._claims_root(repo_path, ws, create=False)
-        claims_locked = False
-        if claims_dir.is_dir():
-            stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=False)))
-            claims_locked = True
+        stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=True)))
+        claims_locked = True
 
         before = storage.read_doc(state_path)
         current_status = before.get("status", "draft")
@@ -1248,18 +1272,41 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
         errors = sum(1 for c in cases if c.find("error") is not None)
         skipped = sum(1 for c in cases if c.find("skipped") is not None)
         passed = len(cases) - failed - errors - skipped
+        junit_sha = _sha_file(xml_path)
+        junit_mtime = xml_path.stat().st_mtime
+        stale_for_commit = False
+        if git_info and git_info.get("candidate_commit"):
+            rc_ts, commit_ts_raw = _git_run(repo_path, "show", "-s", "--format=%ct", git_info["candidate_commit"])
+            if rc_ts == 0 and commit_ts_raw.isdigit():
+                if junit_mtime + 1.0 < float(int(commit_ts_raw)):
+                    stale_for_commit = True
+        # 检测是否跨不同源码快照原封不动复用同一份旧 JUnit XML 文件
+        existing_collected_path = storage.safe_path(task_dir, "evidence/collected.json")
+        if existing_collected_path.is_file() and git_info and git_info.get("source_snapshot_sha256"):
+            try:
+                prev_col = storage.read_doc(existing_collected_path)
+                prev_snap = (prev_col.get("git") or {}).get("source_snapshot_sha256")
+                prev_jsha = (prev_col.get("tests") or {}).get("junit_sha256")
+                if (isinstance(prev_snap, str) and prev_snap != git_info["source_snapshot_sha256"]
+                        and isinstance(prev_jsha, str) and prev_jsha == junit_sha):
+                    stale_for_commit = True
+            except ValueError:
+                pass
+        if require_clean_source and stale_for_commit:
+            raise ValueError("提供的 JUnit 测试报告早于候选提交生成或与旧源码快照完全重复，请针对当前候选版本重新执行测试")
         test_metrics = {
             "source": str(xml_path.name),
-            "junit_sha256": _sha_file(xml_path),
-            "junit_mtime_utc": datetime.fromtimestamp(xml_path.stat().st_mtime, tz=timezone.utc).isoformat(),
+            "junit_sha256": junit_sha,
+            "junit_mtime_utc": datetime.fromtimestamp(junit_mtime, tz=timezone.utc).isoformat(),
+            "stale_for_candidate_commit": stale_for_commit,
             "command": test_command,
             "total": len(cases),
             "passed": passed,
             "failed": failed,
             "errors": errors,
             "skipped": skipped,
-            # 全部跳过（passed == 0）绝不判为 all_passed
-            "all_passed": passed > 0 and failed == 0 and errors == 0,
+            # 全部跳过（passed == 0）或早于候选提交的旧测试绝不判为 all_passed
+            "all_passed": (passed > 0 and failed == 0 and errors == 0 and not stale_for_commit),
         }
 
     state_doc = storage.read_doc(storage.safe_path(task_dir, "state.json"))
@@ -1500,13 +1547,10 @@ def recover_task(repo, project_id: str, task_id: str, *,
 
     replacement_claim: dict | None = None
     with ExitStack() as stack:
-        # 严格按统一锁顺序持任务锁 + 项目租约锁，保证租约核验、替代租约颁发与 state.json 落盘原子一致
+        # 严格按统一锁顺序始终持任务锁 + 项目租约锁，消除首次 claim 与恢复之间的竞态窗口
         stack.enter_context(storage.file_lock_retry(storage.safe_path(task_dir, ".vl-task.lock")))
-        claims_dir = scheduler._claims_root(repo_path, ws, create=False)
-        claims_locked = False
-        if claims_dir.is_dir():
-            stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=False)))
-            claims_locked = True
+        stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=True)))
+        claims_locked = True
 
         state = storage.read_doc(state_path)
         current_status = state.get("status", "draft")

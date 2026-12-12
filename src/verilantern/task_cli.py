@@ -722,10 +722,12 @@ def dispatch(args):
                                     prot_list = ctx_bundle.get("files", {}).get("protected_files", [])
                                     if impl_path and prot_list:
                                         from pathlib import PurePosixPath
-                                        impl_p = PurePosixPath(impl_path)
+                                        impl_norm = impl_path.strip().replace("\\", "/")
+                                        impl_p = PurePosixPath(impl_norm.casefold() if os.name == "nt" else impl_norm)
                                         for prot in prot_list:
                                             if isinstance(prot, str) and prot.strip():
-                                                prot_p = PurePosixPath(prot.strip().replace("\\", "/"))
+                                                prot_norm = prot.strip().replace("\\", "/").rstrip("/")
+                                                prot_p = PurePosixPath(prot_norm.casefold() if os.name == "nt" else prot_norm)
                                                 if impl_p == prot_p or impl_p.is_relative_to(prot_p):
                                                     result = {
                                                         "status": "blocked",
@@ -829,7 +831,18 @@ def dispatch(args):
                                 else:
                                     result_path = storage.safe_path(task, "software/latest.json")
                                     if result_path.is_file():
-                                        doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
+                                        try:
+                                            doc_bridge.link_runtime_result(
+                                                managed_repo, args.project, args.task, workspace, result_path,
+                                                lease_owner=managed_claim_owner,
+                                                lease_token=managed_lease_token,
+                                            )
+                                        except ValueError as lease_err:
+                                            if "租约" in str(lease_err):
+                                                result = {"status": "blocked", "reason": str(lease_err)}
+                                                code = 3
+                                            else:
+                                                raise
                     finally:
                         if managed_runtime and managed_claim_owner is not None:
                             from .core import scheduler as task_scheduler
