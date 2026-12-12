@@ -561,7 +561,12 @@ def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: 
                         if len(entry) >= 3 and entry[1:2] == b" ":
                             flag = chr(entry[0])
                             if flag in {"h", "s", "S"}:
-                                hidden_flags.add(os.fsdecode(entry[2:]).replace("\\", "/"))
+                                fname = os.fsdecode(entry[2:]).replace("\\", "/")
+                                hidden_flags.add(fname)
+                                reasons.setdefault(
+                                    fname,
+                                    f"验收后源码存在隐藏索引标记（assume-unchanged/skip-worktree）：{fname}（提交 {base}）",
+                                )
                     tracked_raw = git_manager._git_bytes(
                         repo_path, "--no-replace-objects", "ls-tree", "-r", "--name-only", "-z", base,
                         "--", *sorted(effective_paths),

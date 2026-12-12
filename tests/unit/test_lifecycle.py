@@ -296,7 +296,10 @@ def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ance
     with pytest.raises(ValueError, match="非交付记录源码变更"):
         lifecycle.verify_candidate_binding(repo, "bind", "t1", target_commit=c3)
 
-    # 5. 若跨源码快照原封不动复用 C2 的旧 JUnit 文件（即便连续重试第二次）-> 必须始终标记 stale 并拒绝 approve 与 completed
+    # 5. 若跨源码快照原封不动复用 C2 的旧 JUnit 文件（即便刷新 mtime 且连续重试第二次）-> 必须由 snapshot_history 始终判为 stale 并拒绝 approve 与 completed
+    import os, time as _time
+    future_ts = _time.time() + 60.0
+    os.utime(junit_c2, (future_ts, future_ts))
     reused_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c2, extra_evidence=["report.md"])
     assert reused_col["tests"]["stale_for_candidate_commit"] is True
     assert reused_col["tests"]["all_passed"] is False
