@@ -432,12 +432,19 @@ def test_a4_lease_fencing_derived_interrupt_oplog_reconciliation_and_crash_recov
             reason="stale write no token", actor="agent-a",
         )
 
-    # 3. 进程异常退出（status=running + 租约已过期 + 无未提交 oplog）-> Agent B 无需 force 即可恢复
+    # 3. 进程异常退出（status=running + 租约已过期 + 无未提交 oplog）-> Agent B 无需 force 即可恢复并获颁递增代次新租约
     rec = lifecycle.recover_task(repo, "sub", "t1", authorized=True, actor="agent-b")
     assert rec["recovered"] is True
     assert rec["mode"] == "interrupt_resume"
     assert rec["reset_nodes"] == ["step1"]
+    assert rec["claim"]["owner_id"] == "agent-b"
+    assert rec["claim"]["lease_epoch"] == epoch_a + 1
+    token_b = rec["claim"]["lease_token"]
     assert storage.read_doc(t1 / "state.json")["nodes"]["step1"] == "pending"
+
+    # 无令牌写入仍被拒绝，必须使用恢复颁发的 token_b
+    with pytest.raises(ValueError, match="lease_token"):
+        lifecycle.transition_task(repo, "sub", "t1", "failed", reason="no token", actor="agent-b")
 
     # 4. Task 状态已提交但祖先刷新中断 -> state.json 保留、oplog 标出 pending_derived_refresh、doctor 检出、reconcile_task 补齐
     def fail_refresh(*args, **kwargs):
@@ -447,7 +454,7 @@ def test_a4_lease_fencing_derived_interrupt_oplog_reconciliation_and_crash_recov
     with pytest.raises(OSError, match="simulated crash"):
         lifecycle.transition_task(
             repo, "sub", "t1", "failed",
-            reason="boom", actor="agent-b", idempotency_key="fail-once",
+            reason="boom", actor="agent-b", lease_token=token_b, idempotency_key="fail-once",
         )
     # state.json 已原子提交为 failed，但 root/status.json 仍停留在旧状态 running
     assert storage.read_doc(t1 / "state.json")["status"] == "failed"
@@ -482,4 +489,88 @@ def test_a4_lease_fencing_derived_interrupt_oplog_reconciliation_and_crash_recov
     assert r2["recovered"] is True
     assert r2.get("idempotent_replay") is True
     assert storage.read_doc(t1 / "state.json")["retry_count"] == 1
+
+
+def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_and_last_op_id(tmp_path, monkeypatch):
+    """复核整改回归：spec/README 不被误当交付记录、git 失败 fail-closed、纯交付中间提交一致兼容、目录级 protected_files 自动钉住 base_commit、last_op_id 精确对账。"""
+    repo = _init_repo(tmp_path)
+    (repo / "src").mkdir()
+    (repo / "src" / "mod.py").write_text("X = 1\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_guard.py").write_text("def test_g(): assert True\n", encoding="utf-8")
+    storage.create_managed_project(repo, "hard", title="加固回归")
+    t1 = storage.create_managed_task(repo, "hard", "t1", title="任务")
+    tdoc = storage.read_doc(t1 / "task.yaml")
+    tdoc["protected_files"] = ["tests"]
+    storage.write_doc(t1 / "task.yaml", tdoc)
+    _commit_all(repo, "freeze-h1")
+
+    # 1. A1-02：spec/README.md、spec/status.json、spec/evidence/x.yaml 与 src/.vl-fake.lock 均不可被归为允许交付或豁免路径
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/status.json") is True
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/evidence/review.json") is True
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/spec/README.md") is False
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/spec/status.json") is False
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/spec/evidence/proto.yaml") is False
+    assert lifecycle._is_ephemeral_engine_path("src/.vl-fake.lock") is False
+    assert lifecycle._is_ephemeral_engine_path(".verilantern/managed/projects/hard/tasks/t1/.vl-task.lock") is True
+
+    # 2. A1-03：git status 失败时必须 fail-closed（source_clean=False）
+    orig_git_raw = lifecycle._git_run_raw
+    monkeypatch.setattr(
+        lifecycle, "_git_run_raw",
+        lambda r, *a: (1, "") if a and a[0] == "status" else orig_git_raw(r, *a),
+    )
+    info_fail = lifecycle._git_info(repo)
+    assert info_fail["status_ok"] is False
+    assert info_fail["source_clean"] is False
+    monkeypatch.undo()
+
+    # 3. A2-03：进入 running 自动钉住 base_commit，修改受保护目录 tests 下的文件并提交后完成门禁必须阻断
+    lifecycle.transition_task(repo, "hard", "t1", "running", authorized=True)
+    assert storage.read_doc(t1 / "state.json").get("base_commit") == _head(repo)
+    (repo / "tests" / "test_guard.py").write_text("def test_g(): assert 1 == 1 # edited\n", encoding="utf-8")
+    _commit_all(repo, "edit-protected-dir")
+    (t1 / "report.md").write_text("# R\n", encoding="utf-8")
+    junit = tmp_path / "junit.xml"
+    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
+    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    lifecycle.record_review_receipt(
+        repo, "hard", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+    with pytest.raises(ValueError, match="受保护文件.*违反执行引擎强制约束"):
+        lifecycle.transition_task(
+            repo, "hard", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        )
+
+    # 恢复受保护文件后，验证 A1-06：collect_evidence 与 record_review_receipt 之间存在纯交付记录提交仍可一致通过
+    (repo / "tests" / "test_guard.py").write_text("def test_g(): assert True\n", encoding="utf-8")
+    _commit_all(repo, "restore-protected")
+    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    _commit_all(repo, "delivery-only-after-collect")
+    lifecycle.record_review_receipt(
+        repo, "hard", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+    bound = lifecycle.verify_candidate_binding(repo, "hard", "t1")
+    assert bound["valid"] is True
+
+    # 4. A4-05：崩溃未提交操作 A 不得被误归功于随后同修订提交的操作 B
+    log_path = lifecycle._oplog_path(repo, "hard", "t1", create=True)
+    cur_rev = storage.read_doc(t1 / "state.json")["revision"]
+    lifecycle._append_oplog(log_path, {
+        "op_id": "crashed-op-a",
+        "timestamp": lifecycle._now_iso(),
+        "phase": "started",
+        "action": "transition_task",
+        "actor": "ghost",
+        "after_revision": cur_rev,
+        "after_status": "running",
+    })
+    olog = lifecycle.inspect_oplog(repo, "hard", "t1")
+    assert any(op["op_id"] == "crashed-op-a" for op in olog["uncommitted"])
+    assert not any(op["op_id"] == "crashed-op-a" for op in olog["reconciled"])
+
 

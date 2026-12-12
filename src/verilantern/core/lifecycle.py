@@ -8,8 +8,9 @@ import os
 import re
 import subprocess
 import uuid
+from contextlib import ExitStack
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
 from ..agents import budget as agent_budget
@@ -19,12 +20,12 @@ from . import doc_bridge, scheduler, state_aggregator as agg, storage
 REPORT_AUTO_START = "<!-- verilantern:report-auto:start -->"
 REPORT_AUTO_END = "<!-- verilantern:report-auto:end -->"
 
-_DELIVERY_EVIDENCE_RE = re.compile(r"^\.verilantern/managed/.+/evidence/.+$")
-_DELIVERY_RECORD_FILE_RE = re.compile(
-    r"^\.verilantern/managed/.+/(?:report\.md|state\.json|status\.json|README\.md)$"
-)
+_MANAGED_PROJECT_PREFIX = r"\.verilantern/managed/projects/[^/]+(?:/projects/[^/]+)*"
+_DELIVERY_PROJECT_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/(?:status\.json|README\.md)$")
+_DELIVERY_TASK_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/(?:report\.md|state\.json)$")
+_DELIVERY_EVIDENCE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/evidence/(?!\.git(?:/|$)).+$")
 _EPHEMERAL_ENGINE_RE = re.compile(
-    r"^(?:\.verilantern/local/.+|(?:.+/)?\.vl-[^/]+\.lock)$"
+    r"^\.verilantern/(?:local/.+|(?:.+/)?\.vl-[^/]+\.lock)$"
 )
 _SCOPED_SOURCE_KEYS = (
     "design_files",
@@ -85,12 +86,15 @@ def inspect_oplog(repo, project_id: str, task_id: str, *, workspace=None) -> dic
     repo_path = Path(repo).expanduser().resolve(strict=True)
     log_path = _oplog_path(repo_path, project_id, task_id, create=False)
     current_rev = None
+    last_op_id = None
     try:
         pdir = storage.managed_project_dir(repo_path, project_id)
         sdoc = storage.read_doc(storage.safe_path(pdir, f"tasks/{storage._id(task_id)}/state.json"))
         current_rev = sdoc.get("revision")
+        last_op_id = sdoc.get("last_op_id")
     except ValueError:
         current_rev = None
+        last_op_id = None
 
     if not log_path.is_file():
         return {
@@ -145,11 +149,25 @@ def inspect_oplog(repo, project_id: str, task_id: str, *, workspace=None) -> dic
 
     uncommitted: list[dict] = []
     reconciled: list[dict] = []
+    committed_revs = {
+        cop.get("after_revision") for cop in committed.values() if isinstance(cop.get("after_revision"), int)
+    }
     for oid, op in started.items():
         if oid in settled:
             continue
         after_rev = op.get("after_revision")
-        if isinstance(current_rev, int) and isinstance(after_rev, int) and current_rev >= after_rev:
+        # 若 state.json 明确记录了 last_op_id 或该修订已被其他已提交操作占用，不得将未提交操作误判为已提交
+        matched_last_op = isinstance(last_op_id, str) and last_op_id == oid
+        rev_claimed_by_other = (
+            (isinstance(last_op_id, str) and last_op_id != oid and current_rev == after_rev)
+            or (isinstance(after_rev, int) and after_rev in committed_revs)
+        )
+        if matched_last_op or (
+            not rev_claimed_by_other
+            and isinstance(current_rev, int)
+            and isinstance(after_rev, int)
+            and current_rev >= after_rev
+        ):
             reconciled.append({**op, "reconciled_by_state_revision": current_rev})
         else:
             uncommitted.append(op)
@@ -204,7 +222,7 @@ def _git_run_raw(repo: Path, *args: str) -> tuple[int, str]:
     env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
     try:
         proc = subprocess.run(
-            ["git", "-C", str(repo), *args],
+            ["git", "--no-replace-objects", "-C", str(repo), *args],
             text=True, encoding="utf-8", errors="replace",
             capture_output=True, timeout=10, env=env,
         )
@@ -219,7 +237,7 @@ def _git_run(repo: Path, *args: str) -> tuple[int, str]:
 
 
 def is_allowed_delivery_record_path(rel_path: str) -> bool:
-    """判断仓库相对路径是否属于候选源码冻结后允许补充的交付记录范围。"""
+    """判断仓库相对路径是否属于候选源码冻结后允许补充的交付记录范围（严格限定项目/任务交付位置，排除 spec/**）。"""
     if not isinstance(rel_path, str) or not rel_path or "\\" in rel_path or "\x00" in rel_path:
         return False
     norm = rel_path
@@ -227,11 +245,15 @@ def is_allowed_delivery_record_path(rel_path: str) -> bool:
         norm = norm[2:]
     if ".." in norm.split("/"):
         return False
-    return bool(_DELIVERY_EVIDENCE_RE.match(norm) or _DELIVERY_RECORD_FILE_RE.match(norm))
+    return bool(
+        _DELIVERY_PROJECT_FILE_RE.match(norm)
+        or _DELIVERY_TASK_FILE_RE.match(norm)
+        or _DELIVERY_EVIDENCE_RE.match(norm)
+    )
 
 
 def _is_ephemeral_engine_path(rel_path: str) -> bool:
-    """判断路径是否为引擎本地运行态文件（.verilantern/local/** 或 .vl-*.lock），不视为候选源码改动。"""
+    """判断路径是否为 .verilantern/ 下的引擎本地运行态或锁文件，绝不豁免仓库业务源码路径。"""
     if not isinstance(rel_path, str) or not rel_path or "\\" in rel_path or "\x00" in rel_path:
         return False
     norm = rel_path
@@ -242,11 +264,13 @@ def _is_ephemeral_engine_path(rel_path: str) -> bool:
     return bool(_EPHEMERAL_ENGINE_RE.match(norm))
 
 
-def _parse_porcelain_paths(repo: Path) -> list[str]:
-    """使用 git status --porcelain=v1 -z -uall 精确列出工作树全部未提交及未跟踪路径。"""
+def _parse_porcelain_paths(repo: Path) -> tuple[bool, list[str]]:
+    """使用 git status --porcelain=v1 -z -uall 精确列出工作树全部未提交及未跟踪路径；失败时 fail-closed 返回 False。"""
     rc, raw = _git_run_raw(repo, "status", "--porcelain=v1", "-z", "-uall")
-    if rc != 0 or not raw:
-        return []
+    if rc != 0:
+        return False, []
+    if not raw:
+        return True, []
     tokens = raw.split("\x00")
     paths: set[str] = set()
     idx = 0
@@ -264,7 +288,22 @@ def _parse_porcelain_paths(repo: Path) -> list[str]:
             idx += 1
             if orig:
                 paths.add(orig)
-    return sorted(paths)
+    return True, sorted(paths)
+
+
+def _detect_hidden_index_flags(repo: Path) -> tuple[bool, list[str]]:
+    """检测 assume-unchanged / skip-worktree 索引标记，防止隐藏未提交源码修改绕过干净度检查。"""
+    rc, raw = _git_run_raw(repo, "ls-files", "-v", "-z")
+    if rc != 0:
+        return False, []
+    flagged: list[str] = []
+    for entry in raw.split("\x00"):
+        if len(entry) < 3 or entry[1] != " ":
+            continue
+        flag = entry[0]
+        if flag in {"h", "s", "S"}:
+            flagged.append(entry[2:].replace("\\", "/"))
+    return True, sorted(set(flagged))
 
 
 def _source_snapshot_for_commit(repo: Path, commit_ref: str) -> dict:
@@ -307,15 +346,20 @@ def _git_diff_paths(repo: Path, base_commit: str, target_commit: str) -> list[st
 
 
 def _git_info(repo: Path) -> dict:
-    rc_h, head = _git_run(repo, "rev-parse", "HEAD")
+    rc_h1, head_before = _git_run(repo, "rev-parse", "HEAD")
     rc_b, branch = _git_run(repo, "symbolic-ref", "--short", "HEAD")
-    dirty_paths = _parse_porcelain_paths(repo)
+    status_ok, porcelain_paths = _parse_porcelain_paths(repo)
+    flags_ok, flagged_paths = _detect_hidden_index_flags(repo)
+    rc_h2, head_after = _git_run(repo, "rev-parse", "HEAD")
+
+    head_stable = (rc_h1 == 0 and rc_h2 == 0 and bool(head_before) and head_before == head_after)
+    dirty_paths = sorted(set(porcelain_paths) | set(flagged_paths))
     dirty_source_paths = [
         p for p in dirty_paths
         if not is_allowed_delivery_record_path(p) and not _is_ephemeral_engine_path(p)
     ]
     dirty_delivery_paths = [p for p in dirty_paths if is_allowed_delivery_record_path(p)]
-    candidate_commit = head if rc_h == 0 and head else None
+    candidate_commit = head_before if head_stable else None
     candidate_tree = None
     source_snapshot_sha256 = None
     if candidate_commit is not None:
@@ -326,18 +370,44 @@ def _git_info(repo: Path) -> dict:
         except ValueError:
             candidate_tree = None
             source_snapshot_sha256 = None
+    git_probe_ok = status_ok and flags_ok and head_stable
     return {
         "head_commit": candidate_commit,
         "candidate_commit": candidate_commit,
         "candidate_tree": candidate_tree,
         "source_snapshot_sha256": source_snapshot_sha256,
         "branch": branch if (rc_b == 0 and branch) else "DETACHED",
-        "clean": len(dirty_paths) == 0,
-        "source_clean": bool(candidate_commit) and len(dirty_source_paths) == 0,
+        "clean": git_probe_ok and len(dirty_paths) == 0,
+        "source_clean": git_probe_ok and bool(source_snapshot_sha256) and len(dirty_source_paths) == 0,
         "dirty_paths": dirty_paths,
         "dirty_source_paths": dirty_source_paths,
         "dirty_delivery_paths": dirty_delivery_paths,
+        "status_ok": git_probe_ok,
     }
+
+
+def _verify_delivery_only_commit_pair(repo_path: Path, older_or_a: str, newer_or_b: str,
+                                      expected_snapshot: str) -> list[str]:
+    """验证两个提交属于同一条祖先链、仅存在允许的交付记录差异，且共享同一不可变源码快照。"""
+    if older_or_a == newer_or_b:
+        return []
+    rc_ab, _ = _git_run(repo_path, "merge-base", "--is-ancestor", older_or_a, newer_or_b)
+    rc_ba, _ = _git_run(repo_path, "merge-base", "--is-ancestor", newer_or_b, older_or_a)
+    if rc_ab == 0:
+        base_c, tip_c = older_or_a, newer_or_b
+    elif rc_ba == 0:
+        base_c, tip_c = newer_or_b, older_or_a
+    else:
+        raise ValueError(f"提交 {older_or_a[:12]} 与 {newer_or_b[:12]} 不在同一演化链上，禁止跨分支沿用旧证据")
+    changed = _git_diff_paths(repo_path, base_c, tip_c)
+    disallowed = [p for p in changed if not is_allowed_delivery_record_path(p)]
+    if disallowed:
+        raise ValueError(
+            f"提交 {base_c[:12]}..{tip_c[:12]} 包含非交付记录源码变更，旧测试/审核结果已失效: {disallowed}"
+        )
+    if _source_snapshot_for_commit(repo_path, tip_c)["source_snapshot_sha256"] != expected_snapshot:
+        raise ValueError("后续提交源码快照与已审核候选快照不一致，旧审核结果不可沿用")
+    return changed
 
 
 def _collect_scoped_source_hashes(repo_path: Path, task_dir: Path) -> dict[str, str]:
@@ -420,14 +490,23 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
             raise ValueError(f"独立审核引用的证据文件不存在: {rel}")
         hashed_refs[rel] = _sha_file(target)
 
-    # 若绑定了 evidence/collected.json 且为 approve，核对测试回执与当前不可变源码快照完全一致。
+    # 若绑定了 evidence/collected.json 且为 approve，按与 verify_candidate_binding 一致的规则校验快照与纯交付演化链
     if verdict == "approve" and require_clean_source and "evidence/collected.json" in hashed_refs:
         collected_doc = storage.read_doc(storage.safe_path(task_dir, "evidence/collected.json"))
         col_git = collected_doc.get("git") if isinstance(collected_doc.get("git"), dict) else None
-        if not col_git or not col_git.get("source_clean"):
+        if not col_git or col_git.get("source_clean") is not True:
             raise ValueError("测试回执 evidence/collected.json 基于脏源码工作树或缺少源码快照，禁止签署 approve")
-        if col_git.get("source_snapshot_sha256") != git_info.get("source_snapshot_sha256"):
+        col_commit = col_git.get("candidate_commit")
+        col_tree = col_git.get("candidate_tree")
+        col_snap = col_git.get("source_snapshot_sha256")
+        if (not isinstance(col_commit, str) or not isinstance(col_tree, str)
+                or not isinstance(col_snap, str) or col_snap != git_info.get("source_snapshot_sha256")):
             raise ValueError("测试回执源码快照与当前候选源码快照不一致，请重新运行测试后再签署 approve")
+        actual_col = _source_snapshot_for_commit(repo_path, col_commit)
+        if actual_col["tree"] != col_tree or actual_col["source_snapshot_sha256"] != col_snap:
+            raise ValueError("测试回执声明的提交或源码快照与真实 Git 对象不符，禁止签署 approve")
+        if col_commit != git_info["candidate_commit"]:
+            _verify_delivery_only_commit_pair(repo_path, col_commit, git_info["candidate_commit"], col_snap)
 
     receipt = {
         "schema_version": 1,
@@ -450,6 +529,7 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
 
 def verify_candidate_binding(repo, project_id: str, task_id: str, *,
                              target_commit: str | None = None,
+                             require_clean_worktree: bool = True,
                              allow_legacy: bool = False) -> dict:
     """严格核验测试回执与独立审核回执是否共同绑定至真实不可变候选源码快照，防止漂移与伪造。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
@@ -516,25 +596,39 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
         if not isinstance(val, str) or not _HEX_SHA_RE.match(val):
             raise ValueError(f"回执版本绑定字段格式非法（{label}）")
 
-    if col_commit != rev_commit or col_tree != rev_tree or col_snap != rev_snap:
+    if col_snap != rev_snap:
         raise ValueError(
-            f"测试回执候选版本 ({col_commit}/{col_snap[:12]}) 与独立审核候选版本 ({rev_commit}/{rev_snap[:12]}) 不一致"
+            f"测试回执源码快照 ({col_commit}/{col_snap[:12]}) 与独立审核源码快照 ({rev_commit}/{rev_snap[:12]}) 不一致"
         )
 
-    # 反向重算 Git 对象，防止伪造 candidate_commit / candidate_tree / source_snapshot_sha256
-    actual_snap = _source_snapshot_for_commit(repo_path, rev_commit)
-    if (actual_snap["commit"] != rev_commit
-            or actual_snap["tree"] != rev_tree
-            or actual_snap["source_snapshot_sha256"] != rev_snap):
-        raise ValueError("回执声明的候选提交、树哈希或源码快照与真实 Git 历史不符（拒绝伪造或篡改绑定）")
+    # 反向重算两个回执对应的真实 Git 对象，防止伪造 candidate_commit / candidate_tree / source_snapshot_sha256
+    actual_col = _source_snapshot_for_commit(repo_path, col_commit)
+    if (actual_col["commit"] != col_commit
+            or actual_col["tree"] != col_tree
+            or actual_col["source_snapshot_sha256"] != col_snap):
+        raise ValueError("测试回执声明的候选提交、树哈希或源码快照与真实 Git 历史不符（拒绝伪造或篡改绑定）")
 
-    # 校验目标提交（或当前仓库工作树 + HEAD）是否未发生非交付源码漂移
-    if target_commit is None:
-        current_git = _git_info(repo_path)
+    actual_rev = _source_snapshot_for_commit(repo_path, rev_commit)
+    if (actual_rev["commit"] != rev_commit
+            or actual_rev["tree"] != rev_tree
+            or actual_rev["source_snapshot_sha256"] != rev_snap):
+        raise ValueError("审核回执声明的候选提交、树哈希或源码快照与真实 Git 历史不符（拒绝伪造或篡改绑定）")
+
+    # 允许测试与审核之间仅存在纯交付记录提交，禁止任何非交付源码差异
+    if col_commit != rev_commit:
+        _verify_delivery_only_commit_pair(repo_path, col_commit, rev_commit, rev_snap)
+
+    # 校验当前工作树源码干净度（默认即便指定 target_commit 也拒绝在脏源码工作树上签发验收/集成）
+    current_git = _git_info(repo_path)
+    if require_clean_worktree:
+        if not current_git.get("status_ok"):
+            raise ValueError("Git 工作树状态查询失败或 HEAD 并发漂移，按 fail-closed 拒绝验收或集成")
         if not current_git.get("source_clean"):
             raise ValueError(
                 f"当前工作树存在未提交的非交付源码变更，已审核版本发生漂移: {current_git.get('dirty_source_paths')}"
             )
+
+    if target_commit is None:
         check_commit = current_git.get("candidate_commit")
         if not check_commit:
             raise ValueError("当前仓库缺少有效 HEAD 提交")
@@ -571,8 +665,31 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
     }
 
 
+def _normalize_repo_rel_path(rel: str) -> PurePosixPath | None:
+    if not isinstance(rel, str):
+        return None
+    norm = rel.strip().replace("\\", "/")
+    while norm.startswith("./"):
+        norm = norm[2:]
+    norm = norm.rstrip("/")
+    if not norm or norm.startswith("/") or ".." in norm.split("/"):
+        return None
+    return PurePosixPath(norm)
+
+
+def _match_protected_paths(changed_paths: list[str], protected_paths: list[PurePosixPath]) -> list[str]:
+    touched: list[str] = []
+    for raw in changed_paths:
+        cpath = _normalize_repo_rel_path(raw)
+        if cpath is None:
+            continue
+        if any(cpath == prot or cpath.is_relative_to(prot) for prot in protected_paths):
+            touched.append(cpath.as_posix())
+    return sorted(set(touched))
+
+
 def _verify_protected_files_untouched(repo_path: Path, task_dir: Path, state: dict) -> None:
-    """执行引擎独立强制保护 task.yaml 声明的 protected_files，不依赖 Agent 上下文自觉遵守。"""
+    """执行引擎独立强制保护 task.yaml 声明的 protected_files（支持目录前缀与规范化路径匹配，fail-closed）。"""
     task_yaml = storage.safe_path(task_dir, "task.yaml")
     if not task_yaml.is_file():
         return
@@ -583,26 +700,32 @@ def _verify_protected_files_untouched(repo_path: Path, task_dir: Path, state: di
     raw_protected = tdoc.get("protected_files")
     if not isinstance(raw_protected, list) or not raw_protected:
         return
-    protected = {
-        item.strip().replace("\\", "/")
-        for item in raw_protected
-        if isinstance(item, str) and item.strip()
-    }
+    protected: list[PurePosixPath] = []
+    for item in raw_protected:
+        norm = _normalize_repo_rel_path(item)
+        if norm is not None:
+            protected.append(norm)
     if not protected:
         return
 
-    dirty = set(_parse_porcelain_paths(repo_path))
-    touched_dirty = sorted(protected & dirty)
+    status_ok, dirty_paths = _parse_porcelain_paths(repo_path)
+    if not status_ok:
+        raise ValueError("无法核查受保护文件的工作树状态（git status 失败），按 fail-closed 阻断")
+    touched_dirty = _match_protected_paths(dirty_paths, protected)
     if touched_dirty:
         raise ValueError(f"受保护文件在工作树中被修改，违反执行引擎强制约束: {touched_dirty}")
 
     base_commit = state.get("base_commit")
-    if isinstance(base_commit, str) and base_commit.strip():
+    if base_commit is not None:
+        if not isinstance(base_commit, str) or not base_commit.strip():
+            raise ValueError("任务状态中的 base_commit 无效，拒绝跳过受保护文件基线对比")
         rc_b, resolved_base = _git_run(repo_path, "rev-parse", "--verify", f"{base_commit}^{{commit}}")
+        if rc_b != 0 or not resolved_base:
+            raise ValueError(f"任务状态中的 base_commit 在 Git 中不存在 ({base_commit})，拒绝跳过受保护文件校验")
         rc_h, resolved_head = _git_run(repo_path, "rev-parse", "--verify", "HEAD^{commit}")
-        if rc_b == 0 and rc_h == 0 and resolved_base != resolved_head:
-            diff_paths = set(_git_diff_paths(repo_path, resolved_base, resolved_head))
-            touched_committed = sorted(protected & diff_paths)
+        if rc_h == 0 and resolved_base != resolved_head:
+            diff_paths = _git_diff_paths(repo_path, resolved_base, resolved_head)
+            touched_committed = _match_protected_paths(diff_paths, protected)
             if touched_committed:
                 raise ValueError(
                     f"受保护文件相对基线 {resolved_base[:12]} 已被修改，违反执行引擎强制约束: {touched_committed}"
@@ -663,6 +786,8 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
             )
             if frozen_project.get("managed_inputs") != current_inputs:
                 raise ValueError("绑定运行时验收所对应的托管输入或依赖已漂移，需重新验收")
+            if doc_bridge._hash(doc_bridge._prompt_path(task_dir)) != doc_bridge._hash(storage.safe_path(rt_dir, "prompt.md")):
+                raise ValueError("绑定运行时验收所对应的托管提示词已漂移，需重新验收")
             verified_via_runtime = True
 
     collected_path = storage.safe_path(task_dir, "evidence/collected.json")
@@ -727,7 +852,8 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
         if rc_vt != 0 or actual_tree != verified_tree:
             raise ValueError(f"verified_commit ({verified_commit}) 与声明的 verified_tree 不一致")
 
-    # 优先检查是否通过受信任运行时验收绑定，否则严格校验本地不可变候选源码绑定（拒绝脏回执与仅凭旧提交祖先关系认定）
+    # 优先检查是否通过受信任运行时验收绑定（完整校验 _verified_result + managed_inputs + prompt 哈希 + tree），
+    # 否则严格校验本地不可变候选源码绑定（拒绝脏工作树、旧脏回执与仅凭旧提交祖先关系认定）
     runtime_matched = False
     binding_path = storage.safe_path(task_dir, "binding.json")
     if workspace is not None and binding_path.is_file():
@@ -735,16 +861,32 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
         linked = binding.get("runtime_result")
         if isinstance(linked, dict) and isinstance(linked.get("path"), str):
             ws = storage.resolve_workspace(workspace)
-            res_doc = storage.read_doc(storage.safe_path(ws, linked["path"]))
-            rt_commit = (res_doc.get("git") or {}).get("commit")
+            rt_dir = storage.task_path(ws, binding["runtime"]["project_id"], binding["runtime"]["task_id"])
+            res_path = storage.safe_path(ws, linked["path"])
+            actual, frozen_project = doc_bridge._verified_result(ws, rt_dir, res_path)
+            if actual != linked:
+                raise ValueError("绑定运行时验收回执哈希不匹配，拒绝登记 merged")
+            current_inputs = doc_bridge._effective_inputs(repo_path, project_id, task_id, ws, set())
+            if frozen_project.get("managed_inputs") != current_inputs:
+                raise ValueError("绑定运行时验收的托管输入已漂移，拒绝登记 merged")
+            if doc_bridge._hash(doc_bridge._prompt_path(task_dir)) != doc_bridge._hash(storage.safe_path(rt_dir, "prompt.md")):
+                raise ValueError("绑定运行时验收的托管提示词已漂移，拒绝登记 merged")
+            res_doc = storage.read_doc(res_path)
+            rt_git = res_doc.get("git") if isinstance(res_doc.get("git"), dict) else {}
+            rt_commit = rt_git.get("commit")
+            rt_tree = rt_git.get("tree")
             if isinstance(rt_commit, str) and rt_commit:
                 rc_rt, full_rt = _git_run(repo_path, "rev-parse", "--verify", f"{rt_commit}^{{commit}}")
-                if rc_rt == 0 and full_rt == resolved_commit:
+                rc_rt_t, full_rt_t = _git_run(repo_path, "rev-parse", "--verify", f"{resolved_commit}^{{tree}}")
+                if rc_rt == 0 and full_rt == resolved_commit and (rt_tree is None or (rc_rt_t == 0 and full_rt_t == rt_tree)):
                     runtime_matched = True
 
     if not runtime_matched:
         verify_candidate_binding(
-            repo_path, project_id, task_id, target_commit=resolved_commit, allow_legacy=False,
+            repo_path, project_id, task_id,
+            target_commit=resolved_commit,
+            require_clean_worktree=True,
+            allow_legacy=False,
         )
 
     rc_t, resolved_target = _git_run(repo_path, "rev-parse", "--verify", f"{target_ref}^{{commit}}")
@@ -753,6 +895,18 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
     rc_anc, _ = _git_run(repo_path, "merge-base", "--is-ancestor", resolved_commit, resolved_target)
     if rc_anc != 0:
         raise ValueError(f"目标分支 {target_ref} 尚未包含已验证提交 {verified_commit}，拒绝登记 merged")
+
+    # 若目标分支就是当前开发分支且其尖端已领先 verified_commit，禁止仅凭旧提交祖先关系掩盖尖端未验证源码变更
+    rc_cur, cur_ref = _git_run(repo_path, "symbolic-ref", "HEAD")
+    rc_norm_t, norm_target = _git_run(repo_path, "rev-parse", "--symbolic-full-name", target_ref)
+    if (not runtime_matched and rc_cur == 0 and rc_norm_t == 0
+            and cur_ref and cur_ref == norm_target and resolved_target != resolved_commit):
+        verify_candidate_binding(
+            repo_path, project_id, task_id,
+            target_commit=resolved_target,
+            require_clean_worktree=True,
+            allow_legacy=False,
+        )
 
 
 def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
@@ -792,7 +946,15 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
     op_id = uuid.uuid4().hex
     idempotent_replay_op: dict | None = None
 
-    with storage.file_lock_retry(storage.safe_path(task_dir, ".vl-task.lock")):
+    with ExitStack() as stack:
+        # 严格遵守统一加锁顺序：先任务锁，再项目租约锁（消除 fencing 校验与 state 提交之间的 TOCTOU 窗口）
+        stack.enter_context(storage.file_lock_retry(storage.safe_path(task_dir, ".vl-task.lock")))
+        claims_dir = scheduler._claims_root(repo_path, ws, create=False)
+        claims_locked = False
+        if claims_dir.is_dir():
+            stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=False)))
+            claims_locked = True
+
         before = storage.read_doc(state_path)
         current_status = before.get("status", "draft")
 
@@ -822,13 +984,16 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
             elif not allow_same_status:
                 raise ValueError(f"任务已处于 {target_status!r} 状态（如需原状态字段更新请设置 allow_same_status=True）")
 
-            # 全路径租约 fencing 校验：防止租约过期后旧 Agent 继续写入或覆盖其他 Agent 正在执行的任务
+            # 全路径租约 fencing 校验：持双锁原位核验调用方令牌，不从共享 state.json 反推旧调用方身份
             recorded_lease = before.get("active_lease") if isinstance(before.get("active_lease"), dict) else None
+            if recorded_lease is not None and isinstance(recorded_lease.get("lease_token"), str) and recorded_lease["lease_token"]:
+                if lease_token is None:
+                    raise ValueError("任务当前绑定活跃令牌化租约，写入必须显式提供匹配的 lease_token")
+                if lease_token != recorded_lease["lease_token"] or recorded_lease.get("owner_id") != actor:
+                    raise ValueError("提供的 actor 或 lease_token 与任务当前活跃租约不匹配，拒绝旧写入")
             effective_epoch = lease_epoch
-            if effective_epoch is None and recorded_lease and recorded_lease.get("owner_id") == actor:
-                rec_ep = recorded_lease.get("lease_epoch")
-                if isinstance(rec_ep, int):
-                    effective_epoch = rec_ep
+            if effective_epoch is None and recorded_lease and isinstance(recorded_lease.get("lease_epoch"), int):
+                effective_epoch = recorded_lease["lease_epoch"]
             fence = scheduler.verify_claim_fence(
                 repo_path, project_id, task_id,
                 actor=actor,
@@ -836,6 +1001,7 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
                 lease_epoch=effective_epoch,
                 require_active_if_claimed=True,
                 workspace=ws,
+                _already_locked=claims_locked,
             )
             if not fence["allowed"]:
                 raise ValueError(fence["reason"] or "任务租约校验失败，拒绝写入")
@@ -859,7 +1025,13 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
             updated = json.loads(json.dumps(before))
             updated["status"] = target_status
             updated["revision"] = int(before.get("revision", 0)) + 1
+            updated["last_op_id"] = op_id
             updated["updated_at"] = _today_iso()
+
+            if target_status == "running" and current_status != "running" and not updated.get("base_commit"):
+                rc_h, cur_head = _git_run(repo_path, "rev-parse", "--verify", "HEAD^{commit}")
+                if rc_h == 0 and cur_head:
+                    updated["base_commit"] = cur_head
 
             if target_status == "running":
                 if active_claim is not None and active_claim.get("owner_id") == actor:
@@ -1011,14 +1183,20 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
             except OSError:
                 pass
             raise
+        refresh_ok = (
+            isinstance(refreshed, dict)
+            and refreshed.get("healthy") is True
+            and not (refreshed.get("root") or {}).get("stale_derived_projects")
+        )
         try:
             _append_oplog(log_path, {
                 "op_id": op_id,
                 "timestamp": _now_iso(),
-                "phase": "derived_refreshed",
+                "phase": "derived_refreshed" if refresh_ok else "derived_refresh_failed",
                 "action": "transition_task",
                 "actor": actor,
-                "written": refreshed.get("written", []),
+                "written": refreshed.get("written", []) if isinstance(refreshed, dict) else [],
+                **({} if refresh_ok else {"error": "ancestor_refresh_unhealthy_or_stale"}),
             })
         except OSError:
             pass
@@ -1072,6 +1250,8 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
         passed = len(cases) - failed - errors - skipped
         test_metrics = {
             "source": str(xml_path.name),
+            "junit_sha256": _sha_file(xml_path),
+            "junit_mtime_utc": datetime.fromtimestamp(xml_path.stat().st_mtime, tz=timezone.utc).isoformat(),
             "command": test_command,
             "total": len(cases),
             "passed": passed,
@@ -1231,16 +1411,22 @@ def reconcile_task(repo, project_id: str, task_id: str, *,
         for op in oplog["reconciled"]:
             oid = op.get("op_id")
             if isinstance(oid, str):
-                _append_oplog(log_path, {
+                rec_entry = {
                     "op_id": oid,
                     "timestamp": _now_iso(),
                     "phase": "committed",
-                    "action": "reconcile_task",
-                    "actor": actor,
+                    "action": op.get("action") or "transition_task",
+                    "actor": op.get("actor") or actor,
+                    "reconciled_by": "reconcile_task",
+                    "after_status": op.get("after_status"),
                     "after_revision": op.get("after_revision"),
                     "refresh_derived": bool(op.get("refresh_derived", True)),
                     "reconciled_by_state_revision": op.get("reconciled_by_state_revision"),
-                })
+                }
+                for passthrough in ("idempotency_key", "mode", "reset_nodes", "retry_count"):
+                    if passthrough in op:
+                        rec_entry[passthrough] = op[passthrough]
+                _append_oplog(log_path, rec_entry)
                 committed_reconciled.append(oid)
         for op in oplog["pending_derived_refresh"]:
             oid = op.get("op_id")
@@ -1250,14 +1436,20 @@ def reconcile_task(repo, project_id: str, task_id: str, *,
     refreshed = agg.refresh_ancestors(
         repo_path, project_id, workspace=ws, write=True, update_readme=update_readme,
     )
+    refresh_ok = (
+        isinstance(refreshed, dict)
+        and refreshed.get("healthy") is True
+        and not (refreshed.get("root") or {}).get("stale_derived_projects")
+    )
     for oid in pending_refresh_ids:
         _append_oplog(log_path, {
             "op_id": oid,
             "timestamp": _now_iso(),
-            "phase": "derived_refreshed",
+            "phase": "derived_refreshed" if refresh_ok else "derived_refresh_failed",
             "action": "reconcile_task",
             "actor": actor,
-            "written": refreshed.get("written", []),
+            "written": refreshed.get("written", []) if isinstance(refreshed, dict) else [],
+            **({} if refresh_ok else {"error": "ancestor_refresh_unhealthy_or_stale"}),
         })
     post_oplog = inspect_oplog(repo_path, project_id, task_id)
     return {
@@ -1266,9 +1458,9 @@ def reconcile_task(repo, project_id: str, task_id: str, *,
         "task_id": task_id,
         "rolled_back_ops": rolled_back,
         "reconciled_committed_ops": committed_reconciled,
-        "refreshed_pending_ops": pending_refresh_ids,
+        "refreshed_pending_ops": pending_refresh_ids if refresh_ok else [],
         "refreshed": refreshed,
-        "consistent": post_oplog["consistent"],
+        "consistent": bool(post_oplog["consistent"] and refresh_ok),
         "inconsistencies": post_oplog["inconsistencies"],
     }
 
@@ -1306,7 +1498,16 @@ def recover_task(repo, project_id: str, task_id: str, *,
     log_path = _oplog_path(repo_path, project_id, task_id, create=True)
     idempotent_replay_op: dict | None = None
 
-    with storage.file_lock_retry(storage.safe_path(task_dir, ".vl-task.lock")):
+    replacement_claim: dict | None = None
+    with ExitStack() as stack:
+        # 严格按统一锁顺序持任务锁 + 项目租约锁，保证租约核验、替代租约颁发与 state.json 落盘原子一致
+        stack.enter_context(storage.file_lock_retry(storage.safe_path(task_dir, ".vl-task.lock")))
+        claims_dir = scheduler._claims_root(repo_path, ws, create=False)
+        claims_locked = False
+        if claims_dir.is_dir():
+            stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=False)))
+            claims_locked = True
+
         state = storage.read_doc(state_path)
         current_status = state.get("status", "draft")
         retry_count = int(state.get("retry_count", 0))
@@ -1417,25 +1618,37 @@ def recover_task(repo, project_id: str, task_id: str, *,
                         "reason": "reconciled_during_recovery",
                     })
 
-            # 若旧租约已过期，显式释放旧过期租约（保留单调 lease_epoch 供 fencing）
+            # 若旧租约已过期，在已持双锁下直接为恢复接管者颁发单调递增代次的新租约（避免无租约真空与代次失控）
+            effective_claim = active if (active is not None and active.get("owner_id") == actor) else None
             if claim_expired:
-                scheduler.release_claim(repo_path, project_id, task_id, owner_id=actor, force=True, workspace=ws)
+                if not claims_locked:
+                    stack.enter_context(storage.file_lock_retry(scheduler._claim_lock_path(repo_path, project_id, ws, create=True)))
+                    claims_locked = True
+                replacement_claim = scheduler._issue_recovery_claim_locked(
+                    repo_path, project_id, task_id, owner_id=actor, workspace=ws,
+                )
+                effective_claim = replacement_claim
 
             op_id = uuid.uuid4().hex
             updated = dict(state)
             updated["status"] = "running"
             updated["revision"] = int(state.get("revision", 0)) + 1
+            updated["last_op_id"] = op_id
             updated["updated_at"] = _today_iso()
             updated["retry_count"] = retry_count
             updated["nodes"] = nodes
-            if active is not None and active.get("owner_id") == actor:
+            if effective_claim is not None:
                 updated["active_lease"] = {
                     "owner_id": actor,
-                    "lease_token": active.get("lease_token"),
-                    "lease_epoch": active.get("lease_epoch"),
+                    "lease_token": effective_claim.get("lease_token"),
+                    "lease_epoch": effective_claim.get("lease_epoch"),
                 }
             else:
                 updated.pop("active_lease", None)
+            if not updated.get("base_commit"):
+                rc_h, cur_head = _git_run(repo_path, "rev-parse", "--verify", "HEAD^{commit}")
+                if rc_h == 0 and cur_head:
+                    updated["base_commit"] = cur_head
             # 中断恢复保留原启动时的上游指纹基准，防止中断期间上游变更被掩盖；失败/失效重跑刷新基准。
             if recovery_mode != "interrupt_resume" or not isinstance(updated.get("started_upstream_fingerprints"), dict):
                 updated["started_upstream_fingerprints"] = scheduler.capture_upstream_fingerprints(
@@ -1519,14 +1732,20 @@ def recover_task(repo, project_id: str, task_id: str, *,
             except OSError:
                 pass
             raise
+        refresh_ok = (
+            isinstance(refreshed, dict)
+            and refreshed.get("healthy") is True
+            and not (refreshed.get("root") or {}).get("stale_derived_projects")
+        )
         try:
             _append_oplog(log_path, {
                 "op_id": op_id,
                 "timestamp": _now_iso(),
-                "phase": "derived_refreshed",
+                "phase": "derived_refreshed" if refresh_ok else "derived_refresh_failed",
                 "action": "recover_task",
                 "actor": actor,
-                "written": refreshed.get("written", []),
+                "written": refreshed.get("written", []) if isinstance(refreshed, dict) else [],
+                **({} if refresh_ok else {"error": "ancestor_refresh_unhealthy_or_stale"}),
             })
         except OSError:
             pass
@@ -1544,6 +1763,8 @@ def recover_task(repo, project_id: str, task_id: str, *,
         "corrupted_oplog_lines_observed": oplog["corrupted_lines"],
         "refreshed": refreshed,
     }
+    if replacement_claim is not None:
+        out["claim"] = replacement_claim
     if idempotent_replay_op is not None:
         out["idempotent_replay"] = True
     return out

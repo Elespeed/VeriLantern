@@ -208,8 +208,11 @@ def test_concurrent_claims_and_duplicate_start_idempotency(tmp_path):
     denied = scheduler.release_claim(repo, "race", "t1", owner_id="intruder")
     assert denied["released"] is False
 
-    # 持有者释放后重新变为 ready
-    released = scheduler.release_claim(repo, "race", "t1", owner_id=winner_owner)
+    # 持有者释放必须提供匹配的 lease_token，释放后重新变为 ready
+    assert scheduler.release_claim(repo, "race", "t1", owner_id=winner_owner)["reason"] == "lease_token_mismatch"
+    released = scheduler.release_claim(
+        repo, "race", "t1", owner_id=winner_owner, lease_token=winners[0]["claim"]["lease_token"],
+    )
     assert released["released"] is True
     assert "t1" in scheduler.schedule_project(repo, "race")["ready"]
 
@@ -413,13 +416,18 @@ def test_lease_renewal_and_fencing(lease_repo):
     assert renewal["claim"]["lease_epoch"] == first["lease_epoch"]
     assert not scheduler.is_claim_expired(cfile, now=124)
     assert scheduler.is_claim_expired(cfile, now=125)
-    assert scheduler.renew_claim(*args, owner_id="agent", now=125)["reason"] == "lease_expired"
+    assert scheduler.renew_claim(*args, owner_id="agent", lease_token=token, now=125)["reason"] == "lease_expired"
+    assert scheduler.renew_claim(*args, owner_id="agent", now=125)["reason"] == "lease_token_mismatch"
     assert scheduler.verify_claim_fence(*args, actor="agent", now=125)["code"] == "lease_expired"
     assert scheduler.verify_claim_fence(*args, actor="agent", lease_token=token, now=125)["code"] == "lease_expired"
 
     second = scheduler.claim_task(*args, owner_id="agent", authorized=True, now=125)["claim"]
     assert second["lease_epoch"] == first["lease_epoch"] + 1
     assert second["lease_token"] != token
+    # 无令牌或旧令牌均不得续租、释放或通过 fencing 写入
+    assert scheduler.renew_claim(*args, owner_id="agent", now=126)["reason"] == "lease_token_mismatch"
+    assert scheduler.release_claim(*args, owner_id="agent", now=126)["reason"] == "lease_token_mismatch"
+    assert scheduler.verify_claim_fence(*args, actor="agent", now=126)["code"] == "lease_token_required"
     assert scheduler.renew_claim(*args, owner_id="agent", lease_token=token, now=126)["reason"] == "lease_token_mismatch"
     assert scheduler.release_claim(*args, owner_id="agent", lease_token=token, now=126)["reason"] == "lease_token_mismatch"
     assert scheduler.verify_claim_fence(*args, actor="agent", lease_token=token, now=126)["code"] == "lease_superseded"
@@ -454,11 +462,14 @@ def test_lease_renewal_respects_live_budget_and_authorization(lease_repo):
     first = scheduler.claim_task(*args, owner_id="agent", authorized=True, now=100)["claim"]
     assert scheduler.renew_claim(*args, owner_id="agent", authorized=False, now=101)["reason"] == "execution_not_authorized"
     budget.set_budget_limits(lease_repo, "lease", task_id="task", task_limits={"max_agent_calls": 1})
-    budget.record_usage(*args, role="design", backend="generic_cli", elapsed_seconds=0.2)
+    # 在途预留配额不应阻断当前执行任务的保活续租
+    res = budget.reserve_call(*args, role="design", backend="codex")
+    assert res["allowed"]
+    assert scheduler.renew_claim(*args, owner_id="agent", lease_token=first["lease_token"], now=101)["renewed"]
+    budget.record_usage(*args, role="design", backend="generic_cli", elapsed_seconds=0.2, reservation_id=res["reservation_id"])
     result = scheduler.renew_claim(*args, owner_id="agent", lease_token=first["lease_token"], now=102)
     assert not result["renewed"]
     assert result["reason"] == budget.check_budget(*args)["reason"]
-    assert scheduler._read_claim(scheduler._claim_file(*args, create=False)) == first
 
 
 def test_lease_heartbeat_renews_then_stops(lease_repo):

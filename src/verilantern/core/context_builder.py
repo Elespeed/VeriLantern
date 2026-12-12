@@ -300,15 +300,17 @@ def _collect_semantic_summaries(managed_root: Path, task_rel: str,
 
 
 def save_semantic_summary(repo, project_id: str, task_id: str, *, summary_id: str,
-                          source: str, summary: str, created_by: str = "agent") -> dict:
+                          source: str, summary: str, created_by: str = "agent",
+                          workspace=None) -> dict:
     """以当前确定性指纹和传递上游指纹登记语义摘要，确保 A->B->C 中 A 变更即可令 C 摘要失效。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
+    ws = Path(workspace).expanduser().resolve() if workspace else None
     managed = storage.managed_root(repo_path)
     project_dir = storage.managed_project_dir(repo_path, project_id)
     project_rel = project_dir.resolve(strict=True).relative_to(managed.resolve(strict=True)).as_posix()
     task_rel = f"{project_rel}/tasks/{storage._id(task_id)}"
-    task_fp = scheduler._task_version_fingerprint(managed, task_rel)
-    upstream_fps = scheduler.capture_upstream_fingerprints(repo_path, project_id, task_id, transitive=True)
+    task_fp = scheduler._task_version_fingerprint(managed, task_rel, repo_root=repo_path, workspace=ws)
+    upstream_fps = scheduler.capture_upstream_fingerprints(repo_path, project_id, task_id, transitive=True, workspace=ws)
     target = storage.safe_path(managed, f"{task_rel}/semantic_summaries.json")
     lock = storage.safe_path(managed, f"{task_rel}/.vl-task.lock")
     with storage.file_lock_retry(lock):
@@ -497,8 +499,10 @@ def build_context(repo, project_id: str, task_id: str, *,
         raise ValueError(f"任务 prompt 路径指向敏感文件，已拒绝读取: {prompt_rel_name!r}")
     prompt_path = storage.safe_path(managed, f"{task_rel}/{prompt_rel_name}")
 
-    task_fp = scheduler._task_version_fingerprint(managed, task_rel)
-    transitive_upstream_fps = scheduler.capture_upstream_fingerprints(repo_path, project_id, task_id, transitive=True)
+    task_fp = scheduler._task_version_fingerprint(managed, task_rel, repo_root=repo_path, workspace=ws)
+    transitive_upstream_fps = scheduler.capture_upstream_fingerprints(
+        repo_path, project_id, task_id, transitive=True, workspace=ws,
+    )
     direct_dep_ids = [
         item if isinstance(item, str) else item.get("task")
         for item in (task_doc.get("depends_on", []) if isinstance(task_doc.get("depends_on"), list) else [])
@@ -538,7 +542,7 @@ def build_context(repo, project_id: str, task_id: str, *,
                     if isinstance(cfg.get("implementation"), str) and not is_sensitive_filename(cfg["implementation"]):
                         design_files.append(cfg["implementation"])
                     for tpath in cfg.get("tests", []):
-                        if isinstance(tpath, str) and not is_sensitive_filename(tpath):
+                        if isinstance(tpath, str) and tpath.strip():
                             protected_files.append(tpath)
                 from .task_status import runtime_task_status
                 rstat = runtime_task_status(runtime_task_dir)
@@ -553,11 +557,45 @@ def build_context(repo, project_id: str, task_id: str, *,
         except (ValueError, KeyError, OSError):
             pass
 
+    # 先提取必须保留的强制约束清单（受保护文件路径绝不因敏感词过滤而静默丢弃），并用于校验缓存完整性
+    plan_doc = None
+    plan_path = storage.safe_path(managed, f"{task_rel}/plan.yaml")
+    if plan_path.is_file():
+        plan_doc = storage.read_doc(plan_path)
+
+    for item in task_doc.get("protected_files", []) if isinstance(task_doc.get("protected_files"), list) else []:
+        if isinstance(item, str) and item.strip() and item not in protected_files:
+            protected_files.append(item)
+
+    required_gates: list[str] = []
+    plan_nodes = plan_doc.get("nodes", []) if plan_doc else []
+    if isinstance(plan_nodes, list):
+        for item in plan_nodes:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                continue
+            gate = item.get("gate")
+            if gate:
+                required_gates.append(f"{item['id']} ({gate})" if isinstance(gate, str) else item["id"])
+
+    allowed_actions = [
+        "read_task_inputs",
+        "inspect_evidence",
+        "propose_plan_or_patch",
+    ]
+    if authorized_write:
+        allowed_actions.append("edit_authorized_design_files")
+    forbidden_actions = [
+        "modify_protected_files",
+        "bypass_independent_review_or_gates",
+        "unauthorized_git_push_or_destructive_delete",
+    ]
+    exit_criteria = list(task_doc.get("exit_criteria", [])) if isinstance(task_doc.get("exit_criteria"), list) else []
+
     evidence_index = _collect_evidence_index(managed, task_rel, state_doc, runtime_task_dir)
     accepted_facts, facts_sha = _load_accepted_facts(managed, project_rel)
 
     cache_key = _sha_json({
-        "context_budget_version": 2,
+        "context_budget_version": 3,
         "project_id": project_id,
         "task_id": task_id,
         "task_fp": task_fp,
@@ -565,7 +603,9 @@ def build_context(repo, project_id: str, task_id: str, *,
         "transitive_upstream_fps": transitive_upstream_fps,
         "project_scope": project_doc.get("scope"),
         "binding_sha": binding_sha,
-        "runtime_protected_files": protected_files,
+        "protected_files": protected_files,
+        "required_gates": required_gates,
+        "exit_criteria": exit_criteria,
         "checkpoint": checkpoint_info,
         "evidence_index": evidence_index,
         "facts_sha": facts_sha,
@@ -577,23 +617,33 @@ def build_context(repo, project_id: str, task_id: str, *,
         "summary_sha": summary_sha,
     })
 
+    def _mandatory_intact(doc: dict) -> bool:
+        try:
+            return (
+                doc.get("allowed_actions") == allowed_actions
+                and doc.get("forbidden_actions") == forbidden_actions
+                and doc.get("files", {}).get("protected_files") == protected_files
+                and doc.get("task", {}).get("exit_criteria") == exit_criteria
+                and doc.get("task", {}).get("required_gates") == required_gates
+                and doc.get("budget", {}).get("mandatory_preserved") is True
+            )
+        except (AttributeError, TypeError):
+            return False
+
     cpath, lpath = _cache_and_lock(repo_path, project_id, task_id, create=use_cache)
     if use_cache and cpath.is_file():
         try:
             cached = storage.read_doc(cpath)
-            if cached.get("cache_key") == cache_key and cached.get("schema_version") == 1:
-                cached = _redact_obj(cached)
+            if (cached.get("cache_key") == cache_key
+                    and cached.get("schema_version") == 1
+                    and _mandatory_intact(cached)):
                 cached["cache_hit"] = True
                 if _measure_budget(cached) <= max_chars:
                     return cached
-        except (KeyError, ValueError):
+        except (KeyError, ValueError, TypeError):
             pass
 
     prompt_text = redact_sensitive(prompt_path.read_text(encoding="utf-8", errors="replace")) if prompt_path.is_file() else ""
-    plan_doc = None
-    plan_path = storage.safe_path(managed, f"{task_rel}/plan.yaml")
-    if plan_path.is_file():
-        plan_doc = storage.read_doc(plan_path)
 
     node_sched = scheduler.schedule_task_nodes(plan_doc, state_doc) if plan_doc else {
         "valid": True, "ready": [], "blocked": {}, "running": [], "completed": [], "stale": [], "order": [],
@@ -608,26 +658,16 @@ def build_context(repo, project_id: str, task_id: str, *,
             selected_node_id = node_sched["stale"][0]
 
     selected_node = None
-    required_gates: list[str] = []
-    plan_nodes = plan_doc.get("nodes", []) if plan_doc else []
     if isinstance(plan_nodes, list):
         for item in plan_nodes:
-            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
-                continue
-            nid = item["id"]
-            if nid == selected_node_id and selected_node is None:
+            if isinstance(item, dict) and item.get("id") == selected_node_id:
                 selected_node = dict(item)
-            gate = item.get("gate")
-            if gate:
-                required_gates.append(f"{nid} ({gate})" if isinstance(gate, str) else nid)
+                break
     effective_role = role or (selected_node.get("role") if selected_node else None) or "implementation"
 
     for item in task_doc.get("design_files", []) if isinstance(task_doc.get("design_files"), list) else []:
         if isinstance(item, str) and not is_sensitive_filename(item) and item not in design_files:
             design_files.append(item)
-    for item in task_doc.get("protected_files", []) if isinstance(task_doc.get("protected_files"), list) else []:
-        if isinstance(item, str) and not is_sensitive_filename(item) and item not in protected_files:
-            protected_files.append(item)
     spec_dir = storage.safe_path(managed, f"{task_rel}/spec")
     if spec_dir.is_dir():
         for spec_file in sorted(spec_dir.rglob("*")):
@@ -659,19 +699,6 @@ def build_context(repo, project_id: str, task_id: str, *,
         managed, task_rel, task_fp, transitive_upstream_fps,
     )
 
-    allowed_actions = [
-        "read_task_inputs",
-        "inspect_evidence",
-        "propose_plan_or_patch",
-    ]
-    if authorized_write:
-        allowed_actions.append("edit_authorized_design_files")
-    forbidden_actions = [
-        "modify_protected_files",
-        "bypass_independent_review_or_gates",
-        "unauthorized_git_push_or_destructive_delete",
-    ]
-
     bundle = {
         "schema_version": 1,
         "cache_key": cache_key,
@@ -686,7 +713,7 @@ def build_context(repo, project_id: str, task_id: str, *,
             "title": task_doc.get("title", task_id),
             "status": state_doc.get("status"),
             "objectives": task_doc.get("objectives", []),
-            "exit_criteria": task_doc.get("exit_criteria", []),
+            "exit_criteria": exit_criteria,
             "required_gates": required_gates,
             "prompt": prompt_text,
             "fingerprint": task_fp,
@@ -716,8 +743,13 @@ def build_context(repo, project_id: str, task_id: str, *,
         "invalidated_summaries": invalidated_summaries,
     }
 
-    # 全对象统一脱敏（含所有字典键和值）
+    # 统一脱敏背景字段，但强制约束（protected_files / allowed_actions / forbidden_actions / exit_criteria / required_gates）保持原样不改写
     bundle = _redact_obj(bundle)
+    bundle["allowed_actions"] = list(allowed_actions)
+    bundle["forbidden_actions"] = list(forbidden_actions)
+    bundle["files"]["protected_files"] = list(protected_files)
+    bundle["task"]["exit_criteria"] = list(exit_criteria)
+    bundle["task"]["required_gates"] = list(required_gates)
     bundle = _apply_budget(bundle, max_chars)
 
     if use_cache:

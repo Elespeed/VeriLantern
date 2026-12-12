@@ -90,9 +90,13 @@ def add_commands(commands):
                 command.add_argument("--agent-timeout", type=int, default=120)
                 command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
                 command.add_argument("--external-read", type=Path, action="append", default=[])
+                command.add_argument("--context-max-chars", type=int, default=16000,
+                                     help="托管任务启动前安全上下文最小字符预算上限")
             if action == "resume":
                 command.add_argument("--codex", default="codex")
                 command.add_argument("--agent-timeout", type=int, default=120)
+                command.add_argument("--context-max-chars", type=int, default=16000,
+                                     help="托管任务恢复前安全上下文最小字符预算上限")
             if action == "run":
                 command.add_argument("--from", dest="from_stage")
                 command.add_argument("--trusted-local", action="store_true")
@@ -690,6 +694,45 @@ def dispatch(args):
                         else nullcontext()
                     )
                     try:
+                        # 托管任务启动/恢复前先构建并校验最低安全上下文，预算不足时立即阻断执行（不丢弃强制约束）
+                        if managed_runtime and managed_claim_owner is not None:
+                            from .core import context_builder as task_context
+                            try:
+                                ctx_bundle = task_context.build_context(
+                                    managed_repo, args.project, args.task,
+                                    workspace=workspace,
+                                    max_chars=getattr(args, "context_max_chars", 16000),
+                                    authorized_write=bool(args.trusted_local),
+                                )
+                            except task_context.ContextBudgetError as exc:
+                                result = {
+                                    "status": "blocked",
+                                    "reason": str(exc),
+                                    "required_chars": exc.required_chars,
+                                    "max_chars": exc.max_chars,
+                                }
+                                print(json.dumps(result, indent=2, ensure_ascii=False))
+                                return 3
+                            # Python 托管任务同时校验受保护文件清单不得与实现目标重叠
+                            if project["domain"] == "python":
+                                from .domains.software import python_registered, _registration
+                                if python_registered(task, workspace, project):
+                                    reg = _registration(task, workspace, project)
+                                    impl_path = reg.get("implementation")
+                                    prot_list = ctx_bundle.get("files", {}).get("protected_files", [])
+                                    if impl_path and prot_list:
+                                        from pathlib import PurePosixPath
+                                        impl_p = PurePosixPath(impl_path)
+                                        for prot in prot_list:
+                                            if isinstance(prot, str) and prot.strip():
+                                                prot_p = PurePosixPath(prot.strip().replace("\\", "/"))
+                                                if impl_p == prot_p or impl_p.is_relative_to(prot_p):
+                                                    result = {
+                                                        "status": "blocked",
+                                                        "reason": f"Python 实现目标 {impl_path} 命中托管受保护路径 {prot}",
+                                                    }
+                                                    print(json.dumps(result, indent=2, ensure_ascii=False))
+                                                    return 3
                         with heartbeat_ctx:
                             # 已有 Python 注册时，走受固定验收命令约束的软件工作流。
                             from .domains.software import python_registered
@@ -777,9 +820,16 @@ def dispatch(args):
                                           "hint": f"Python tasks require workspace config/python/{args.project}/{args.task}.json"}
                                 code = 3
                             if managed_repo is not None and code == 0:
-                                result_path = storage.safe_path(task, "software/latest.json")
-                                if result_path.is_file():
-                                    doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
+                                if getattr(heartbeat_ctx, "lost_lease", False):
+                                    result = {
+                                        "status": "blocked",
+                                        "reason": f"lease_lost_during_execution:{getattr(heartbeat_ctx, 'last_error', 'unknown')}",
+                                    }
+                                    code = 3
+                                else:
+                                    result_path = storage.safe_path(task, "software/latest.json")
+                                    if result_path.is_file():
+                                        doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
                     finally:
                         if managed_runtime and managed_claim_owner is not None:
                             from .core import scheduler as task_scheduler

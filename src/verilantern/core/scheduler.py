@@ -456,15 +456,23 @@ def _task_version_fingerprint(managed_root: Path, task_rel_dir: str, *,
         parts["binding.json"] = binding_digest
     if repo_root is None and (managed_root.parent.parent / ".git").exists():
         repo_root = managed_root.parent.parent
-    if repo_root is not None:
-        paths = _scoped_source_paths(tdoc, _safe_doc(managed_root, binding_rel), workspace)
-        if paths:
-            parts["scoped_sources"] = {rel: _source_digest(repo_root, rel) for rel in sorted(paths)}
 
+    receipt_docs: dict[str, dict] = {}
     for rel in _ACCEPTANCE_RECEIPTS:
         digest = _file_digest(managed_root, f"{task_rel_dir}/{rel}")
         if digest != "missing":
             parts[rel] = digest
+            receipt_docs[rel] = _safe_doc(managed_root, f"{task_rel_dir}/{rel}")
+
+    if repo_root is not None:
+        paths = _scoped_source_paths(tdoc, _safe_doc(managed_root, binding_rel), workspace)
+        # 复用 collected.json 中记录的作用域文件集合，确保未在 task.yaml 重复声明时也能感知源码变更
+        col_scoped = receipt_docs.get("evidence/collected.json", {}).get("scoped_source_sha256")
+        if isinstance(col_scoped, dict):
+            paths.update(k for k in col_scoped if isinstance(k, str) and k.strip())
+        if paths:
+            parts["scoped_sources"] = {rel: _source_digest(repo_root, rel) for rel in sorted(paths)}
+
     try:
         state_path = storage.safe_path(managed_root, f"{task_rel_dir}/state.json")
         if state_path.is_file():
@@ -478,6 +486,9 @@ def _task_version_fingerprint(managed_root: Path, task_rel_dir: str, *,
                 "integration": state.get("integration"),
             }
             evidence = _declared_paths(state, ("evidence",))
+            rev_ev = receipt_docs.get("evidence/review.json", {}).get("evidence_sha256")
+            if isinstance(rev_ev, dict):
+                evidence.update(k for k in rev_ev if isinstance(k, str) and k.strip())
             if evidence:
                 task_dir = storage.safe_path(managed_root, task_rel_dir)
                 parts["declared_evidence"] = {rel: _file_digest(task_dir, rel) for rel in sorted(evidence)}
@@ -488,7 +499,7 @@ def _task_version_fingerprint(managed_root: Path, task_rel_dir: str, *,
 
 def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: str, *,
                              workspace: Path | None = None) -> list[str]:
-    """核对已完成任务的当前源码与验收时记录的哈希或 Git 提交。"""
+    """核对已完成任务的当前源码与验收时记录的哈希或 Git 提交（兼容 Windows CRLF 且检测权限模式变更）。"""
     state = _safe_doc(managed_root, f"{task_rel_dir}/state.json")
     if state.get("status") != "completed":
         return []
@@ -509,63 +520,92 @@ def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: 
                 if actual != expected:
                     detail = {"missing": "已删除", "unsafe": "路径不安全"}.get(actual, "内容已变更")
                     reasons[name] = f"验收后源码{detail}：{name}（{rel}）"
-        if not checked_commit and paths and isinstance(git, dict):
+        if not checked_commit and isinstance(git, dict):
             commit = git.get("candidate_commit") or git.get("head_commit")
             if (git.get("clean") is True or git.get("source_clean") is True) and isinstance(commit, str):
-                changes = _git_source_drift(repo_path, paths, commit)
-                if changes is not None:
-                    checked_commit = True
-                    for name, reason in changes.items():
-                        reasons.setdefault(name, reason)
+                effective_paths = set(paths)
+                # 若 task.yaml 未显式列出源码路径，但 state 记录了 base_commit 且与验收 commit 不同，自动推导该任务自身改动范围
+                base_c = state.get("base_commit")
+                if not effective_paths and isinstance(base_c, str) and base_c and base_c != commit:
+                    try:
+                        raw = git_manager._git_bytes(repo_path, "diff", "--name-only", "-z", base_c, commit)
+                        for entry in raw.split(b"\0"):
+                            if entry:
+                                name = os.fsdecode(entry).replace("\\", "/")
+                                if not name.startswith(".verilantern/"):
+                                    effective_paths.add(name)
+                    except ValueError:
+                        pass
+                if effective_paths:
+                    changes = _git_source_drift(repo_path, effective_paths, commit)
+                    if changes is not None:
+                        checked_commit = True
+                        for name, reason in changes.items():
+                            reasons.setdefault(name, reason)
     return [reasons[name] for name in sorted(reasons)]
 
 
 def _git_source_drift(repo: Path, paths: set[str], commit: str) -> dict[str, str] | None:
     if not re.fullmatch(r"(?:[0-9a-fA-F]{4,40}|[0-9a-fA-F]{64})", commit):
         return None
-    current: dict[str, str] = {}
     scopes: set[str] = set()
+    reasons: dict[str, str] = {}
     for rel in sorted(paths):
         try:
-            name = _source_path(repo, rel).relative_to(repo.resolve()).as_posix()
+            target = _source_path(repo, rel)
+            name = target.relative_to(repo.resolve()).as_posix()
         except NotADirectoryError:
-            current[rel] = "missing"
+            reasons[rel] = f"验收后源码已删除：{rel}（提交 {commit}）"
             continue
         except ValueError:
-            current[rel] = "unsafe"
+            reasons[rel] = f"验收后源码路径不安全：{rel}（提交 {commit}）"
             continue
         scopes.add(name)
-        digest = _source_digest(repo, rel)
-        if isinstance(digest, dict):
-            current.update(digest)
-        elif digest != "missing":
-            current[name] = digest
+    if not scopes:
+        return reasons
     try:
-        base = git_manager._git_bytes(repo, "rev-parse", "--verify", f"{commit}^{{commit}}").decode().strip()
-        tree = git_manager._git_bytes(repo, "ls-tree", "-r", "-z", base, "--", *sorted(scopes)) if scopes else b""
-        baseline = set()
-        for entry in tree.split(b"\0"):
-            if entry:
-                metadata, name_bytes = entry.split(b"\t", 1)
-                name = os.fsdecode(name_bytes)
-                if metadata.startswith((b"100644 blob ", b"100755 blob ")) and (
-                    name in scopes or not any(part.casefold() in _SOURCE_SKIP for part in Path(name).parts)
-                ):
-                    baseline.add(name)
-        reasons: dict[str, str] = {}
-        for name in sorted(current.keys() | baseline):
-            if current.get(name, "missing") == "missing":
+        base = git_manager._git_bytes(
+            repo, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}",
+        ).decode().strip()
+        # 使用 git diff 直接对比工作树与已验收提交，原生兼容 Windows CRLF 转换并识别文件模式变化
+        raw_diff = git_manager._git_bytes(
+            repo, "--no-replace-objects", "diff", "--name-status", "-z", base, "--", *sorted(scopes),
+        )
+        tokens = raw_diff.split(b"\0")
+        idx = 0
+        while idx < len(tokens):
+            status_b = tokens[idx]
+            idx += 1
+            if not status_b:
+                continue
+            status = os.fsdecode(status_b)
+            if idx >= len(tokens):
+                break
+            path_name = os.fsdecode(tokens[idx]).replace("\\", "/")
+            idx += 1
+            if status.startswith(("R", "C")) and idx < len(tokens):
+                new_name = os.fsdecode(tokens[idx]).replace("\\", "/")
+                idx += 1
+                path_name = new_name or path_name
+            if status.startswith("D"):
                 detail = "已删除"
-            elif current[name] == "unsafe":
-                detail = "路径不安全"
-            elif name not in baseline:
+            elif status.startswith("A"):
                 detail = "已新增"
             else:
-                original = git_manager._git_bytes(repo, "show", f"{base}:{name}")
-                if current[name] == hashlib.sha256(original).hexdigest():
-                    continue
                 detail = "内容已变更"
-            reasons[name] = f"验收后源码{detail}：{name}（提交 {base}）"
+            reasons[path_name] = f"验收后源码{detail}：{path_name}（提交 {base}）"
+
+        # 补充检测作用域目录内未跟踪的新增文件
+        raw_untracked = git_manager._git_bytes(
+            repo, "--no-replace-objects", "ls-files", "--others", "--exclude-standard", "-z", "--", *sorted(scopes),
+        )
+        for entry in raw_untracked.split(b"\0"):
+            if not entry:
+                continue
+            name = os.fsdecode(entry).replace("\\", "/")
+            if any(part.casefold() in _SOURCE_SKIP for part in Path(name).parts):
+                continue
+            reasons.setdefault(name, f"验收后源码已新增：{name}（提交 {base}）")
         return reasons
     except ValueError:
         return None
@@ -1037,13 +1077,45 @@ def claim_task(repo, project_id: str, task_id: str, *, owner_id: str,
         return {"claimed": True, "duplicate_start": False, "reason": "claimed", "claim": claim}
 
 
+def _claim_lock_path(repo_path: Path, project_id: str, workspace: Path | None = None, *, create: bool = True) -> Path:
+    claims_dir = _claims_root(repo_path, workspace, create=create)
+    return storage.safe_path(claims_dir, f".vl-claim-{storage._id(project_id)}.lock")
+
+
+def _issue_recovery_claim_locked(repo_path: Path, project_id: str, task_id: str, *,
+                                 owner_id: str, ttl_seconds: int = 1800,
+                                 workspace: Path | None = None, now: float | None = None) -> dict:
+    """在已持有任务锁与项目租约锁的前提下，为恢复接管者颁发单调递增代次的新租约。"""
+    current = _now_ts() if now is None else now
+    cfile = _claim_file(repo_path, project_id, task_id, workspace, create=True)
+    existing = _read_claim(cfile)
+    upstreams = capture_upstream_fingerprints(repo_path, project_id, task_id, transitive=True, workspace=workspace)
+    claim = {
+        "schema_version": 1,
+        "project_id": project_id,
+        "task_id": task_id,
+        "owner_id": owner_id,
+        "claimed_at": _iso(current),
+        "claimed_at_epoch": current,
+        "expires_at": _iso(current + ttl_seconds),
+        "expires_at_epoch": current + ttl_seconds,
+        "lease_epoch": int((existing or {}).get("lease_epoch", 0)) + 1,
+        "lease_token": uuid.uuid4().hex,
+        "released": False,
+        "renew_count": 0,
+        "upstream_fingerprints": upstreams,
+    }
+    storage.write_doc(cfile, claim)
+    return claim
+
+
 def release_claim(repo, project_id: str, task_id: str, *, owner_id: str,
                   lease_token: str | None = None, force: bool = False, workspace=None,
                   now: float | None = None) -> dict:
-    """释放任务领取租约，默认仅允许当前持有者释放。"""
+    """释放任务领取租约，默认要求匹配当前持有者与租约令牌，防止同 owner 旧进程误释放新租约。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
     ws = Path(workspace).expanduser().resolve() if workspace else None
-    lock_path = storage.safe_path(_claims_root(repo_path, ws), f".vl-claim-{storage._id(project_id)}.lock")
+    lock_path = _claim_lock_path(repo_path, project_id, ws, create=True)
     with storage.file_lock_retry(lock_path):
         cfile = _claim_file(repo_path, project_id, task_id, ws)
         existing = _read_claim(cfile)
@@ -1051,7 +1123,8 @@ def release_claim(repo, project_id: str, task_id: str, *, owner_id: str,
             return {"released": False, "reason": "not_claimed"}
         if not force and existing.get("owner_id") != owner_id:
             return {"released": False, "reason": "owned_by_other_agent", "holder": existing}
-        if not force and lease_token is not None and existing.get("lease_token") != lease_token:
+        stored_token = existing.get("lease_token")
+        if not force and isinstance(stored_token, str) and stored_token and lease_token != stored_token:
             return {"released": False, "reason": "lease_token_mismatch", "holder": existing}
         current = _now_ts() if now is None else now
         storage.write_doc(cfile, {**existing, "released": True, "released_at": _iso(current), "expires_at_epoch": 0})
@@ -1061,19 +1134,20 @@ def release_claim(repo, project_id: str, task_id: str, *, owner_id: str,
 def renew_claim(repo, project_id: str, task_id: str, *, owner_id: str,
                 lease_token: str | None = None, ttl_seconds: int = 1800, workspace=None,
                 authorized: bool = True, now: float | None = None) -> dict:
-    """在持锁且通过实时预算门禁时续租。"""
+    """在持锁、核验租约令牌且预算未硬耗尽时续租（不将在途预留计数误判为续租失败）。"""
     if not isinstance(owner_id, str) or not owner_id.strip():
         raise ValueError("owner_id 必须是非空文本")
     if type(ttl_seconds) is not int or ttl_seconds < 1:
         raise ValueError("ttl_seconds 必须是正整数")
     repo_path = Path(repo).expanduser().resolve(strict=True)
-    lock_path = storage.safe_path(_claims_root(repo_path, workspace), f".vl-claim-{storage._id(project_id)}.lock")
+    lock_path = _claim_lock_path(repo_path, project_id, workspace, create=True)
     from ..agents import budget as agent_budget
 
     with storage.file_lock_retry(lock_path):
         if not authorized:
             return {"renewed": False, "reason": "execution_not_authorized"}
-        budget = agent_budget.check_budget(repo_path, project_id, task_id)
+        # 续租属于当前已获准任务的保活心跳，不应被自身在途预留配额误拦截；但硬耗尽或 safe_stopped 仍阻断
+        budget = agent_budget.check_budget(repo_path, project_id, task_id, include_reservations=False)
         if budget.get("exhausted") or budget.get("allowed") is False:
             return {"renewed": False, "reason": budget.get("reason") or "budget_exhausted"}
         cfile = _claim_file(repo_path, project_id, task_id, workspace, create=False)
@@ -1082,7 +1156,8 @@ def renew_claim(repo, project_id: str, task_id: str, *, owner_id: str,
             return {"renewed": False, "reason": "not_claimed"}
         if doc["owner_id"] != owner_id:
             return {"renewed": False, "reason": "owned_by_other_agent", "holder": doc}
-        if lease_token is not None and doc.get("lease_token") != lease_token:
+        stored_token = doc.get("lease_token")
+        if isinstance(stored_token, str) and stored_token and lease_token != stored_token:
             return {"renewed": False, "reason": "lease_token_mismatch", "holder": doc}
         current = _now_ts() if now is None else now
         if not _claim_is_active(doc, current):
@@ -1094,49 +1169,62 @@ def renew_claim(repo, project_id: str, task_id: str, *, owner_id: str,
         return {"renewed": True, "reason": "renewed", "claim": doc}
 
 
+def _evaluate_claim_fence(doc: dict | None, *, actor: str,
+                          lease_token: str | None = None, lease_epoch: int | None = None,
+                          require_active_if_claimed: bool = True, now: float | None = None) -> dict:
+    """在已持锁状态下评估租约 fencing 资格，拒绝无令牌绕过、过期、已释放或被取代的写入者。"""
+    current = _now_ts() if now is None else now
+    active = doc if _claim_is_active(doc, current) else None
+    released = doc is not None and doc.get("released") is True
+    expired = doc is not None and not released and active is None
+    superseded = "任务租约已过期、释放或被新租约取代，禁止旧写入"
+    code, reason = None, None
+    if active is not None and active["owner_id"] != actor:
+        code = "owned_by_other_agent"
+        reason = f"任务已被其他 Agent ({active['owner_id']}) 持有活跃租约"
+    elif lease_token is not None:
+        if doc is None:
+            code, reason = "not_claimed", "任务没有可核验的租约"
+        elif (doc["owner_id"] != actor or doc.get("lease_token") != lease_token
+              or (lease_epoch is not None and doc.get("lease_epoch") != lease_epoch)):
+            code, reason = "lease_superseded", superseded
+        elif released:
+            code, reason = "lease_released", "任务租约已释放，禁止继续写入"
+        elif expired:
+            code, reason = "lease_expired", f"Agent ({actor}) 的任务租约已过期，禁止继续写入"
+    elif require_active_if_claimed and doc is not None:
+        stored_token = doc.get("lease_token")
+        if lease_epoch is not None and (
+            active is None or doc.get("lease_epoch") != lease_epoch or doc["owner_id"] != actor
+        ):
+            code, reason = "lease_superseded", superseded
+        elif active is not None and isinstance(stored_token, str) and stored_token:
+            code = "lease_token_required"
+            reason = "任务当前处于令牌化租约保护下，必须提供匹配的 lease_token 才允许写入"
+        elif expired and doc["owner_id"] == actor:
+            code, reason = "lease_expired", f"Agent ({actor}) 的任务租约已过期，禁止继续写入"
+    return {"allowed": code is None, "reason": reason, "code": code,
+            "claim": active if code is None else doc}
+
+
 def verify_claim_fence(repo, project_id: str, task_id: str, *, actor: str,
                        lease_token: str | None = None, lease_epoch: int | None = None,
                        require_active_if_claimed: bool = True, workspace=None,
-                       now: float | None = None) -> dict:
-    """检查写入者身份及租约代次，拒绝过期或被取代的写入者。"""
+                       now: float | None = None, _already_locked: bool = False) -> dict:
+    """检查写入者身份、令牌及租约代次，拒绝无令牌绕过、过期、已释放或被取代的写入者。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
     claims_dir = _claims_root(repo_path, workspace, create=False)
     cfile = _claim_file(repo_path, project_id, task_id, workspace, create=False)
-    lock = nullcontext()
     claims_exist = claims_dir.is_dir()
-    if claims_exist:
-        lock_path = storage.safe_path(claims_dir, f".vl-claim-{storage._id(project_id)}.lock")
-        lock = storage.file_lock_retry(lock_path)
+    lock = nullcontext()
+    if claims_exist and not _already_locked:
+        lock = storage.file_lock_retry(_claim_lock_path(repo_path, project_id, workspace, create=False))
     with lock:
         doc = _read_claim(cfile) if claims_exist else None
-        current = _now_ts() if now is None else now
-        active = doc if _claim_is_active(doc, current) else None
-        released = doc is not None and doc.get("released") is True
-        expired = doc is not None and not released and active is None
-        superseded = "任务租约已过期、释放或被新租约取代，禁止旧写入"
-        code, reason = None, None
-        if active is not None and active["owner_id"] != actor:
-            code = "owned_by_other_agent"
-            reason = f"任务已被其他 Agent ({active['owner_id']}) 持有活跃租约"
-        elif lease_token is not None:
-            if doc is None:
-                code, reason = "not_claimed", "任务没有可核验的租约"
-            elif (doc["owner_id"] != actor or doc.get("lease_token") != lease_token
-                  or (lease_epoch is not None and doc.get("lease_epoch") != lease_epoch)):
-                code, reason = "lease_superseded", superseded
-            elif released:
-                code, reason = "lease_released", "任务租约已释放，禁止继续写入"
-            elif expired:
-                code, reason = "lease_expired", f"Agent ({actor}) 的任务租约已过期，禁止继续写入"
-        elif require_active_if_claimed and doc is not None:
-            if expired and doc["owner_id"] == actor:
-                code, reason = "lease_expired", f"Agent ({actor}) 的任务租约已过期，禁止继续写入"
-            elif lease_epoch is not None and (
-                active is None or doc.get("lease_epoch") != lease_epoch or doc["owner_id"] != actor
-            ):
-                code, reason = "lease_superseded", superseded
-        return {"allowed": code is None, "reason": reason, "code": code,
-                "claim": active if code is None else doc}
+        return _evaluate_claim_fence(
+            doc, actor=actor, lease_token=lease_token, lease_epoch=lease_epoch,
+            require_active_if_claimed=require_active_if_claimed, now=now,
+        )
 
 
 class LeaseHeartbeat:

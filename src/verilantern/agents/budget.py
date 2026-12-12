@@ -336,6 +336,7 @@ def check_budget(repo, project_id: str, task_id: str | None = None, *,
                  task_limits: dict | None = None,
                  is_retry: bool = False,
                  allow_unknown_usage: bool = False,
+                 include_reservations: bool = True,
                  workspace=None) -> dict:
     """只读评估项目级与任务级预算状态，返回是否允许继续调用及安全停止原因。"""
     del workspace
@@ -350,7 +351,11 @@ def check_budget(repo, project_id: str, task_id: str | None = None, *,
     )
 
     all_entries = ledger.get("entries", [])
-    reservations = ledger.get("reservations", {}) if isinstance(ledger.get("reservations"), dict) else {}
+    reservations = (
+        ledger.get("reservations", {})
+        if include_reservations and isinstance(ledger.get("reservations"), dict)
+        else {}
+    )
     proj_res = len(reservations)
     proj_retry_res = sum(1 for r in reservations.values() if isinstance(r, dict) and r.get("is_retry"))
     project_usage = _aggregate_entries(all_entries, active_reservations=proj_res, active_retry_reservations=proj_retry_res)

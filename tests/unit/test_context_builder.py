@@ -302,3 +302,51 @@ def test_context_rejects_sensitive_prompt_redacts_keys_and_transitive_invalidati
     assert b2["semantic_summaries"] == []
     assert any("upstream_changed:a" in item["reason"] for item in b2["invalidated_summaries"])
 
+
+def test_a2_protected_files_not_dropped_by_sensitive_filter_and_tampered_cache_rejected(tmp_path):
+    """A2-01 & A3-02 回归：名称含 secret/token 的受保护文件绝不静默丢弃，篡改缓存被拒绝，workspace 上游源码变动令上下文缓存失效。"""
+    repo = _init_repo(tmp_path)
+    (repo / "src").mkdir()
+    (repo / "src" / "up_impl.py").write_text("V = 1\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_secret_guard.py").write_text("def test_s(): assert True\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run(["git", "-C", str(repo), "commit", "-qm", "init-a2"], check=True)
+
+    storage.create_managed_project(repo, "p", title="保护测试")
+    storage.create_managed_task(repo, "p", "up", title="上游", prompt="上游")
+    td = storage.create_managed_task(repo, "p", "down", title="下游", prompt="下游", depends_on=["up"])
+    tdoc = storage.read_doc(td / "task.yaml")
+    tdoc["protected_files"] = ["tests/test_secret_guard.py", "config/token_policy.yaml"]
+    storage.write_doc(td / "task.yaml", tdoc)
+
+    ws = storage.init_workspace(tmp_path / "ws")
+    storage.create_project(ws, "rp", repo, "python", ["src/up_impl.py", "tests/test_secret_guard.py"])
+    storage.create_task(ws, "rp", "rt")
+    (ws / "config/python/rp").mkdir(parents=True)
+    storage.write_doc(ws / "config/python/rp/rt.json", {
+        "schema_version": 1, "tests": ["tests/test_secret_guard.py"], "implementation": "src/up_impl.py", "timeout": 30,
+    })
+    from verilantern.core import doc_bridge
+    doc_bridge.bind_task(repo, "p", "up", ws, "rp", "rt")
+
+    b1 = cb.build_context(repo, "p", "down", workspace=ws)
+    assert "tests/test_secret_guard.py" in b1["files"]["protected_files"]
+    assert "config/token_policy.yaml" in b1["files"]["protected_files"]
+
+    # 篡改缓存移除 forbidden_actions -> 再次构建必须忽略篡改缓存并完整重建
+    cpath, _ = cb._cache_and_lock(repo, "p", "down", create=False)
+    tampered = storage.read_doc(cpath)
+    tampered["forbidden_actions"] = []
+    storage.write_doc(cpath, tampered)
+    b_rebuilt = cb.build_context(repo, "p", "down", workspace=ws)
+    assert b_rebuilt["cache_hit"] is False
+    assert b_rebuilt["forbidden_actions"]
+
+    # A3-02：修改绑定上游的 Python 实现源码 -> 下游带 workspace 的上下文缓存必须自动失效
+    (repo / "src" / "up_impl.py").write_text("V = 2\n", encoding="utf-8")
+    b_after = cb.build_context(repo, "p", "down", workspace=ws)
+    assert b_after["cache_hit"] is False
+    assert b_after["cache_key"] != b_rebuilt["cache_key"]
+
+
