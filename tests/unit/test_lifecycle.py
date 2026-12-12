@@ -296,14 +296,23 @@ def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ance
     with pytest.raises(ValueError, match="非交付记录源码变更"):
         lifecycle.verify_candidate_binding(repo, "bind", "t1", target_commit=c3)
 
-    # 5. 若跨源码快照原封不动复用 C2 的旧 JUnit 文件 -> 必须标记 stale_for_candidate_commit 并拒绝 approve 与 completed
+    # 5. 若跨源码快照原封不动复用 C2 的旧 JUnit 文件（即便连续重试第二次）-> 必须始终标记 stale 并拒绝 approve 与 completed
     reused_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c2, extra_evidence=["report.md"])
     assert reused_col["tests"]["stale_for_candidate_commit"] is True
     assert reused_col["tests"]["all_passed"] is False
+    reused_col_retry = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c2, extra_evidence=["report.md"])
+    assert reused_col_retry["tests"]["stale_for_candidate_commit"] is True
+    assert reused_col_retry["tests"]["all_passed"] is False
     with pytest.raises(ValueError, match="早于当前候选提交"):
         lifecycle.record_review_receipt(
             repo, "bind", "t1", reviewer="rev", verdict="approve",
             evidence_refs=["report.md", "evidence/collected.json"],
+        )
+    with pytest.raises(ValueError, match="all_passed"):
+        lifecycle.transition_task(
+            repo, "bind", "t1", "completed",
+            acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+            remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
         )
 
     # 重新对 C3 运行并产出新的 JUnit 报告后再采集测试与审核，仅提交交付记录产生 C4 -> C4 与 C3 源码快照一致，允许验收与集成

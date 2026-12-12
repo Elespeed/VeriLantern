@@ -548,11 +548,20 @@ def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: 
                 checked_commit = True
                 for name, reason in changes.items():
                     reasons.setdefault(name, reason)
-                # 记录经 Git 验证与已验收提交一致的跟踪路径，避免跨平台 CRLF 造成原始字节哈希误报
+                # 记录经 Git 验证与已验收提交一致的跟踪路径，排除 assume-unchanged / skip-worktree 隐藏标记文件
                 try:
                     base = git_manager._git_bytes(
                         repo_path, "--no-replace-objects", "rev-parse", "--verify", f"{commit}^{{commit}}",
                     ).decode().strip()
+                    hidden_flags: set[str] = set()
+                    flags_raw = git_manager._git_bytes(
+                        repo_path, "--no-replace-objects", "ls-files", "-v", "-z", "--", *sorted(effective_paths),
+                    )
+                    for entry in flags_raw.split(b"\0"):
+                        if len(entry) >= 3 and entry[1:2] == b" ":
+                            flag = chr(entry[0])
+                            if flag in {"h", "s", "S"}:
+                                hidden_flags.add(os.fsdecode(entry[2:]).replace("\\", "/"))
                     tracked_raw = git_manager._git_bytes(
                         repo_path, "--no-replace-objects", "ls-tree", "-r", "--name-only", "-z", base,
                         "--", *sorted(effective_paths),
@@ -560,7 +569,7 @@ def detect_task_source_drift(repo_path: Path, managed_root: Path, task_rel_dir: 
                     for entry in tracked_raw.split(b"\0"):
                         if entry:
                             tname = os.fsdecode(entry).replace("\\", "/")
-                            if tname not in changes:
+                            if tname not in changes and tname not in hidden_flags:
                                 git_verified_paths.add(tname)
                 except ValueError:
                     pass

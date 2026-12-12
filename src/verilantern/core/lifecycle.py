@@ -916,10 +916,15 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
     if rc_anc != 0:
         raise ValueError(f"目标分支 {target_ref} 尚未包含已验证提交 {verified_commit}，拒绝登记 merged")
 
-    # 若目标分支就是当前开发分支且其尖端已领先 verified_commit，无论本地还是运行时路径均禁止掩盖尖端未验证源码变更
+    # 若目标分支就是当前开发分支（无论是分支名还是尖端 SHA）且尖端已领先 verified_commit，均禁止掩盖尖端未验证源码变更
     rc_cur, cur_ref = _git_run(repo_path, "symbolic-ref", "HEAD")
+    rc_cur_h, cur_head = _git_run(repo_path, "rev-parse", "--verify", "HEAD^{commit}")
     rc_norm_t, norm_target = _git_run(repo_path, "rev-parse", "--symbolic-full-name", target_ref)
-    if (rc_cur == 0 and rc_norm_t == 0 and cur_ref and cur_ref == norm_target and resolved_target != resolved_commit):
+    target_is_current_tip = (
+        (rc_cur == 0 and rc_norm_t == 0 and bool(cur_ref) and cur_ref == norm_target)
+        or (rc_cur_h == 0 and bool(cur_head) and cur_head == resolved_target)
+    )
+    if target_is_current_tip and resolved_target != resolved_commit:
         if runtime_matched:
             changed = _git_diff_paths(repo_path, resolved_commit, resolved_target)
             disallowed = [p for p in changed if not is_allowed_delivery_record_path(p)]
@@ -1263,6 +1268,23 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                 f"工作树存在未提交的非交付源码变更或缺少 HEAD，拒绝采集验收证据: {(git_info or {}).get('dirty_source_paths')}"
             )
 
+    existing_collected_path = storage.safe_path(task_dir, "evidence/collected.json")
+    junit_snapshot_history: dict[str, str] = {}
+    if existing_collected_path.is_file():
+        try:
+            prev_col = storage.read_doc(existing_collected_path)
+            prev_hist = prev_col.get("junit_snapshot_history")
+            if isinstance(prev_hist, dict):
+                for k, v in prev_hist.items():
+                    if isinstance(k, str) and isinstance(v, str):
+                        junit_snapshot_history[k] = v
+            prev_snap = (prev_col.get("git") or {}).get("source_snapshot_sha256")
+            prev_jsha = (prev_col.get("tests") or {}).get("junit_sha256")
+            if isinstance(prev_jsha, str) and isinstance(prev_snap, str) and prev_jsha not in junit_snapshot_history:
+                junit_snapshot_history[prev_jsha] = prev_snap
+        except ValueError:
+            pass
+
     test_metrics = None
     if junit_xml is not None:
         xml_path = Path(junit_xml).expanduser().resolve(strict=True)
@@ -1275,23 +1297,19 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
         junit_sha = _sha_file(xml_path)
         junit_mtime = xml_path.stat().st_mtime
         stale_for_commit = False
+        cur_snap = git_info.get("source_snapshot_sha256") if git_info else None
         if git_info and git_info.get("candidate_commit"):
             rc_ts, commit_ts_raw = _git_run(repo_path, "show", "-s", "--format=%ct", git_info["candidate_commit"])
             if rc_ts == 0 and commit_ts_raw.isdigit():
                 if junit_mtime + 1.0 < float(int(commit_ts_raw)):
                     stale_for_commit = True
-        # 检测是否跨不同源码快照原封不动复用同一份旧 JUnit XML 文件
-        existing_collected_path = storage.safe_path(task_dir, "evidence/collected.json")
-        if existing_collected_path.is_file() and git_info and git_info.get("source_snapshot_sha256"):
-            try:
-                prev_col = storage.read_doc(existing_collected_path)
-                prev_snap = (prev_col.get("git") or {}).get("source_snapshot_sha256")
-                prev_jsha = (prev_col.get("tests") or {}).get("junit_sha256")
-                if (isinstance(prev_snap, str) and prev_snap != git_info["source_snapshot_sha256"]
-                        and isinstance(prev_jsha, str) and prev_jsha == junit_sha):
-                    stale_for_commit = True
-            except ValueError:
-                pass
+        # 持久化跨快照 JUnit 首次绑定历史，防止重复调用 collect_evidence 洗白旧测试报告
+        if isinstance(cur_snap, str):
+            first_snap = junit_snapshot_history.get(junit_sha)
+            if first_snap is not None and first_snap != cur_snap:
+                stale_for_commit = True
+            elif first_snap is None and not stale_for_commit:
+                junit_snapshot_history[junit_sha] = cur_snap
         if require_clean_source and stale_for_commit:
             raise ValueError("提供的 JUnit 测试报告早于候选提交生成或与旧源码快照完全重复，请针对当前候选版本重新执行测试")
         test_metrics = {
@@ -1336,6 +1354,7 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
         "tests": test_metrics,
         "files": files_index,
         "scoped_source_sha256": scoped_source_sha256,
+        "junit_snapshot_history": junit_snapshot_history,
     }
     ev_dir = storage.safe_path(task_dir, "evidence")
     ev_dir.mkdir(exist_ok=True)
