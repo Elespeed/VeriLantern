@@ -1,14 +1,498 @@
 {
   "schema_version": 1,
   "project_id": "self-hosting",
+  "parent_id": "verilantern",
   "task_states": [
-    "tasks/runtime-doc-bridge/state.json",
-    "tasks/runtime-software-domain/state.json",
-    "tasks/runtime-self-hosting-pilot/state.json",
-    "tasks/managed-layout/state.json",
-    "tasks/incremental-sync/state.json",
-    "tasks/unified-activation/state.json",
     "tasks/git-baseline-consolidation/state.json",
-    "tasks/resource-lifecycle/state.json"
-  ]
+    "tasks/incremental-sync/state.json",
+    "tasks/managed-layout/state.json",
+    "tasks/resource-lifecycle/state.json",
+    "tasks/runtime-doc-bridge/state.json",
+    "tasks/runtime-self-hosting-pilot/state.json",
+    "tasks/runtime-software-domain/state.json",
+    "tasks/unified-activation/state.json"
+  ],
+  "status": "pending_acceptance",
+  "healthy": true,
+  "source_fingerprint": "93e403dbf0ee38502a3245fe30c13d298cafd5e93376a62f9a8f96ae8b20ff47",
+  "summary": {
+    "total_tasks": 8,
+    "direct_tasks": 8,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "completed": 7,
+      "pending_acceptance": 1
+    },
+    "acceptance_counts": {
+      "pass": 1,
+      "pending": 1,
+      "recorded_completed": 6
+    },
+    "integration_counts": {
+      "merged": 1,
+      "unknown": 7
+    },
+    "resource_counts": {
+      "preview_complete": 1,
+      "unrecorded": 7
+    },
+    "nodes": {
+      "total": 30,
+      "completed": 9,
+      "pending": 21,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "item": "原 V1 P4–P7 的历史系统交付未重新验收。"
+      },
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "item": "跨领域的语义等价与下游执行仍由各域的授权门禁处理。"
+      }
+    ],
+    "evidence_index": [
+      {
+        "project": "self-hosting",
+        "task": "git-baseline-consolidation",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/handoff.json",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-before.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/artifacts/pilot-candidates.bundle",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-uvm-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-git-context-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/integration-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-after.txt"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/incremental-sync/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "managed-layout",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/managed-layout/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "resource-lifecycle",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-final-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/review.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/isolated-legacy-migration.json",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/real-read-only-preview.json"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-doc-bridge",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-doc-bridge/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-self-hosting-pilot",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md",
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/evidence/pilot.json"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-software-domain",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-software-domain/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "unified-activation",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/unified-activation/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      }
+    ],
+    "tasks": {
+      "git-baseline-consolidation": {
+        "title": "Git 基线整合",
+        "status": "completed",
+        "depends_on": [
+          "unified-activation",
+          "runtime-self-hosting-pilot"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "acceptance",
+            "cleanup",
+            "integrate",
+            "verify-history"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/handoff.json",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-before.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/artifacts/pilot-candidates.bundle",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-uvm-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-git-context-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/integration-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-after.txt"
+        ],
+        "updated_at": "2026-12-08",
+        "healthy": true
+      },
+      "incremental-sync": {
+        "title": "增量同步",
+        "status": "pending_acceptance",
+        "depends_on": [
+          "managed-layout",
+          "runtime-doc-bridge"
+        ],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "draft",
+            "freeze-inputs",
+            "reuse",
+            "verify"
+          ]
+        },
+        "blockers": [],
+        "remaining": [
+          "原 V1 P4–P7 的历史系统交付未重新验收。",
+          "跨领域的语义等价与下游执行仍由各域的授权门禁处理。"
+        ],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/incremental-sync/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ],
+        "updated_at": "2026-12-07",
+        "healthy": true
+      },
+      "managed-layout": {
+        "title": "托管布局迁移",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "draft",
+            "inventory",
+            "migrate",
+            "verify"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/managed-layout/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ],
+        "updated_at": "2026-12-07",
+        "healthy": true
+      },
+      "resource-lifecycle": {
+        "title": "集成与资源生命周期管理",
+        "status": "completed",
+        "depends_on": [
+          "git-baseline-consolidation"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "isolated-lifecycle",
+            "independent-review",
+            "read-only-pilot"
+          ]
+        },
+        "integration": {
+          "status": "merged",
+          "target_ref": "refs/heads/main"
+        },
+        "resources": {
+          "status": "preview_complete",
+          "estimated_release_bytes": 0,
+          "released_bytes": 0
+        },
+        "nodes": {
+          "total": 5,
+          "completed": 5,
+          "completed_ids": [
+            "baseline",
+            "implementation",
+            "independent-review",
+            "isolated-lifecycle",
+            "read-only-pilot"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-final-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/review.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/isolated-legacy-migration.json",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/real-read-only-preview.json"
+        ],
+        "updated_at": "2026-12-10",
+        "healthy": true
+      },
+      "runtime-doc-bridge": {
+        "title": "文档任务导入与项目映射",
+        "status": "completed",
+        "depends_on": [
+          "managed-layout"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 3,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "design",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-doc-bridge/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ],
+        "updated_at": "2026-12-07",
+        "healthy": true
+      },
+      "runtime-self-hosting-pilot": {
+        "title": "VeriLantern 自举试点",
+        "status": "completed",
+        "depends_on": [
+          "runtime-doc-bridge",
+          "runtime-software-domain",
+          "unified-activation"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 3,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "design",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md",
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/evidence/pilot.json"
+        ],
+        "updated_at": "2026-12-07",
+        "healthy": true
+      },
+      "runtime-software-domain": {
+        "title": "软件工程运行时领域包",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 3,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "design",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-software-domain/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ],
+        "updated_at": "2026-12-07",
+        "healthy": true
+      },
+      "unified-activation": {
+        "title": "统一激活",
+        "status": "completed",
+        "depends_on": [
+          "managed-layout",
+          "incremental-sync",
+          "runtime-software-domain"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "discover",
+            "dispatch",
+            "draft",
+            "verify"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/self-hosting/tasks/unified-activation/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ],
+        "updated_at": "2026-12-07",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
 }

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "automation-acceptance",
+  "collected_at": "2026-12-12T12:01:58.004603+00:00",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "tests": {
+    "source": "wsl-full-junit.xml",
+    "command": "WSL: PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 PYTHONPATH=src python3 -B -m pytest -q -p no:cacheprovider -rs (246 passed, 5 skipped); Windows: 231 passed, 20 skipped",
+    "total": 251,
+    "passed": 246,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 5,
+    "all_passed": true
+  },
+  "files": [
+    {
+      "path": "report.md",
+      "exists": true,
+      "bytes": 4490,
+      "sha256": "bec13ea60623c1df5a04e2519821d8c8ee08ca38672da613ce8a61e48e23b542"
+    },
+    {
+      "path": "evidence/wsl-full-pytest.txt",
+      "exists": true,
+      "bytes": 702,
+      "sha256": "62a4e98809e952520493d8c5097b08ea4de4ee300586024d429176d2024b2f57"
+    },
+    {
+      "path": "evidence/wsl-full-junit.xml",
+      "exists": true,
+      "bytes": 33764,
+      "sha256": "9198a98cdda0a2a662fb57a6efe4cc477dac532127c55471f9386d79066bd7e2"
+    },
+    {
+      "path": "evidence/windows-full-pytest.txt",
+      "exists": true,
+      "bytes": 1565,
+      "sha256": "f72c5fa85afff750b98bcd1c385d9ea6f591cea69aa78b537ea4521635f851cc"
+    },
+    {
+      "path": "evidence/windows-full-junit.xml",
+      "exists": true,
+      "bytes": 36358,
+      "sha256": "5ceade8e5e844a2128014320a4e28db6b9412ba0521761e6f0f74651a83e0136"
+    },
+    {
+      "path": "evidence/self-hosting-pilot.json",
+      "exists": true,
+      "bytes": 1466,
+      "sha256": "467e0a0ab69cc7cee86e37148a0abbcec45d8287a304f4c5bdf1906874d0525b"
+    }
+  ]
+}

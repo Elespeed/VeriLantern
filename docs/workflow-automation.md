@@ -1,0 +1,91 @@
+# VeriLantern 确定性工作流自动化架构与迁移指南
+
+本指南说明 VeriLantern 工作流自动化引擎（`workflow-automation`）的架构、状态权威来源与派生关系、CLI 命令示例以及历史工程无损迁移方案。
+
+## 1. 核心原则
+
+- **确定性操作由 Python 引擎执行**：状态聚合、依赖图校验、并发防重领取、按需上下文构建、状态机流转、客观报告统计与用量预算核算全部由确定性 Python 模块负责。
+- **语义理解与决策由 Agent 执行**：Agent 仅负责需求拆解、架构设计、代码/RTL 实现与独立语义审核，不再手工维护派生状态文件或 README 统计表。
+- **领域无关且双域兼容**：核心引擎位于 `src/verilantern/core/` 与 `src/verilantern/agents/`，对 `digital_ic` 与 `python` 领域一视同仁。
+- **门禁不可绕过**：独立审核、受保护测试、执行授权、预算上限与显式 Git 集成授权均由引擎强制校验。
+
+## 2. 状态权威来源与派生关系
+
+| 类别 | 路径 | 角色 | 写入方与约束 |
+| --- | --- | --- | --- |
+| **权威清单** | `.verilantern/managed.yaml` | 托管项目注册表 | `init --repo` / `project create-managed` |
+| **权威项目定义** | `<project>/project.yaml`、`plan.yaml` | 嵌套父子关系、直属任务、里程碑与维护索引 | 建档 CLI / 人工修订；聚合器只读 |
+| **权威任务状态** | `<task>/task.yaml`、`plan.yaml`、`state.json`、`prompt.md` | 任务唯一权威定义与四维进度记录 | `lifecycle.transition_task` / `recover_task` 经门禁原子写入 |
+| **权威运行回执** | `<workspace>/projects/<p>/tasks/<t>/software/`、`delivery/`、`matrix/` | 真实工具执行与独立审核不可变回执 | 领域运行时写入，经 `doc_bridge._verified_result` 校验 |
+| **派生状态索引** | `<project>/status.json` | 递归汇总的四维计数、节点进度、阻塞原因、证据索引与完整性诊断 | `state_aggregator` 原子生成，删除后可从权威记录 100% 重建 |
+| **派生导航区块** | `<project>/README.md` 中 `<!-- verilantern:auto:start -->` 至 `<!-- verilantern:auto:end -->` | 确定性项目状态汇总表 | `state_aggregator` 按原始字节更新，区块外人工内容一字节不变 |
+| **派生客观报告区** | `<task>/report.md` 中 `<!-- verilantern:report-auto:start -->` 至 `<!-- verilantern:report-auto:end -->` | JUnit 测试统计、Git 基线、节点与证据哈希索引 | `lifecycle.generate_report` 维护，保留人工/Agent 语义说明 |
+| **本地运行态缓存** | `.verilantern/local/`（已纳入 `.gitignore`） | 并发领取租约、上下文缓存、操作日志 WAL、预算账本 | 引擎原子维护，不污染 Git 工作区 |
+
+## 3. 五大核心模块总览
+
+1. **状态聚合与自动索引（`src/verilantern/core/state_aggregator.py`）**
+   - 自底向上递归聚合任意层级的嵌套 Project/Task 树；所有路径与扫描入口均经 `storage.safe_path` 校验（拒绝符号链接与重解析点）。
+   - 严格区分 **执行状态（execution）**、**验收结论（acceptance）**、**集成状态（integration）**、**资源状态（resources）**。
+   - 历史 `pending_acceptance` 任务永不被静默升级为 `completed` 或 `pass`；缺失、冲突、损坏或标记畸形显式汇报并令 `status`/`doctor` 返回退出码 `3`。
+   - 全内容规范化比对，重复运行零写入、零 Git Diff；`--rebuild` 支持删除所有 `status.json` 后全量重建（含 V1 `milestone_states`/`maintenance_states`/`acceptance_report`）。
+2. **依赖管理与确定性调度（`src/verilantern/core/scheduler.py`）**
+   - 校验 Task 级与 Node 级 DAG（环路径、缺失依赖、自依赖、重复依赖、非法引用）。
+   - 支持三档前置条件：`execution`（执行完成）、`acceptance`（验收通过，默认）、`integration`（已集成 `merged`）。
+   - 计算 `Ready`/`Blocked`/`Running`/`Pending Acceptance`/`Completed` 与并行执行波次 `waves`，检测上游版本指纹变化引发的下游传递失效。
+   - 提供原子并发领取租约（`claim_task`/`release_claim`），防止多 Agent 重复领取，对同 owner 重复启动幂等返回；不绕过执行授权与预算门禁。
+3. **Agent 上下文自动构建（`src/verilantern/core/context_builder.py`）**
+   - 按需收集目标任务需求、约束、当前执行节点与角色、设计文件与受保护文件、直接上游结果、检查点/失败原因、证据索引、Git 基线、剩余目标与允许/禁止操作。
+   - 同时支持结构化 JSON 与紧凑纯文本输出，支持字符预算裁剪、敏感文件过滤与密钥/凭据脱敏。
+   - 上下文缓存与 Agent 语义摘要绑定当前任务指纹与直接上游指纹，上游变更时自动失效并重建，绝不复用过期摘要。
+4. **生命周期自动化（`src/verilantern/core/lifecycle.py`）**
+   - 集中式确定性状态机（`transition_task`），强制检验完成门禁（`acceptance.verdict == "pass"`、计划门禁节点全部完成、真实证据文件存在、`remaining` 清空）与显式集成授权门禁（`authorized_integration=True`）。
+   - 每次合法状态变更均写入操作日志（`oplog`），并在落盘后自动触发 `refresh_ancestors` 刷新所有祖先项目状态。
+   - 内置 `collect_evidence`（JUnit XML + Git 基线 + 证据 SHA-256）、`generate_report` 与 `recover_task`（中断恢复、带上限的失败重试、失效节点 DAG 局部重跑）。
+5. **Agent 用量与预算管理（`src/verilantern/agents/budget.py`、`src/verilantern/agents/router.py`）**
+   - 完全与模型供应商解耦，源码不硬编码任何模型名称或价格；通过 `BackendCapabilities` 适配器适配不同后端能力。
+   - 记录模型调用次数、Token 用量、耗时、重试次数与可选实际费用；无法获取真实用量时显式标记 `"unknown"`，混合场景标记 `"partial"`，绝不伪造精确统计。
+   - 支持任务级与项目级预算上限及重试上限；预算耗尽后触发安全停止并联动调度器阻断发放，提高预算后通过 `resume_after_budget_increase` 安全恢复。
+
+## 4. CLI 使用示例
+
+```sh
+# 1. 在总项目下新建嵌套子项目与任务
+verilantern project create-managed subproj --repo . --parent verilantern --title "子项目"
+verilantern task create subproj task-a --repo . --title "任务 A" --objective "目标说明" --exit-criterion "验收条件"
+verilantern task create subproj task-b --repo . --title "任务 B" --depends-on task-a
+
+# 2. 查看全仓聚合状态 / 刷新派生索引 / 全量重建并同步 README 自动区
+verilantern status .
+verilantern status . --write --update-readme
+verilantern project sync subproj --repo . --rebuild --update-readme
+
+# 3. 完整性诊断（检测损坏状态、冲突、过期派生索引与 Workspace）
+verilantern doctor .
+
+# 4. 依赖图校验与确定性调度（默认不绕过执行授权）
+verilantern project schedule subproj --repo .
+verilantern project schedule subproj --repo . --authorized --max-parallel 2 --default-require acceptance
+
+# 5. 构建按需脱敏的 Agent 上下文包（JSON / 紧凑文本）
+verilantern task context subproj task-a --repo . --format text --max-chars 8000
+verilantern task context subproj task-a --repo . --format json --no-cache
+
+# 6. 确定性状态流转与故障恢复
+verilantern task transition subproj task-a --repo . --to running --actor agent-1
+verilantern task recover subproj task-a --repo . --max-retries 3
+
+# 7. 查询任务级 / 项目级 Agent 用量与预算状态
+verilantern project budget subproj --repo .
+verilantern project budget subproj --repo . --task task-a
+```
+
+## 5. 历史工程迁移方案
+
+对既有托管工程（如 `verilantern/v1` 与 `verilantern/self-hosting`）升级至本套确定性工作流引擎，按以下受控步骤执行，**不会修改任何历史任务权威状态**：
+
+1. **基线只读体检**：运行 `verilantern doctor .`，确认现有托管清单、`project.yaml`、`task.yaml` 与 `state.json` 无损坏、无 `parent_id` 冲突、无符号链接越界；所有历史 `pending_acceptance` 任务保持只读。
+2. **补齐嵌套与计划登记**：确认每个子项目 `project.yaml` 声明了正确的 `parent_id` 且被父项目 `projects` 与 `.verilantern/managed.yaml` 一致索引；若需在 `README.md` 启用自动状态区，仅在人工文档合适位置插入独立成行的 `<!-- verilantern:auto:start -->` 与 `<!-- verilantern:auto:end -->` 标记（无标记的既有 README 默认不被改动）。
+3. **全量重建派生索引**：运行 `verilantern status . --rebuild --update-readme`。引擎会从子级权威文件重建各层 `status.json`（自动保留 V1 `plan.yaml` 中的 `milestone_states`/`maintenance_states`/`acceptance_report`），并仅更新带标记的 README 自动区。
+4. **幂等核验**：再次运行 `verilantern status . --write --update-readme` 并执行 `git diff`，确认第二次运行 `written: []` 且无任何新增 Diff；确认历史 `pending_acceptance` 任务状态哈希完全一致。
+5. **按需启用预算与调度**：在外部 Workspace 的 `config/models.yaml` 配置与供应商解耦的 `schema_version: 2` 角色-模型映射与预算上限，通过 `project schedule` 和 `task context` 驱动后续新任务执行。

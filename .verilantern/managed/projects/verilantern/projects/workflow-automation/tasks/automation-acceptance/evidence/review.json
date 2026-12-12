@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "automation-acceptance",
+  "reviewer": "codex:gpt-6.2-sol+gpt-6-luna",
+  "verdict": "approve",
+  "findings": [],
+  "evidence_sha256": {
+    "report.md": "bec13ea60623c1df5a04e2519821d8c8ee08ca38672da613ce8a61e48e23b542",
+    "evidence/collected.json": "0ad5d2e4a561cdfd1c7a1eded3ac766039f9cdedbc069f98dcb02cd278b2a9b2",
+    "evidence/wsl-full-junit.xml": "9198a98cdda0a2a662fb57a6efe4cc477dac532127c55471f9386d79066bd7e2",
+    "evidence/windows-full-junit.xml": "5ceade8e5e844a2128014320a4e28db6b9412ba0521761e6f0f74651a83e0136",
+    "evidence/self-hosting-pilot.json": "467e0a0ab69cc7cee86e37148a0abbcec45d8287a304f4c5bdf1906874d0525b"
+  },
+  "summary": "全部 5 项实现任务独立代码复核 approve，系统级 14 项验收场景与 Windows/WSL 全量回归零失败零回归，真实自举试点数据无虚构",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "recorded_at": "2026-12-12T12:01:58.266320+00:00"
+}

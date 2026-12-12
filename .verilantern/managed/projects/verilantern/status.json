@@ -1,10 +1,406 @@
 {
   "schema_version": 1,
   "project_id": "verilantern",
-  "updated_at": "2026-12-12",
   "child_projects": [
-    "projects/v1/status.json",
     "projects/self-hosting/status.json",
+    "projects/v1/status.json",
     "projects/workflow-automation/status.json"
-  ]
+  ],
+  "status": "pending_acceptance",
+  "healthy": true,
+  "source_fingerprint": "c3ab6327c9de3895dcc1fa6d8ee7e7749ec657649542f2c5b4029aaa02845c97",
+  "summary": {
+    "total_tasks": 23,
+    "direct_tasks": 0,
+    "descendant_projects": 3,
+    "execution_counts": {
+      "completed": 17,
+      "pending_acceptance": 6
+    },
+    "acceptance_counts": {
+      "pass": 7,
+      "pending": 6,
+      "recorded_completed": 10
+    },
+    "integration_counts": {
+      "merged": 1,
+      "unknown": 22
+    },
+    "resource_counts": {
+      "preview_complete": 1,
+      "unrecorded": 22
+    },
+    "nodes": {
+      "total": 78,
+      "completed": 34,
+      "pending": 44,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "item": "原 V1 P4–P7 的历史系统交付未重新验收。"
+      },
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "item": "跨领域的语义等价与下游执行仍由各域的授权门禁处理。"
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "item": "从自然语言生成新设计的冻结契约。"
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "item": "在同一次执行中完成真实角色链路。"
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "item": "完成完整 Task 与 Debug 中断恢复。"
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "item": "验证 FIFO 指针缺陷并实测单次不中断修复闭环。"
+      },
+      {
+        "project": "v1",
+        "task": "p6",
+        "item": "补齐目标基线变化后的候选生成与重新验收。"
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "item": "补齐 C03、C06、C07、C08 基准和两条单次完成的真实 Agent 任务。"
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "item": "验证 VCS 与独立 Questa 实机。"
+      },
+      {
+        "project": "v1",
+        "task": "self-hosting-refactor",
+        "item": "由未参与实施的审核者复核迁移与证据。"
+      }
+    ],
+    "evidence_index": [
+      {
+        "project": "self-hosting",
+        "task": "git-baseline-consolidation",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/handoff.json",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-before.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/artifacts/pilot-candidates.bundle",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-uvm-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-git-context-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/integration-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-after.txt"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/incremental-sync/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "managed-layout",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/managed-layout/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "resource-lifecycle",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-final-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/review.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/isolated-legacy-migration.json",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/real-read-only-preview.json"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-doc-bridge",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-doc-bridge/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-self-hosting-pilot",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md",
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/evidence/pilot.json"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-software-domain",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-software-domain/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "unified-activation",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/unified-activation/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p0",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p0/report.md",
+          "projects/verilantern/projects/v1/tasks/p0/evidence/P0-results.json"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p1",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p1/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p2",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p2/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p3",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p3/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p4/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p5/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p6",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p6/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p7/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "self-hosting-refactor",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/report.md",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/migration-check.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/cli-pytest.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/windows-pytest.txt"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "agent-budget",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "automation-acceptance",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/self-hosting-pilot.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "context-builder",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "dependency-scheduler",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "lifecycle-automation",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "state-aggregation",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review-summary.md",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json"
+        ]
+      }
+    ],
+    "tasks": {},
+    "children": {
+      "self-hosting": {
+        "title": "VeriLantern 自举运行时",
+        "status": "pending_acceptance",
+        "healthy": true,
+        "total_tasks": 8,
+        "execution_counts": {
+          "completed": 7,
+          "pending_acceptance": 1
+        },
+        "acceptance_counts": {
+          "pass": 1,
+          "pending": 1,
+          "recorded_completed": 6
+        },
+        "integration_counts": {
+          "merged": 1,
+          "unknown": 7
+        },
+        "resource_counts": {
+          "preview_complete": 1,
+          "unrecorded": 7
+        },
+        "nodes": {
+          "total": 30,
+          "completed": 9,
+          "pending": 21,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "v1": {
+        "title": "V1 — Engineering Framework",
+        "status": "pending_acceptance",
+        "healthy": true,
+        "total_tasks": 9,
+        "execution_counts": {
+          "completed": 4,
+          "pending_acceptance": 5
+        },
+        "acceptance_counts": {
+          "pending": 5,
+          "recorded_completed": 4
+        },
+        "integration_counts": {
+          "unknown": 9
+        },
+        "resource_counts": {
+          "unrecorded": 9
+        },
+        "nodes": {
+          "total": 23,
+          "completed": 0,
+          "pending": 23,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "workflow-automation": {
+        "title": "Workflow Automation — 确定性工作流自动化",
+        "status": "completed",
+        "healthy": true,
+        "total_tasks": 6,
+        "execution_counts": {
+          "completed": 6
+        },
+        "acceptance_counts": {
+          "pass": 6
+        },
+        "integration_counts": {
+          "unknown": 6
+        },
+        "resource_counts": {
+          "unrecorded": 6
+        },
+        "nodes": {
+          "total": 25,
+          "completed": 25,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      }
+    }
+  },
+  "issues": []
 }

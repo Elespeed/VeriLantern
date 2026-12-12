@@ -21,6 +21,10 @@ def _parser() -> argparse.ArgumentParser:
         lifecycle.add_argument("path", type=Path, nargs="?", default=Path.cwd())
         if name == "init":
             lifecycle.add_argument("--repo", type=Path, help="Initialize managed documents in a Git repository")
+        if name == "status":
+            lifecycle.add_argument("--write", action="store_true", help="刷新派生项目 status.json")
+            lifecycle.add_argument("--rebuild", action="store_true", help="忽略既有派生状态，从子级权威记录全量重建")
+            lifecycle.add_argument("--update-readme", action="store_true", help="同步更新 README 自动状态区域")
 
     run = commands.add_parser("run", help="Build and run a configured target")
     run.add_argument("target")
@@ -65,26 +69,50 @@ def main() -> int:
                 return 0
             if args.command == "status":
                 from .task_cli import _discover_status
-                result = _discover_status(args.path, os.environ.get("VERILANTERN_WORKSPACE"))
+                result = _discover_status(
+                    args.path,
+                    os.environ.get("VERILANTERN_WORKSPACE"),
+                    write=args.write or args.rebuild,
+                    rebuild=args.rebuild,
+                    update_readme=args.update_readme,
+                )
                 print(json.dumps(result, indent=2, ensure_ascii=False))
+                agg = result.get("aggregation")
+                if isinstance(agg, dict) and not agg.get("healthy", True):
+                    return 3
                 return 0
             else:
                 candidate = args.path.expanduser().resolve()
                 candidate = next((parent for parent in (candidate, *candidate.parents)
                                   if (parent / ".verilantern" / "managed.yaml").is_file()), candidate)
                 if (candidate / ".verilantern" / "managed.yaml").is_file():
+                    from .core.state_aggregator import aggregate_repository
                     from .task_cli import _discover_status
-                    status = _discover_status(candidate, os.environ.get("VERILANTERN_WORKSPACE"))
+                    ws_env = os.environ.get("VERILANTERN_WORKSPACE")
+                    status = _discover_status(candidate, ws_env)
+                    agg = aggregate_repository(candidate, workspace=ws_env, write=False)
+                    error_issues = [item for item in agg["issues"] if item["severity"] == "error"]
+                    stale_derived = sorted({
+                        pid for root in agg["roots"] for pid in root.get("stale_derived_projects", [])
+                    })
+                    reasons = []
+                    if error_issues:
+                        reasons.append(f"integrity_errors:{len(error_issues)}")
+                    if not status["runtime_workspace"]:
+                        reasons.append("runtime_workspace_not_found; set VERILANTERN_WORKSPACE")
                     result = {"repository": str(candidate), "managed_manifest": str(candidate / ".verilantern" / "managed.yaml"),
                               "managed_projects": len(status["projects"]),
                               "managed_tasks": len(status["tasks"]),
                               "unbound_tasks": sum(task["binding"] != "bound" for task in status["tasks"]),
                               "runtime_workspace": status["runtime_workspace"],
-                              "status": "ready" if status["runtime_workspace"] else "blocked",
-                              "reason": None if status["runtime_workspace"] else "runtime_workspace_not_found; set VERILANTERN_WORKSPACE"}
+                              "healthy": agg["healthy"],
+                              "integrity_issues": agg["issues"],
+                              "stale_derived_projects": stale_derived,
+                              "status": "ready" if (status["runtime_workspace"] and agg["healthy"]) else "blocked",
+                              "reason": "; ".join(reasons) if reasons else None}
                 else:
                     result = _doctor(args.path)
-                print(json.dumps(result, indent=2))
+                print(json.dumps(result, indent=2, ensure_ascii=False))
                 return 0 if result["status"] == "ready" else 3
         if args.command in {"workspace", "project", "task"}:
             from .task_cli import dispatch

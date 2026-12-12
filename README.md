@@ -50,7 +50,18 @@ Python 工程使用 `--domain python`，由操作者在 Workspace 的
 例如 `{"schema_version":1,"tests":["tests/test_api.py"],"implementation":"src/api.py","timeout":180}`。
 路径必须位于已授权范围，`implementation` 可设为 `null` 以仅做验证。引擎使用 pytest 和独立 Codex 审核作为强制门禁，通过后保留候选提交。
 
-[统一激活 Skill](skills/verilantern/SKILL.md) · [自举交付和验收](.verilantern/managed/projects/verilantern/projects/self-hosting/acceptance.md)
+[统一激活 Skill](skills/verilantern/SKILL.md) · [工作流自动化架构与迁移](docs/workflow-automation.md) · [自举交付和验收](.verilantern/managed/projects/verilantern/projects/self-hosting/acceptance.md)
+
+### 确定性工作流自动化命令
+
+仓库托管状态聚合、依赖调度、上下文构建、生命周期流转与预算监控已下沉至 Python 工作流引擎（详见[架构与迁移指南](docs/workflow-automation.md)）：
+
+- `vl status . [--write] [--rebuild] [--update-readme]`：递归聚合多层级 Project/Task 四维状态并按需原子刷新派生 `status.json` 与 README 自动区。
+- `vl project sync PROJECT --repo . [--rebuild] [--update-readme]`：沿父子链向上刷新当前项目及全部祖先派生索引。
+- `vl project schedule PROJECT --repo . [--authorized] [--max-parallel N]`：校验 Task/Node DAG 环与非法引用、计算 `Ready`/`Blocked`/`Running` 集合、检测上游变更导致的下游失效并按授权/预算门禁输出候选。
+- `vl task context PROJECT TASK --repo . [--format json|text] [--max-chars N]`：按需构建脱敏且带上游失效校验的 Agent 上下文包。
+- `vl task transition PROJECT TASK --repo . --to STATUS` / `vl task recover PROJECT TASK --repo .`：经确定性状态机、门禁与操作日志更新任务状态或执行中断/失败/失效节点恢复，并自动刷新祖先索引。
+- `vl project budget PROJECT --repo . [--task TASK]`：查询与供应商解耦的 Agent 用量（未知项标 `unknown`）及任务/项目级预算门禁状态。
 
 安装后可用 `vl` 或 `verilantern`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。
 

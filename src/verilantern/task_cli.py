@@ -11,10 +11,10 @@ from pathlib import Path
 def add_commands(commands):
     for group, actions in {
         "workspace": ("init", "status", "doctor"),
-        "project": ("create", "create-managed", "migrate-target", "status", "scan"),
+        "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan"),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
                  "design", "verify", "resume", "start", "sync", "bind", "debug", "cancel", "review", "integrate",
-                 "resources"),
+                 "resources", "context", "transition", "recover"),
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
@@ -25,7 +25,7 @@ def add_commands(commands):
             command.add_argument("project")
             command.add_argument("--workspace", type=Path, required=action == "migrate-target")
             if group == "task" and action in ("start", "sync", "resume", "review", "integrate", "create", "edit",
-                                              "status", "report"):
+                                              "status", "report", "context", "transition", "recover"):
                 command.add_argument("--repo", type=Path, help="托管文档所在仓库")
             if group == "task" and action == "bind":
                 command.add_argument("--repo", type=Path, required=True)
@@ -45,6 +45,21 @@ def add_commands(commands):
                     command.add_argument("--title")
                     command.add_argument("--parent", dest="parent_id", help="所属父托管项目 ID")
                     command.add_argument("--scope", help="托管项目范围描述")
+                elif action in ("status", "sync"):
+                    command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                    command.add_argument("--write", action="store_true", help="刷新派生项目 status.json")
+                    command.add_argument("--rebuild", action="store_true", help="从子级权威记录全量重建派生状态")
+                    command.add_argument("--update-readme", action="store_true", help="同步更新 README 自动状态区域")
+                    command.add_argument("--create-readme-section", action="store_true", help="若 README 无标记则追加自动状态区域")
+                elif action == "schedule":
+                    command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                    command.add_argument("--default-require", choices=("execution", "acceptance", "integration"),
+                                         default="acceptance", help="默认前置依赖满足级别")
+                    command.add_argument("--max-parallel", type=int, help="并行候选上限")
+                    command.add_argument("--authorized", action="store_true", help="已获得本批次执行授权")
+                elif action == "budget":
+                    command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                    command.add_argument("--task", dest="budget_task", help="按指定任务查询预算状态")
                 continue
             command.add_argument("task")
             if action == "resources":
@@ -89,6 +104,23 @@ def add_commands(commands):
                                      help="Authorize local Codex processing without verified read isolation")
                 command.add_argument("--codex", default="codex")
                 command.add_argument("--agent-timeout", type=int, default=120)
+            if action == "context":
+                command.add_argument("--node", dest="node_id", help="指定执行节点 ID")
+                command.add_argument("--role", help="指定 Agent 角色")
+                command.add_argument("--max-chars", type=int, default=16000, help="上下文字符预算上限")
+                command.add_argument("--format", choices=("json", "text"), default="json", help="输出格式")
+                command.add_argument("--no-cache", action="store_true", help="跳过上下文缓存强制重建")
+                command.add_argument("--authorized-write", action="store_true", help="标记当前具备授权写权限")
+            if action == "transition":
+                command.add_argument("--to", dest="target_status", required=True, help="目标任务状态")
+                command.add_argument("--reason", help="阻塞或失败原因")
+                command.add_argument("--actor", default="cli", help="操作者标识")
+                command.add_argument("--authorized", action="store_true", help="显式授予执行授权（进入 running 时必填）")
+                command.add_argument("--no-refresh", action="store_true", help="跳过自动刷新祖先项目索引")
+            if action == "recover":
+                command.add_argument("--max-retries", type=int, default=3, help="最大失败重试次数")
+                command.add_argument("--actor", default="cli", help="操作者标识")
+                command.add_argument("--authorized", action="store_true", help="显式授予恢复执行授权")
             if action == "status":
                 command.add_argument("--json", action="store_true")
             if action in ("status", "report"):
@@ -188,8 +220,9 @@ def _managed_repo_from(path, project_id=None, task_id=None):
     return None
 
 
-def _discover_status(repo_path, workspace_path=None):
+def _discover_status(repo_path, workspace_path=None, *, write=False, rebuild=False, update_readme=False):
     from .core import storage
+    from .core.state_aggregator import aggregate_repository
     repo = Path(repo_path).expanduser().resolve()
     if (repo / "workspace.yaml").is_file():
         return _discover_runtime_status(repo)
@@ -201,20 +234,47 @@ def _discover_status(repo_path, workspace_path=None):
         return _discover_runtime_status(runtime_root)
     managed = storage.managed_root(repo)
     manifest = storage.managed_manifest(repo)
+    # 一次聚合生成结构化诊断，并安全构建兼容的扁平 projects/tasks 视图（损坏文件不致提前崩溃）。
+    aggregation = aggregate_repository(
+        repo, workspace=workspace_path, write=write, rebuild=rebuild, update_readme=update_readme,
+    )
     projects = []
     tasks = []
     for project_id, rel in manifest.get("projects", {}).items():
-        project_file = storage.safe_path(managed, rel)
-        project = storage.read_doc(project_file)
-        projects.append({"id": project_id, "title": project.get("title"), "path": rel})
-        task_parent = project_file.parent / "tasks"
+        try:
+            project_file = storage.safe_path(managed, rel)
+            project = storage.read_doc(project_file)
+            title = project.get("title")
+        except ValueError:
+            projects.append({"id": project_id, "title": None, "path": rel, "status": "corrupted"})
+            continue
+        projects.append({"id": project_id, "title": title, "path": rel})
+        try:
+            task_parent = storage.safe_path(project_file.parent, "tasks")
+        except ValueError:
+            continue
         if task_parent.is_dir():
-            for task_dir in sorted(p for p in task_parent.iterdir() if p.is_dir()):
-                state_doc = task_dir / "state.json"
+            for task_dir in sorted(p for p in task_parent.iterdir() if p.is_dir() and not p.name.startswith(".vl-")):
+                try:
+                    checked_dir = storage.safe_path(task_parent, task_dir.name)
+                    state_doc = storage.safe_path(checked_dir, "state.json")
+                except ValueError:
+                    tasks.append({"project": project_id, "task": task_dir.name, "status": "corrupted", "binding": "unbound"})
+                    continue
                 if not state_doc.is_file():
                     continue
-                status = storage.read_doc(state_doc).get("status", "unknown")
-                binding = storage.read_doc(task_dir / "binding.json") if (task_dir / "binding.json").is_file() else None
+                try:
+                    raw_status = storage.read_doc(state_doc).get("status", "unknown")
+                    status = raw_status if isinstance(raw_status, str) else "corrupted"
+                except ValueError:
+                    status = "corrupted"
+                binding = None
+                try:
+                    binding_file = storage.safe_path(checked_dir, "binding.json")
+                    if binding_file.is_file():
+                        binding = storage.read_doc(binding_file)
+                except ValueError:
+                    binding = None
                 tasks.append({"project": project_id, "task": task_dir.name, "status": status,
                               "binding": "bound" if binding else (
                                   "unbound_history" if status in {"completed", "pending_acceptance"} else "unbound")})
@@ -224,7 +284,7 @@ def _discover_status(repo_path, workspace_path=None):
         if path.exists():
             runtime = _discover_runtime_status(path)
     return {"repository": str(repo), "managed": str(managed), "projects": projects,
-            "tasks": tasks, "runtime_workspace": runtime}
+            "tasks": tasks, "runtime_workspace": runtime, "aggregation": aggregation}
 
 
 def _discover_runtime_status(runtime_root):
@@ -232,13 +292,21 @@ def _discover_runtime_status(runtime_root):
     from .core.task_status import runtime_task_status
     runtime_root = storage.resolve_workspace(runtime_root)
     projects, tasks = [], []
-    for project_dir in sorted(p for p in (runtime_root / "projects").iterdir() if p.is_dir()):
-        projects.append({"id": project_dir.name})
-        task_root = project_dir / "tasks"
-        if task_root.is_dir():
-            for task_dir in sorted(p for p in task_root.iterdir() if p.is_dir()):
-                state = runtime_task_status(task_dir)
-                tasks.append({"project": project_dir.name, "task": task_dir.name, **state})
+    projects_dir = storage.safe_path(runtime_root, "projects")
+    if projects_dir.is_dir():
+        for project_entry in sorted(projects_dir.iterdir(), key=lambda p: p.name):
+            project_dir = storage.safe_path(projects_dir, project_entry.name)
+            if not project_dir.is_dir():
+                continue
+            projects.append({"id": project_dir.name})
+            task_root = storage.safe_path(project_dir, "tasks")
+            if task_root.is_dir():
+                for task_entry in sorted(task_root.iterdir(), key=lambda p: p.name):
+                    task_dir = storage.safe_path(task_root, task_entry.name)
+                    if not task_dir.is_dir():
+                        continue
+                    state = runtime_task_status(task_dir)
+                    tasks.append({"project": project_dir.name, "task": task_dir.name, **state})
     return {"workspace": str(runtime_root), "projects": projects, "tasks": tasks, "managed": None}
 
 
@@ -276,7 +344,7 @@ def dispatch(args):
     else:
         managed_repo = getattr(args, "repo", None) if args.command == "task" else None
         if (args.command == "task" and args.workspace is None and managed_repo is None
-                and args.action in ("start", "sync", "resume", "review", "edit", "status", "report")):
+                and args.action in ("start", "sync", "resume", "review", "edit", "status", "report", "context", "transition", "recover")):
             managed_repo = _managed_repo_from(Path.cwd(), args.project, args.task)
         if args.command == "project" and args.action == "create-managed":
             result = {"project": str(storage.create_managed_project(
@@ -285,6 +353,62 @@ def dispatch(args):
             ))}
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
+        if args.command == "project" and args.action in ("status", "sync"):
+            project_repo = getattr(args, "repo", None)
+            if project_repo is None and args.workspace is None:
+                project_repo = _managed_repo_from(Path.cwd())
+            if project_repo is not None:
+                from .core.state_aggregator import aggregate_project, refresh_ancestors
+                if args.action == "sync":
+                    result = refresh_ancestors(
+                        project_repo, args.project,
+                        workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                        write=True, rebuild=args.rebuild,
+                        update_readme=args.update_readme,
+                        create_readme_section=args.create_readme_section,
+                    )
+                else:
+                    result = aggregate_project(
+                        project_repo, args.project,
+                        workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                        write=args.write or args.rebuild,
+                        rebuild=args.rebuild,
+                        update_readme=args.update_readme,
+                        create_readme_section=args.create_readme_section,
+                    )
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+                return 0 if result.get("healthy", True) else 3
+            if args.action == "sync":
+                raise ValueError("project sync 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+        if args.command == "project" and args.action == "schedule":
+            project_repo = getattr(args, "repo", None)
+            if project_repo is None and args.workspace is None:
+                project_repo = _managed_repo_from(Path.cwd())
+            if project_repo is None:
+                raise ValueError("project schedule 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+            from .core.scheduler import schedule_project
+            result = schedule_project(
+                project_repo, args.project,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                default_requirement=args.default_require,
+                max_parallel=args.max_parallel,
+                authorized=args.authorized,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["valid"] else 3
+        if args.command == "project" and args.action == "budget":
+            project_repo = getattr(args, "repo", None)
+            if project_repo is None and args.workspace is None:
+                project_repo = _managed_repo_from(Path.cwd())
+            if project_repo is None:
+                raise ValueError("project budget 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+            from .agents.budget import check_budget
+            result = check_budget(
+                project_repo, args.project, args.budget_task,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["allowed"] else 3
         if managed_repo is not None and args.action in ("create", "edit"):
             if args.action == "create":
                 directory = storage.create_managed_task(
@@ -302,6 +426,40 @@ def dispatch(args):
                 result = _edit(directory, args.prompt_file)
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
+        if managed_repo is not None and args.action == "context":
+            from .core.context_builder import build_context, render_compact_text
+            bundle = build_context(
+                managed_repo, args.project, args.task,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                node_id=args.node_id, role=args.role, max_chars=args.max_chars,
+                authorized_write=args.authorized_write, use_cache=not args.no_cache,
+            )
+            if args.format == "text":
+                print(render_compact_text(bundle), end="")
+            else:
+                print(json.dumps(bundle, indent=2, ensure_ascii=False))
+            return 0
+        if managed_repo is not None and args.action == "transition":
+            from .core.lifecycle import transition_task
+            result = transition_task(
+                managed_repo, args.project, args.task, args.target_status,
+                reason=args.reason, actor=args.actor,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                authorized=args.authorized,
+                refresh_derived=not args.no_refresh,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
+        if managed_repo is not None and args.action == "recover":
+            from .core.lifecycle import recover_task
+            result = recover_task(
+                managed_repo, args.project, args.task,
+                max_retries=args.max_retries, actor=args.actor,
+                authorized=args.authorized,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["recovered"] else 3
         if managed_repo is not None and args.action in ("status", "report"):
             from .core.task_status import runtime_task_status
 
@@ -434,11 +592,20 @@ def dispatch(args):
                     project = {**storage.load_project(workspace, rp), "managed_inputs": binding["effective_inputs"]}
                     if args.action == "sync":
                         from .core.incremental import sync_runtime
+                        from .core.state_aggregator import refresh_ancestors
                         runtime = sync_runtime(task, workspace, project)
+                        refreshed = None
+                        if runtime["status"] not in ("blocked", "stale"):
+                            refreshed = refresh_ancestors(
+                                managed_repo, args.project, workspace=workspace,
+                                write=True, update_readme=False,
+                            )
                         result = {"status": runtime["status"], "runtime_sync": runtime,
                                   "managed_impact": impact_managed_plan(managed_project, args.task)}
+                        if refreshed is not None:
+                            result["aggregation"] = {"healthy": refreshed["healthy"], "written": refreshed["written"]}
                         print(json.dumps(result, indent=2, ensure_ascii=False))
-                        return 3 if runtime["status"] in ("blocked", "stale") else 0
+                        return 3 if runtime["status"] in ("blocked", "stale") else (0 if (refreshed is None or refreshed["healthy"]) else 3)
                 if task is None:
                     task = storage.task_path(workspace, args.project, args.task)
                 if args.action == "resources":
@@ -471,93 +638,128 @@ def dispatch(args):
                             result["domain_sync"] = {"planning": "missing"}
                     code = 3 if result.get("status") in ("blocked", "stale") else 0
                 elif args.action in ("start", "resume"):
-                    # 已有 Python 注册时，走受固定验收命令约束的软件工作流。
-                    from .domains.software import python_registered
-                    if getattr(args, "fresh", False) and not (
-                        project["domain"] == "python" and python_registered(task, workspace, project)
-                    ):
-                        raise ValueError("--fresh 需要已注册的 Python 工作流")
-                    if project["domain"] == "python" and python_registered(task, workspace, project):
-                        if not args.trusted_local:
-                            result = {"status": "blocked", "reason": "trusted_local_permission_required"}
-                            code = 3
-                        else:
-                            from .domains.software import start_python
-                            result = start_python(task, workspace, project,
-                                                  trusted_local=args.trusted_local,
-                                                  executable=args.codex,
-                                                  agent_timeout=args.agent_timeout,
-                                                  fresh=getattr(args, "fresh", False))
-                            code = 0 if result.get("status") == "completed" else (1 if result.get("status") == "failed" else 3)
-                    elif project["domain"] == "digital_ic":
-                        if not args.trusted_local:
-                            result = {"status": "blocked", "reason": "trusted_local_permission_required"}
-                        elif args.action == "start":
-                            planning = storage.safe_path(task, "planning/latest.json")
-                            if not planning.is_file():
-                                if not args.trusted_local:
-                                    result = {"status": "blocked", "reason": "trusted_local_permission_required",
-                                              "next": "task start --trusted-local"}
-                                    code = 3
-                                else:
-                                    from .domains.digital_ic.planning import plan_existing
-                                    result = plan_existing(task, workspace, project,
-                                                           trusted_local=args.trusted_local,
-                                                           executable=args.codex,
-                                                           timeout=args.agent_timeout)
-                                    if result.get("status") == "blocked":
+                    # 托管任务启动/恢复前强制在租约锁内实时核验调度依赖、并发租约与预算账本，绝不绕过门禁。
+                    managed_claim_owner = None
+                    if managed_runtime:
+                        from .core import scheduler as task_scheduler
+
+                        managed_claim_owner = f"cli-{os.getpid()}"
+                        is_fresh = bool(getattr(args, "fresh", False))
+                        claimed = task_scheduler.claim_task(
+                            managed_repo, args.project, args.task,
+                            owner_id=managed_claim_owner,
+                            workspace=workspace,
+                            authorized=bool(args.trusted_local),
+                            allow_completed_fresh=is_fresh,
+                        )
+                        if not claimed["claimed"]:
+                            # 仅对 Python 非 --fresh 的已完成任务允许只读幂等回放；其余新执行/IC/resume 必须持有效租约。
+                            allow_readonly_replay = (
+                                claimed.get("status_bucket") == "completed"
+                                and args.action == "start"
+                                and not is_fresh
+                                and project["domain"] == "python"
+                            )
+                            if not allow_readonly_replay:
+                                result = {"status": "blocked", "reason": claimed["reason"], "schedule": claimed}
+                                print(json.dumps(result, indent=2, ensure_ascii=False))
+                                return 3
+                            managed_claim_owner = None
+
+                    try:
+                        # 已有 Python 注册时，走受固定验收命令约束的软件工作流。
+                        from .domains.software import python_registered
+                        if getattr(args, "fresh", False) and not (
+                            project["domain"] == "python" and python_registered(task, workspace, project)
+                        ):
+                            raise ValueError("--fresh 需要已注册的 Python 工作流")
+                        if project["domain"] == "python" and python_registered(task, workspace, project):
+                            if not args.trusted_local:
+                                result = {"status": "blocked", "reason": "trusted_local_permission_required"}
+                                code = 3
+                            else:
+                                from .domains.software import start_python
+                                bctx = (managed_repo, args.project, args.task) if managed_runtime else None
+                                result = start_python(task, workspace, project,
+                                                      trusted_local=args.trusted_local,
+                                                      executable=args.codex,
+                                                      agent_timeout=args.agent_timeout,
+                                                      fresh=getattr(args, "fresh", False),
+                                                      budget_context=bctx)
+                                code = 0 if result.get("status") == "completed" else (1 if result.get("status") == "failed" else 3)
+                        elif project["domain"] == "digital_ic":
+                            if not args.trusted_local:
+                                result = {"status": "blocked", "reason": "trusted_local_permission_required"}
+                            elif args.action == "start":
+                                planning = storage.safe_path(task, "planning/latest.json")
+                                if not planning.is_file():
+                                    if not args.trusted_local:
+                                        result = {"status": "blocked", "reason": "trusted_local_permission_required",
+                                                  "next": "task start --trusted-local"}
                                         code = 3
                                     else:
-                                        planning = storage.safe_path(task, "planning/latest.json")
-                                        if not planning.is_file():
-                                            result = {"status": "blocked", "reason": "plan_not_materialized"}
+                                        from .domains.digital_ic.planning import plan_existing
+                                        result = plan_existing(task, workspace, project,
+                                                               trusted_local=args.trusted_local,
+                                                               executable=args.codex,
+                                                               timeout=args.agent_timeout)
+                                        if result.get("status") == "blocked":
                                             code = 3
                                         else:
-                                            from .domains.digital_ic.planned_matrix import matrix_from_planning
-                                            from .domains.digital_ic.matrix import run_matrix
-                                            matrix, prompt_hash = matrix_from_planning(task, project)
-                                            result = run_matrix(workspace, task, project, matrix,
-                                                                executable=args.verilator,
-                                                                external_read=args.external_read,
-                                                                trusted_local=args.trusted_local,
-                                                                resume=True, incremental=True,
-                                                                expected_prompt_sha=prompt_hash,
-                                                                expected_base=project["repository"]["base_commit"])
-                            else:
-                                plan_refresh = _refresh_changed_prompt_plan(task, workspace, project, args)
-                                if plan_refresh and plan_refresh.get("status") == "blocked":
-                                    result = plan_refresh
-                                    code = 3
-                                    planning = None
+                                            planning = storage.safe_path(task, "planning/latest.json")
+                                            if not planning.is_file():
+                                                result = {"status": "blocked", "reason": "plan_not_materialized"}
+                                                code = 3
+                                            else:
+                                                from .domains.digital_ic.planned_matrix import matrix_from_planning
+                                                from .domains.digital_ic.matrix import run_matrix
+                                                matrix, prompt_hash = matrix_from_planning(task, project)
+                                                result = run_matrix(workspace, task, project, matrix,
+                                                                    executable=args.verilator,
+                                                                    external_read=args.external_read,
+                                                                    trusted_local=args.trusted_local,
+                                                                    resume=True, incremental=True,
+                                                                    expected_prompt_sha=prompt_hash,
+                                                                    expected_base=project["repository"]["base_commit"])
                                 else:
-                                    planning = True
-                                if planning:
-                                    from .domains.digital_ic.planned_matrix import matrix_from_planning
-                                    from .domains.digital_ic.matrix import run_matrix
-                                    matrix, prompt_hash = matrix_from_planning(task, project)
-                                    result = run_matrix(workspace, task, project, matrix, executable=args.verilator,
-                                                        external_read=args.external_read,
-                                                        trusted_local=args.trusted_local,
-                                                        resume=True, incremental=True,
-                                                        expected_prompt_sha=prompt_hash,
-                                                        expected_base=project["repository"]["base_commit"])
+                                    plan_refresh = _refresh_changed_prompt_plan(task, workspace, project, args)
+                                    if plan_refresh and plan_refresh.get("status") == "blocked":
+                                        result = plan_refresh
+                                        code = 3
+                                        planning = None
+                                    else:
+                                        planning = True
+                                    if planning:
+                                        from .domains.digital_ic.planned_matrix import matrix_from_planning
+                                        from .domains.digital_ic.matrix import run_matrix
+                                        matrix, prompt_hash = matrix_from_planning(task, project)
+                                        result = run_matrix(workspace, task, project, matrix, executable=args.verilator,
+                                                            external_read=args.external_read,
+                                                            trusted_local=args.trusted_local,
+                                                            resume=True, incremental=True,
+                                                            expected_prompt_sha=prompt_hash,
+                                                            expected_base=project["repository"]["base_commit"])
+                            else:
+                                from .domains.digital_ic.matrix import run_matrix
+                                prior = storage.read_doc(storage.safe_path(task, "matrix/latest.json"))
+                                result = run_matrix(workspace, task, project, prior["inputs"]["matrix"],
+                                                    executable=args.verilator, external_read=args.external_read,
+                                                    trusted_local=args.trusted_local, resume=True,
+                                                    from_stage=args.from_stage)
+                            code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3,
+                                    "interrupted": 4, "completed": 0, "failed": 1}[result.get("status", "blocked")]
                         else:
-                            from .domains.digital_ic.matrix import run_matrix
-                            prior = storage.read_doc(storage.safe_path(task, "matrix/latest.json"))
-                            result = run_matrix(workspace, task, project, prior["inputs"]["matrix"],
-                                                executable=args.verilator, external_read=args.external_read,
-                                                trusted_local=args.trusted_local, resume=True,
-                                                from_stage=args.from_stage)
-                        code = {"pass": 0, "fail": 1, "unknown": 3, "blocked": 3,
-                                "interrupted": 4, "completed": 0, "failed": 1}[result.get("status", "blocked")]
-                    else:
-                        result = {"status": "blocked", "reason": "unsupported_domain_or_missing_registration",
-                                  "hint": f"Python tasks require workspace config/python/{args.project}/{args.task}.json"}
-                        code = 3
-                    if managed_repo is not None and code == 0:
-                        result_path = storage.safe_path(task, "software/latest.json")
-                        if result_path.is_file():
-                            doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
+                            result = {"status": "blocked", "reason": "unsupported_domain_or_missing_registration",
+                                      "hint": f"Python tasks require workspace config/python/{args.project}/{args.task}.json"}
+                            code = 3
+                        if managed_repo is not None and code == 0:
+                            result_path = storage.safe_path(task, "software/latest.json")
+                            if result_path.is_file():
+                                doc_bridge.link_runtime_result(managed_repo, args.project, args.task, workspace, result_path)
+                    finally:
+                        if managed_runtime and managed_claim_owner is not None:
+                            from .core import scheduler as task_scheduler
+                            task_scheduler.release_claim(managed_repo, args.project, args.task, owner_id=managed_claim_owner)
                 elif args.action == "integrate" and project["domain"] == "python":
                     from .domains.software import integrate_python
 

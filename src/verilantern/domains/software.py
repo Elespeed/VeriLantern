@@ -11,8 +11,8 @@ from time import monotonic
 from uuid import uuid4
 from xml.etree import ElementTree
 
-from ..agents import codex, review
-from ..agents.router import resolve_profile
+from ..agents import budget as agent_budget, codex, review
+from ..agents.router import resolve_profile, resolve_role_assignment
 from ..core import git_manager as git
 from ..core.storage import (
     _id, project_target_override, read_doc, repo_lock, safe_path, task_lock, task_path, write_doc, write_text,
@@ -298,7 +298,7 @@ def _commit(root, project, base, task_id, name, tests, content):
 
 
 def _run(archive, state, workspace, project, task, registration, prompt, profiles, executable, timeout, save, *,
-         target_ref):
+         target_ref, budget_context=None):
     deadline = monotonic() + registration["timeout"]
     base = project["repository"]["base_commit"]
     leaf = state.get("integration_leaf", "integration")
@@ -310,11 +310,72 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
         if not safe_path(integration, name).is_file():
             raise ValueError(f"注册测试未纳入基线：{name}")
 
+    def _extract_codex_usage(directory: Path) -> dict | None:
+        exec_path = directory / "codex.execution.json"
+        if exec_path.is_file():
+            try:
+                meta = read_doc(exec_path)
+                if isinstance(meta.get("usage"), dict):
+                    return meta["usage"]
+            except ValueError:
+                pass
+        events_path = directory / "codex.events.jsonl"
+        if events_path.is_file():
+            for line in reversed(events_path.read_text(encoding="utf-8", errors="replace").splitlines()):
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict) and isinstance(ev.get("usage"), dict):
+                    return ev["usage"]
+        return None
+
+    def _run_with_budget(role, directory, fn):
+        reservation_id = None
+        prof = profiles[role]
+        backend_name = prof.get("backend", "codex")
+        if backend_name != "codex":
+            raise ValueError(f"Python 工作流当前仅支持 codex 后端执行，不支持配置后端: {backend_name!r}")
+        model_name = prof.get("model")
+        role_attempts = state.setdefault("role_attempts", {})
+        attempt_idx = int(role_attempts.get(role, 0))
+        if budget_context is not None:
+            b_repo, b_proj, b_task = budget_context
+            res = agent_budget.reserve_call(
+                b_repo, b_proj, b_task, role=role, backend="codex", model=model_name,
+                is_retry=attempt_idx > 0,
+            )
+            if not res["allowed"]:
+                raise ValueError(f"Agent 预算门禁阻止调用（{role}）: {res['reason']}")
+            reservation_id = res["reservation_id"]
+        role_attempts[role] = attempt_idx + 1
+        save()
+        started = monotonic()
+        call_status = "ok"
+        try:
+            return fn()
+        except BaseException:
+            call_status = "retry" if attempt_idx > 0 else "error"
+            raise
+        finally:
+            if budget_context is not None:
+                b_repo, b_proj, b_task = budget_context
+                agent_budget.record_usage(
+                    b_repo, b_proj, b_task, role=role, backend="codex", model=model_name,
+                    raw_usage=_extract_codex_usage(directory),
+                    elapsed_seconds=round(monotonic() - started, 3),
+                    retry_index=attempt_idx,
+                    status=call_status, reservation_id=reservation_id,
+                )
+
     def ask(role, text, schema):
         reserve_call()
         directory = archive / f"{role}-{uuid4().hex}"
-        output = codex.run_prompt(text, schema, directory, profile=profiles[role], executable=executable,
-                                  trusted_local=True, timeout=_remaining(deadline, timeout))
+        prof = {"model": profiles[role]["model"], "reasoning": profiles[role]["reasoning"]}
+        output = _run_with_budget(role, directory, lambda: codex.run_prompt(
+            text, schema, directory, profile=prof, executable=executable,
+            trusted_local=True, timeout=_remaining(deadline, timeout),
+        ))
         record(directory / "codex.execution.json")
         record(directory / "codex.response.json")
         return output
@@ -408,8 +469,9 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
     def audit():
         reserve_call()
         directory = archive / f"review-{uuid4().hex}"
+        rev_prof = {"model": profiles["review"]["model"], "reasoning": profiles["review"]["reasoning"]}
         request = {
-            "profile": profiles["review"], "requirement_ids": ["R1"],
+            "profile": rev_prof, "requirement_ids": ["R1"],
             "allowed_refs": ["plan.json", outcome["log"], "pytest.json", *([name] if name else [])],
             "prompt": prompt, "plan": plan, "implementation": implementation,
             "git": {"registered_base": base, "candidate": git_revision,
@@ -418,8 +480,10 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
             "protected_tests": {item: _text(safe_path(root, item)) for item in registration["tests"]},
             "pytest": outcome, "log": _text(safe_path(archive, outcome["log"])),
         }
-        verdict = review.review(request, directory, trusted_local=True, executable=executable,
-                                timeout=_remaining(deadline, timeout))
+        verdict = _run_with_budget("review", directory, lambda: review.review(
+            request, directory, trusted_local=True, executable=executable,
+            timeout=_remaining(deadline, timeout),
+        ))
         record(directory / "codex.execution.json")
         record(directory / "codex.response.json")
         return verdict
@@ -442,12 +506,12 @@ def _fresh_source(workspace, project):
 
 
 def start_python(task, workspace, project, *, trusted_local, executable="codex", agent_timeout=120,
-                 fresh=False):
+                 fresh=False, budget_context=None):
     """执行 Python 注册任务。以已核对的回执恢复执行和返回验收结果。"""
     if trusted_local is not True:
         return {"status": "blocked", "reason": "Python 工作流需要显式 --trusted-local"}
     with task_lock(task):
-        return _start_locked(task, workspace, project, executable, agent_timeout, fresh)
+        return _start_locked(task, workspace, project, executable, agent_timeout, fresh, budget_context=budget_context)
 
 
 def _runtime_environment():
@@ -461,7 +525,7 @@ def _runtime_environment():
     }
 
 
-def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
+def _start_locked(task, workspace, project, executable, agent_timeout, fresh, *, budget_context=None):
     try:
         historical = read_python_result(task)
         if historical and historical.get("integration_status") == "merged" and not fresh:
@@ -494,7 +558,18 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
                 raise ValueError("请先填写任务 Prompt")
             settings = safe_path(workspace, "config/models.yaml")
             models = read_doc(settings) if settings.exists() else None
-            profiles = {role: resolve_profile(models, role) for role in ("planning", "design", "review")}
+            if models is None or (models.get("schema_version") == 1 and models.get("backend") == "codex"):
+                profiles = {role: resolve_profile(models, role) for role in ("planning", "design", "review")}
+            else:
+                profiles = {
+                    role: {
+                        "model": assigned["model"],
+                        "reasoning": assigned["reasoning"],
+                        "backend": assigned["backend"],
+                    }
+                    for role in ("planning", "design", "review")
+                    for assigned in (resolve_role_assignment(models, role),)
+                }
             inputs = {"project": project, "registration": registration, "prompt_sha256": _digest(prompt.encode()),
                       "profiles": profiles, "codex": executable, **runtime_env}
             previous = read_doc(latest) if latest.exists() else {}
@@ -552,7 +627,7 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh):
             _save_checkpoint(archive, state, latest, result)
             outcome = _run(archive, state, workspace, effective_project, task, registration, prompt, profiles,
                            executable, agent_timeout, lambda: _save_checkpoint(archive, state, latest, result),
-                           target_ref=target_ref)
+                           target_ref=target_ref, budget_context=budget_context)
             if _text(prompt_path) != prompt or _registration(task, workspace, project) != registration:
                 raise ValueError("Python 任务输入在执行期间发生变化")
             result.pop("reason", None)

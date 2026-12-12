@@ -1,18 +1,31 @@
 {
   "schema_version": 1,
   "task_id": "state-aggregation",
-  "revision": 1,
-  "status": "planned",
+  "revision": 3,
+  "status": "completed",
   "nodes": {
-    "design": "pending",
-    "implementation": "pending",
-    "verification": "pending",
-    "review": "pending"
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
   },
   "updated_at": "2026-12-12",
-  "remaining": [
-    "完成聚合引擎设计与实现",
-    "完成单元测试、并发安全测试与独立审核"
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/windows-pytest.txt",
+    "evidence/windows-junit.xml",
+    "evidence/wsl-pytest.txt",
+    "evidence/wsl-junit.xml",
+    "evidence/review-summary.md",
+    "evidence/collected.json"
   ],
-  "evidence": []
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "upstream_fingerprints": {}
 }

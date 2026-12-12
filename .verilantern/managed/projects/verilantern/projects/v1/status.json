@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "project_id": "v1",
-  "updated_at": "2026-12-06",
+  "parent_id": "verilantern",
   "acceptance_report": "tasks/p7/report.md",
   "milestone_states": [
     "tasks/p0/state.json",
@@ -15,5 +15,523 @@
   ],
   "maintenance_states": [
     "tasks/self-hosting-refactor/state.json"
-  ]
+  ],
+  "task_states": [
+    "tasks/p0/state.json",
+    "tasks/p1/state.json",
+    "tasks/p2/state.json",
+    "tasks/p3/state.json",
+    "tasks/p4/state.json",
+    "tasks/p5/state.json",
+    "tasks/p6/state.json",
+    "tasks/p7/state.json",
+    "tasks/self-hosting-refactor/state.json"
+  ],
+  "status": "pending_acceptance",
+  "healthy": true,
+  "source_fingerprint": "9190c1ee046942b9535774eed9becef6f69e015459057a53e97de83ad1b461d0",
+  "summary": {
+    "total_tasks": 9,
+    "direct_tasks": 9,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "completed": 4,
+      "pending_acceptance": 5
+    },
+    "acceptance_counts": {
+      "pending": 5,
+      "recorded_completed": 4
+    },
+    "integration_counts": {
+      "unknown": 9
+    },
+    "resource_counts": {
+      "unrecorded": 9
+    },
+    "nodes": {
+      "total": 23,
+      "completed": 0,
+      "pending": 23,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [
+      {
+        "project": "v1",
+        "task": "p4",
+        "item": "从自然语言生成新设计的冻结契约。"
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "item": "在同一次执行中完成真实角色链路。"
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "item": "完成完整 Task 与 Debug 中断恢复。"
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "item": "验证 FIFO 指针缺陷并实测单次不中断修复闭环。"
+      },
+      {
+        "project": "v1",
+        "task": "p6",
+        "item": "补齐目标基线变化后的候选生成与重新验收。"
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "item": "补齐 C03、C06、C07、C08 基准和两条单次完成的真实 Agent 任务。"
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "item": "验证 VCS 与独立 Questa 实机。"
+      },
+      {
+        "project": "v1",
+        "task": "self-hosting-refactor",
+        "item": "由未参与实施的审核者复核迁移与证据。"
+      }
+    ],
+    "evidence_index": [
+      {
+        "project": "v1",
+        "task": "p0",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p0/report.md",
+          "projects/verilantern/projects/v1/tasks/p0/evidence/P0-results.json"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p1",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p1/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p2",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p2/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p3",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p3/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p4/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p5/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p6",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p6/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p7/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "self-hosting-refactor",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/report.md",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/migration-check.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/cli-pytest.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/windows-pytest.txt"
+        ]
+      }
+    ],
+    "tasks": {
+      "p0": {
+        "title": "基线与审计",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p0/report.md",
+          "projects/verilantern/projects/v1/tasks/p0/evidence/P0-results.json"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p1": {
+        "title": "通用最小核心",
+        "status": "completed",
+        "depends_on": [
+          "p0"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p1/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p2": {
+        "title": "Git 与真实 Verilator",
+        "status": "completed",
+        "depends_on": [
+          "p1"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p2/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p3": {
+        "title": "Codex、角色与发现",
+        "status": "completed",
+        "depends_on": [
+          "p2"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "recorded_completed",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p3/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p4": {
+        "title": "从零设计与混合验证",
+        "status": "pending_acceptance",
+        "depends_on": [
+          "p3"
+        ],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [
+          "从自然语言生成新设计的冻结契约。",
+          "在同一次执行中完成真实角色链路。"
+        ],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p4/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p5": {
+        "title": "故障修复与恢复",
+        "status": "pending_acceptance",
+        "depends_on": [
+          "p4"
+        ],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [
+          "完成完整 Task 与 Debug 中断恢复。",
+          "验证 FIFO 指针缺陷并实测单次不中断修复闭环。"
+        ],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p5/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p6": {
+        "title": "独立审核与交付",
+        "status": "pending_acceptance",
+        "depends_on": [
+          "p5"
+        ],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [
+          "补齐目标基线变化后的候选生成与重新验收。"
+        ],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p6/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "p7": {
+        "title": "逐项验收与实施报告",
+        "status": "pending_acceptance",
+        "depends_on": [
+          "p6"
+        ],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 2,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "acceptance",
+            "implementation"
+          ]
+        },
+        "blockers": [],
+        "remaining": [
+          "补齐 C03、C06、C07、C08 基准和两条单次完成的真实 Agent 任务。",
+          "验证 VCS 与独立 Questa 实机。"
+        ],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/p7/report.md"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      },
+      "self-hosting-refactor": {
+        "title": "自举工程工作流规范化",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 7,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "audit",
+            "delivery",
+            "design",
+            "migrate",
+            "review",
+            "skills",
+            "verify"
+          ]
+        },
+        "blockers": [],
+        "remaining": [
+          "由未参与实施的审核者复核迁移与证据。"
+        ],
+        "evidence": [
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/report.md",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/migration-check.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/cli-pytest.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/windows-pytest.txt"
+        ],
+        "updated_at": "2026-12-06",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
 }

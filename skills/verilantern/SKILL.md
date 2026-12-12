@@ -13,17 +13,19 @@ description: 启动、继续、执行、同步和查看 VeriLantern 工程任务
 
 | 用户意图 | 操作 |
 | --- | --- |
-| VeriLantern，启动 | 发现工程并核对当前待执行任务。已有明确任务时运行 `verilantern task start <project> <task>`。 |
-| VeriLantern，继续 V1 | 查看 V1 的状态，依依赖和当前任务记录定位明确的下一项，再运行 `task start`。 |
+| VeriLantern，启动 | 运行 `verilantern status` 与 `verilantern project schedule <project> --repo .` 发现就绪任务；已有明确任务时用 `verilantern task context <project> <task> --repo . --format text` 加载最小上下文后再运行 `task start`。 |
+| VeriLantern，继续 V1 | 查看 V1 的状态与调度结果，依依赖和当前任务记录定位明确的下一项，再运行 `task start`。 |
 | VeriLantern，执行 V1/P4 | 使用注册的 Project/Task ID 运行 `verilantern task start v1 p4`。 |
-| VeriLantern，同步 P4 | 解析任务归属并运行 `verilantern task sync <project> p4`。 |
-| VeriLantern，查看进度 | 运行 `verilantern status`，报告当前状态、阻塞原因和证据位置。 |
+| VeriLantern，同步 P4 | 解析任务归属并运行 `verilantern task sync <project> p4`（托管项目级派生索引使用 `project sync`）。 |
+| VeriLantern，查看进度 | 运行 `verilantern status` 与 `verilantern doctor`，报告聚合后的四维状态、阻塞原因、完整性问题和证据位置。 |
 
 托管工程使用 `verilantern init --repo PATH` 初始化，使用
-`project create-managed PROJECT --repo PATH` 与 `task create PROJECT TASK --repo PATH`
-建立草稿。绑定运行时任务后，使用 `task sync PROJECT TASK --repo PATH`，或
+`project create-managed PROJECT --repo PATH [--parent PARENT]` 与 `task create PROJECT TASK --repo PATH`
+建立草稿。派生 `status.json` 与 README 自动区由引擎通过 `status --write` / `project sync` 维护，
+不要由 Agent 手动编辑派生汇总。状态流转与恢复通过 `task transition` / `task recover` 执行，
+预算状态通过 `project budget` 核对。绑定运行时任务后，使用 `task sync PROJECT TASK --repo PATH`，或
 `task start PROJECT TASK --repo PATH --workspace WORKSPACE`。`doctor` 会指出托管清单、
-未绑定历史任务与运行时 Workspace 状态；未绑定历史任务保持只读。
+状态完整性问题、过期派生索引、未绑定历史任务与运行时 Workspace 状态；未绑定历史任务保持只读。
 
 软件任务加载[软件开发](../verilantern-software/SKILL.md)，IC 任务加载
 [数字 IC](../verilantern-ic/SKILL.md)，仿真故障加载[调试](../verilantern-debug/SKILL.md)。

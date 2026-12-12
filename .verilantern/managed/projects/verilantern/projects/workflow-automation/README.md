@@ -5,7 +5,24 @@
 本项目将 VeriLantern 的确定性工程管理能力从 Agent 提示词转移至 Python 工作流引擎，保持领域无关性并兼容数字 IC 与软件工程。
 
 <!-- verilantern:auto:start -->
-<!-- 由 state-aggregation 自动维护 -->
+## 自动状态汇总
+
+- 项目状态：`completed`（健康：`是`）
+- 任务总数：6（直属 6，子项目 0）
+- 执行分布：completed=6
+- 验收分布：pass=6
+- 集成分布：unknown=6
+- 资源分布：unrecorded=6
+- 执行节点：25/25 已完成
+
+| 任务 | 执行 | 验收 | 集成 | 资源 | 节点 | 剩余事项 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `agent-budget` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `automation-acceptance` | `completed` | `pass` | `unknown` | `unrecorded` | 5/5 | 0 |
+| `context-builder` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `dependency-scheduler` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `lifecycle-automation` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `state-aggregation` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
 <!-- verilantern:auto:end -->
 
 ## 任务列表

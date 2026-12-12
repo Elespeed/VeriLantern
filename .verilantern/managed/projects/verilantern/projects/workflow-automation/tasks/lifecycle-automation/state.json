@@ -1,17 +1,36 @@
 {
   "schema_version": 1,
   "task_id": "lifecycle-automation",
-  "revision": 1,
-  "status": "planned",
+  "revision": 3,
+  "status": "completed",
   "nodes": {
-    "design": "pending",
-    "implementation": "pending",
-    "verification": "pending",
-    "review": "pending"
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
   },
   "updated_at": "2026-12-12",
-  "remaining": [
-    "等待 state-aggregation 与 dependency-scheduler 完成后实现与验证"
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/wsl-pytest.txt",
+    "evidence/wsl-junit.xml",
+    "evidence/collected.json",
+    "evidence/review.json"
   ],
-  "evidence": []
+  "started_upstream_fingerprints": {
+    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
+    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a"
+  },
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "upstream_fingerprints": {
+    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
+    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a"
+  }
 }

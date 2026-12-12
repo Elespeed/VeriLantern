@@ -1,12 +1,415 @@
 {
   "schema_version": 1,
   "project_id": "workflow-automation",
+  "parent_id": "verilantern",
   "task_states": [
-    "tasks/state-aggregation/state.json",
-    "tasks/dependency-scheduler/state.json",
-    "tasks/context-builder/state.json",
-    "tasks/lifecycle-automation/state.json",
     "tasks/agent-budget/state.json",
-    "tasks/automation-acceptance/state.json"
-  ]
+    "tasks/automation-acceptance/state.json",
+    "tasks/context-builder/state.json",
+    "tasks/dependency-scheduler/state.json",
+    "tasks/lifecycle-automation/state.json",
+    "tasks/state-aggregation/state.json"
+  ],
+  "status": "completed",
+  "healthy": true,
+  "source_fingerprint": "a086ec20143eb17b3c0c819f97b8a3c647dcea85cd69e9c4cf270eb5ce65088d",
+  "summary": {
+    "total_tasks": 6,
+    "direct_tasks": 6,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "completed": 6
+    },
+    "acceptance_counts": {
+      "pass": 6
+    },
+    "integration_counts": {
+      "unknown": 6
+    },
+    "resource_counts": {
+      "unrecorded": 6
+    },
+    "nodes": {
+      "total": 25,
+      "completed": 25,
+      "pending": 0,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [
+      {
+        "project": "workflow-automation",
+        "task": "agent-budget",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "automation-acceptance",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/self-hosting-pilot.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "context-builder",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "dependency-scheduler",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "lifecycle-automation",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "state-aggregation",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review-summary.md",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json"
+        ]
+      }
+    ],
+    "tasks": {
+      "agent-budget": {
+        "title": "Agent 用量及预算管理",
+        "status": "completed",
+        "depends_on": [
+          "lifecycle-automation"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/review.json"
+        ],
+        "updated_at": "2026-12-12",
+        "healthy": true
+      },
+      "automation-acceptance": {
+        "title": "系统级独立验收",
+        "status": "completed",
+        "depends_on": [
+          "state-aggregation",
+          "dependency-scheduler",
+          "context-builder",
+          "lifecycle-automation",
+          "agent-budget"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "system-tests",
+            "cross-env-regression",
+            "self-hosting-pilot",
+            "independent-review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 5,
+          "completed": 5,
+          "completed_ids": [
+            "cross-env-regression",
+            "docs-and-skills",
+            "independent-review",
+            "self-hosting-pilot",
+            "system-tests"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/self-hosting-pilot.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json"
+        ],
+        "updated_at": "2026-12-12",
+        "healthy": true
+      },
+      "context-builder": {
+        "title": "Agent 上下文自动构建",
+        "status": "completed",
+        "depends_on": [
+          "state-aggregation",
+          "dependency-scheduler"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/review.json"
+        ],
+        "updated_at": "2026-12-12",
+        "healthy": true
+      },
+      "dependency-scheduler": {
+        "title": "依赖管理与确定性调度",
+        "status": "completed",
+        "depends_on": [
+          "state-aggregation"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/review.json"
+        ],
+        "updated_at": "2026-12-12",
+        "healthy": true
+      },
+      "lifecycle-automation": {
+        "title": "生命周期自动化",
+        "status": "completed",
+        "depends_on": [
+          "state-aggregation",
+          "dependency-scheduler"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/review.json"
+        ],
+        "updated_at": "2026-12-12",
+        "healthy": true
+      },
+      "state-aggregation": {
+        "title": "状态聚合与自动索引",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-junit.xml",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review-summary.md",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json"
+        ],
+        "updated_at": "2026-12-12",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
 }

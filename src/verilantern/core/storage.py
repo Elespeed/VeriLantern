@@ -12,6 +12,8 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 from typing import Iterator
@@ -63,20 +65,29 @@ def _invalid_number(value):
     raise ValueError(f"无效 JSON 数值: {value}")
 
 
+def parse_doc_bytes(raw: bytes, suffix: str, label: str = "<bytes>") -> dict:
+    """从单次读取的字节缓冲区严格解析 JSON/YAML，避免哈希与解析读到不同版本。"""
+    try:
+        text = raw.decode("utf-8")
+        if suffix == ".json":
+            data = json.loads(text, object_pairs_hook=_mapping, parse_constant=_invalid_number)
+        else:
+            data = yaml.load(text, Loader=_StrictLoader)
+    except (UnicodeError, yaml.YAMLError, ValueError, RecursionError) as exc:
+        raise ValueError(f"无法读取 {label}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"配置必须是对象: {label}")
+    _validate_value(data)
+    return data
+
+
 def read_doc(path) -> dict:
     path = Path(path)
     try:
-        with path.open(encoding="utf-8") as stream:
-            if path.suffix == ".json":
-                data = json.load(stream, object_pairs_hook=_mapping, parse_constant=_invalid_number)
-            else:
-                data = yaml.load(stream, Loader=_StrictLoader)
-    except (OSError, UnicodeError, yaml.YAMLError, ValueError, RecursionError) as exc:
+        raw = path.read_bytes()
+    except OSError as exc:
         raise ValueError(f"无法读取 {path}: {exc}") from exc
-    if not isinstance(data, dict):
-        raise ValueError(f"配置必须是对象: {path}")
-    _validate_value(data)
-    return data
+    return parse_doc_bytes(raw, path.suffix, str(path))
 
 
 def _sync_dir(path: Path):
@@ -171,6 +182,59 @@ def _file_lock(path: Path):
             raise
         # 关闭最后一个句柄释放锁；保留同一文件以免竞争者锁住不同 inode。
         yield
+
+
+_THREAD_LOCKS_GUARD = threading.Lock()
+_THREAD_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _thread_lock_for(path: Path) -> threading.Lock:
+    key = str(Path(os.path.abspath(path)))
+    with _THREAD_LOCKS_GUARD:
+        lock = _THREAD_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _THREAD_LOCKS[key] = lock
+        return lock
+
+
+@contextmanager
+def file_lock_retry(path: Path, *, timeout: float = 10.0, poll: float = 0.02):
+    """带重试与线程互斥的文件锁，仅重试获取阶段，拒绝符号链接/重解析点且绝不吞掉锁内异常。"""
+    path = Path(path)
+    if _reparse(path) or any(_reparse(parent) for parent in path.parents):
+        raise ValueError(f"锁路径包含符号链接或重解析点: {path}")
+    deadline = time.monotonic() + timeout
+    tlock = _thread_lock_for(path)
+    if not tlock.acquire(timeout=timeout):
+        raise BlockingIOError(f"等待线程锁超时: {path}")
+    stream = None
+    try:
+        while True:
+            handle = path.open("a+b")
+            handle.seek(0)
+            try:
+                if os.name == "nt":
+                    import msvcrt
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                stream = handle
+                break
+            except OSError as exc:
+                handle.close()
+                if exc.errno in (errno.EACCES, errno.EAGAIN) or getattr(exc, "winerror", None) == 33:
+                    if time.monotonic() >= deadline:
+                        raise BlockingIOError(f"锁已被占用: {path}") from exc
+                    time.sleep(poll)
+                    continue
+                raise
+        yield
+    finally:
+        if stream is not None:
+            stream.close()
+        tlock.release()
 
 
 def task_lock(task_dir):
@@ -282,11 +346,23 @@ def create_managed_project(repo, project_id, *, title=None, parent_id=None, scop
         if project_id in manifest["projects"]:
             raise ValueError(f"托管项目已存在: {project_id}")
         parent_dir = None
+        parent_manifest_path = None
+        parent_doc = None
         if parent_id is not None:
             parent_id = _id(parent_id)
             if parent_id == project_id:
                 raise ValueError("父项目不能指向自身")
             parent_dir = managed_project_dir(repo, parent_id)
+            # 在发布子目录前先读取并校验父清单，避免失败时留下孤立目录。
+            parent_manifest_path = safe_path(parent_dir, "project.yaml")
+            parent_doc = read_doc(parent_manifest_path)
+            if parent_doc.get("id") != parent_id:
+                raise ValueError(f"父项目 project.yaml 的 id 与 {parent_id!r} 不一致")
+            if "projects" in parent_doc:
+                if not isinstance(parent_doc["projects"], list) or any(
+                    not isinstance(item, str) or not item.strip() for item in parent_doc["projects"]
+                ):
+                    raise ValueError("父项目 projects 字段必须是字符串路径列表")
             projects = safe_path(parent_dir, "projects")
         else:
             projects = safe_path(root, "projects")
@@ -306,13 +382,9 @@ def create_managed_project(repo, project_id, *, title=None, parent_id=None, scop
         created = safe_path(projects, project_id)
         rel_from_managed = (created / "project.yaml").relative_to(root).as_posix()
         manifest["projects"][project_id] = rel_from_managed
-        if parent_dir is not None:
-            parent_manifest_path = safe_path(parent_dir, "project.yaml")
-            parent_doc = read_doc(parent_manifest_path)
+        if parent_dir is not None and parent_manifest_path is not None and parent_doc is not None:
             child_rel = (created / "project.yaml").relative_to(parent_dir).as_posix()
             children = parent_doc.setdefault("projects", [])
-            if not isinstance(children, list):
-                raise ValueError("父项目 projects 字段必须是列表")
             if child_rel not in children:
                 children.append(child_rel)
                 write_doc(parent_manifest_path, parent_doc)

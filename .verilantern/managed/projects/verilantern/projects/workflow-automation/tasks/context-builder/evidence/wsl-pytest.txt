@@ -1,0 +1,13 @@
+﻿============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+rootdir: /mnt/d/FPGA/VeriLantern
+configfile: pyproject.toml
+collecting ... collected 4 items
+
+tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats PASSED [ 25%]
+tests/unit/test_context_builder.py::test_context_cache_and_semantic_summary_invalidate_on_upstream_change PASSED [ 50%]
+tests/unit/test_context_builder.py::test_context_budget_truncation_keeps_core_constraints PASSED [ 75%]
+tests/unit/test_context_builder.py::test_context_rejects_sensitive_prompt_redacts_keys_and_transitive_invalidation PASSED [100%]
+
+- generated xml file: /mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-junit.xml -
+============================== 4 passed in 0.86s ===============================

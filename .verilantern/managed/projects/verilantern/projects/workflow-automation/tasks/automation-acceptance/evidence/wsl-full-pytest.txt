@@ -1,0 +1,9 @@
+﻿....................sss.....ss.......................................... [ 28%]
+........................................................................ [ 57%]
+........................................................................ [ 86%]
+...................................                                      [100%]
+=========================== short test summary info ============================
+SKIPPED [2] tests/integration/test_evaluate.py:226: Verilator or UVM is unavailable
+SKIPPED [1] tests/integration/test_mixed_matrix.py:15: Verilator and UVM_HOME are required
+SKIPPED [2] tests/integration/test_run.py:73: Set UVM_HOME to run UVM integration
+246 passed, 5 skipped in 57.88s

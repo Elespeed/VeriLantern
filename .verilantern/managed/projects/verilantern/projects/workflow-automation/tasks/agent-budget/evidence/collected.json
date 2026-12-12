@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "agent-budget",
+  "collected_at": "2026-12-12T12:01:57.515049+00:00",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "tests": {
+    "source": "wsl-junit.xml",
+    "command": "pytest -v tests/unit/test_agent_budget.py",
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "all_passed": true
+  },
+  "files": [
+    {
+      "path": "report.md",
+      "exists": true,
+      "bytes": 1079,
+      "sha256": "ea8a1af38b89754581be343ef0b57333733184535f208b14f7061acf44da0caf"
+    },
+    {
+      "path": "evidence/wsl-pytest.txt",
+      "exists": true,
+      "bytes": 977,
+      "sha256": "ede325c4019f677dc559e3fb4925423743d8ccfaf225cd6191ca6a00966d0b2b"
+    },
+    {
+      "path": "evidence/wsl-junit.xml",
+      "exists": true,
+      "bytes": 817,
+      "sha256": "9f355be18231192c068ad03296bc8b82553bc42c51edc4d955b4a2119a3e64f3"
+    }
+  ]
+}

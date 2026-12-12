@@ -1,18 +1,48 @@
 {
   "schema_version": 1,
   "task_id": "automation-acceptance",
-  "revision": 1,
-  "status": "planned",
+  "revision": 3,
+  "status": "completed",
   "nodes": {
-    "system-tests": "pending",
-    "cross-env-regression": "pending",
-    "self-hosting-pilot": "pending",
-    "docs-and-skills": "pending",
-    "independent-review": "pending"
+    "system-tests": "completed",
+    "cross-env-regression": "completed",
+    "self-hosting-pilot": "completed",
+    "docs-and-skills": "completed",
+    "independent-review": "completed"
   },
   "updated_at": "2026-12-12",
-  "remaining": [
-    "等待前置 5 项任务全部完成验收后执行系统级验收"
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/wsl-full-pytest.txt",
+    "evidence/wsl-full-junit.xml",
+    "evidence/windows-full-pytest.txt",
+    "evidence/windows-full-junit.xml",
+    "evidence/self-hosting-pilot.json",
+    "evidence/collected.json",
+    "evidence/review.json"
   ],
-  "evidence": []
+  "started_upstream_fingerprints": {
+    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
+    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a",
+    "context-builder": "01f2320a05597553517492458a49ac8454bab0cacb373bff09816b7dfbf574b1",
+    "lifecycle-automation": "9a77259b9075427a8a88ec33a084e9a4f1d1774c552318dfd26dc869b5d19a3e",
+    "agent-budget": "6c2c890609051cd1f751deba2019f304688f2c996cced7f659aec76dc11f0d30"
+  },
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "system-tests",
+      "cross-env-regression",
+      "self-hosting-pilot",
+      "independent-review"
+    ]
+  },
+  "upstream_fingerprints": {
+    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
+    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a",
+    "context-builder": "01f2320a05597553517492458a49ac8454bab0cacb373bff09816b7dfbf574b1",
+    "lifecycle-automation": "9a77259b9075427a8a88ec33a084e9a4f1d1774c552318dfd26dc869b5d19a3e",
+    "agent-budget": "6c2c890609051cd1f751deba2019f304688f2c996cced7f659aec76dc11f0d30"
+  }
 }

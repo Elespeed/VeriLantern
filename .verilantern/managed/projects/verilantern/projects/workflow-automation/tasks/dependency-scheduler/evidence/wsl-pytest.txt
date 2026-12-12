@@ -1,0 +1,15 @@
+﻿============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+rootdir: /mnt/d/FPGA/VeriLantern
+configfile: pyproject.toml
+collecting ... collected 6 items
+
+tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs PASSED [ 16%]
+tests/unit/test_scheduler.py::test_requirement_levels_parallel_waves_and_gates PASSED [ 33%]
+tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively PASSED [ 50%]
+tests/unit/test_scheduler.py::test_concurrent_claims_and_duplicate_start_idempotency PASSED [ 66%]
+tests/unit/test_scheduler.py::test_cli_project_schedule_on_real_managed_project PASSED [ 83%]
+tests/unit/test_scheduler.py::test_node_level_acceptance_integration_requirements_and_real_budget_gate PASSED [100%]
+
+- generated xml file: /mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-junit.xml -
+============================== 6 passed in 0.95s ===============================

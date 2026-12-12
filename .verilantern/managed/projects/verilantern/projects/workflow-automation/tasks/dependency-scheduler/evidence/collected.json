@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "dependency-scheduler",
+  "collected_at": "2026-12-12T11:57:13.859552+00:00",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "tests": {
+    "source": "wsl-junit.xml",
+    "command": "pytest -v tests/unit/test_scheduler.py",
+    "total": 6,
+    "passed": 6,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "all_passed": true
+  },
+  "files": [
+    {
+      "path": "report.md",
+      "exists": true,
+      "bytes": 996,
+      "sha256": "9fbf92a12ec90db7ab80a6c4104a5c207baa9fd9c413f9c9ef49ec081e14cce5"
+    },
+    {
+      "path": "evidence/wsl-pytest.txt",
+      "exists": true,
+      "bytes": 1145,
+      "sha256": "23f9f75bd3441b1f5a172003b355ea4f2dfed7b2be2457db4fcb6dfd1a5fcc9f"
+    },
+    {
+      "path": "evidence/wsl-junit.xml",
+      "exists": true,
+      "bytes": 1027,
+      "sha256": "6c3d5d91320b5ff1922d774f54e3ebc3185da6573686c645a2eb57676bffb272"
+    }
+  ]
+}
