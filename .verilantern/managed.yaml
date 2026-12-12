@@ -2,3 +2,4 @@ schema_version: 1
 projects:
   self-hosting: projects/verilantern/projects/self-hosting/project.yaml
   v1: projects/verilantern/projects/v1/project.yaml
+  workflow-automation: projects/verilantern/projects/workflow-automation/project.yaml

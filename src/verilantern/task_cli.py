@@ -43,6 +43,8 @@ def add_commands(commands):
                 elif action == "create-managed":
                     command.add_argument("--repo", required=True, type=Path)
                     command.add_argument("--title")
+                    command.add_argument("--parent", dest="parent_id", help="所属父托管项目 ID")
+                    command.add_argument("--scope", help="托管项目范围描述")
                 continue
             command.add_argument("task")
             if action == "resources":
@@ -59,6 +61,11 @@ def add_commands(commands):
                 restore.add_argument("--revision", type=int)
             if action in ("create", "edit"):
                 command.add_argument("--prompt-file", help="Read UTF-8 prompt from file or - for stdin")
+            if action == "create":
+                command.add_argument("--title", help="托管任务标题")
+                command.add_argument("--depends-on", action="append", default=[], help="前置依赖任务 ID")
+                command.add_argument("--objective", action="append", default=[], help="任务目标（可重复）")
+                command.add_argument("--exit-criterion", action="append", default=[], help="退出条件（可重复）")
             if action in ("plan", "run"):
                 command.add_argument("--backend", choices=("fake", "codex"), required=True)
             if action == "start":
@@ -159,16 +166,24 @@ def _doctor(path):
 
 
 def _managed_repo_from(path, project_id=None, task_id=None):
-    from .core.storage import managed_root
+    from .core.storage import managed_manifest, managed_root, safe_path
     resolved = Path(path).resolve()
     for parent in (resolved, *resolved.parents):
         if (parent / ".verilantern" / "managed.yaml").is_file():
             root = managed_root(parent)
             if project_id is None or task_id is None:
                 return parent
-            candidates = (root / "projects" / project_id / "tasks" / task_id,
-                          root / "projects" / "verilantern" / "projects" / project_id / "tasks" / task_id)
-            if project_id is not None and any(candidate.is_dir() for candidate in candidates):
+            candidates = [
+                root / "projects" / project_id / "tasks" / task_id,
+                root / "projects" / "verilantern" / "projects" / project_id / "tasks" / task_id,
+            ]
+            try:
+                rel = managed_manifest(parent).get("projects", {}).get(project_id)
+                if rel:
+                    candidates.insert(0, safe_path(root, rel).parent / "tasks" / task_id)
+            except ValueError:
+                pass
+            if any(candidate.is_dir() for candidate in candidates):
                 return parent
     return None
 
@@ -264,13 +279,22 @@ def dispatch(args):
                 and args.action in ("start", "sync", "resume", "review", "edit", "status", "report")):
             managed_repo = _managed_repo_from(Path.cwd(), args.project, args.task)
         if args.command == "project" and args.action == "create-managed":
-            result = {"project": str(storage.create_managed_project(args.repo, args.project, title=args.title))}
+            result = {"project": str(storage.create_managed_project(
+                args.repo, args.project, title=args.title,
+                parent_id=args.parent_id, scope=args.scope,
+            ))}
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0
         if managed_repo is not None and args.action in ("create", "edit"):
             if args.action == "create":
-                directory = storage.create_managed_task(managed_repo, args.project, args.task, title=args.task,
-                                                        prompt=_prompt(args.prompt_file))
+                directory = storage.create_managed_task(
+                    managed_repo, args.project, args.task,
+                    title=args.title or args.task,
+                    prompt=_prompt(args.prompt_file),
+                    depends_on=args.depends_on,
+                    objectives=args.objective,
+                    exit_criteria=args.exit_criterion,
+                )
                 result = {"task": str(directory), "prompt": str(directory / "prompt.md"), "managed": True}
             else:
                 directory = storage.safe_path(storage.managed_project_dir(managed_repo, args.project),

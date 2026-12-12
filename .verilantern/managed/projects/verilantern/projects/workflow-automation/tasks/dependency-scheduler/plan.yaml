@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: dependency-scheduler
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计通用 Task/Node DAG 校验、前置门禁级别、上游失效检测及并发领取防重协议。
+- id: implementation
+  depends_on: [design]
+  objective: 实现 core/scheduler.py 并复用现有 engine/incremental/doc_bridge 逻辑与 CLI 入口。
+- id: verification
+  depends_on: [implementation]
+  gate: 覆盖环/缺失/非法引用检测、Ready/Blocked/Running 集合、并发领取和上游变更失效测试。
+- id: review
+  depends_on: [verification]
+  gate: 独立子 Agent 审核实现与回归结果。

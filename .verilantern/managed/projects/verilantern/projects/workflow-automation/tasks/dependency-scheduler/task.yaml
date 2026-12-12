@@ -1,0 +1,15 @@
+schema_version: 1
+kind: documentation-task
+id: dependency-scheduler
+project_id: workflow-automation
+title: 依赖管理与确定性调度
+depends_on:
+- state-aggregation
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现确定性任务与节点 DAG 校验、前置级别判定与并发防重调度
+exit_criteria:
+- 环/缺失/非法引用检测、Ready/Blocked/Running 计算、上游变更下游失效与并发领取验证通过
+plan: plan.yaml
+report: report.md

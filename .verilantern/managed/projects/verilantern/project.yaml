@@ -8,3 +8,4 @@ status: status.json
 projects:
 - projects/v1/project.yaml
 - projects/self-hosting/project.yaml
+- projects/workflow-automation/project.yaml

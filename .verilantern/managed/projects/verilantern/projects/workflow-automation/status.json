@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_states": [
+    "tasks/state-aggregation/state.json",
+    "tasks/dependency-scheduler/state.json",
+    "tasks/context-builder/state.json",
+    "tasks/lifecycle-automation/state.json",
+    "tasks/agent-budget/state.json",
+    "tasks/automation-acceptance/state.json"
+  ]
+}

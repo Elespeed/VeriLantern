@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "automation-acceptance",
+  "revision": 1,
+  "status": "planned",
+  "nodes": {
+    "system-tests": "pending",
+    "cross-env-regression": "pending",
+    "self-hosting-pilot": "pending",
+    "docs-and-skills": "pending",
+    "independent-review": "pending"
+  },
+  "updated_at": "2026-12-12",
+  "remaining": [
+    "等待前置 5 项任务全部完成验收后执行系统级验收"
+  ],
+  "evidence": []
+}

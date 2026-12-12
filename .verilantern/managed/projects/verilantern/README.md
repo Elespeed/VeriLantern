@@ -4,5 +4,6 @@
 
 - [V1 — Engineering Framework](projects/v1/README.md)
 - [VeriLantern 自举运行时](projects/self-hosting/README.md)
+- [Workflow Automation — 确定性工作流自动化](projects/workflow-automation/README.md)
 
 总项目索引子项目。开发任务登记在各自子项目下，执行节点记录于各任务计划。

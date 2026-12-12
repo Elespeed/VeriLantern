@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task
+id: context-builder
+project_id: workflow-automation
+title: Agent 上下文自动构建
+depends_on:
+- state-aggregation
+- dependency-scheduler
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现按需结构化上下文包生成、预算裁剪、缓存失效与脱敏
+exit_criteria:
+- JSON/紧凑文本双输出、预算裁剪、敏感信息脱敏、上游变更自动失效与恢复验证通过
+plan: plan.yaml
+report: report.md

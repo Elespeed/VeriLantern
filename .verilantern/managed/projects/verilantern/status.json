@@ -1,9 +1,10 @@
 {
   "schema_version": 1,
   "project_id": "verilantern",
-  "updated_at": "2026-12-06",
+  "updated_at": "2026-12-12",
   "child_projects": [
     "projects/v1/status.json",
-    "projects/self-hosting/status.json"
+    "projects/self-hosting/status.json",
+    "projects/workflow-automation/status.json"
   ]
 }

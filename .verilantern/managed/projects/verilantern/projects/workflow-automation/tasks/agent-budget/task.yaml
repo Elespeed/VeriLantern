@@ -1,0 +1,15 @@
+schema_version: 1
+kind: documentation-task
+id: agent-budget
+project_id: workflow-automation
+title: Agent 用量及预算管理
+depends_on:
+- lifecycle-automation
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现供应商解耦的用量/耗时/重试/费用记录、角色模型映射与预算安全停止
+exit_criteria:
+- 无硬编码模型名与价格、未知用量标记 unknown、任务与项目级预算超限安全停止与恢复验证通过
+plan: plan.yaml
+report: report.md

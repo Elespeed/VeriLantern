@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: agent-budget
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计供应商解耦的后端能力适配、角色模型配置映射、用量账本（unknown 语义）与任务/项目级预算门禁。
+- id: implementation
+  depends_on: [design]
+  objective: 实现 agents/budget.py 并扩展 agents/router.py 及 core/lifecycle.py、CLI 查询接口。
+- id: verification
+  depends_on: [implementation]
+  gate: 覆盖用量记录、unknown 标记、任务/项目级预算超限安全停止与恢复、无硬编码模型名/价格校验。
+- id: review
+  depends_on: [verification]
+  gate: 独立子 Agent 审核解耦设计与安全停止恢复语义。

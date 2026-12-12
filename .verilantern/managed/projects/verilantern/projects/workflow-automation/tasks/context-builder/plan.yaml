@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: context-builder
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计按需上下文包 Schema、预算裁剪、缓存失效指纹、脱敏规则与语义摘要溯源结构。
+- id: implementation
+  depends_on: [design]
+  objective: 实现 core/context_builder.py 并接入 CLI（JSON 与紧凑文本输出）。
+- id: verification
+  depends_on: [implementation]
+  gate: 覆盖按需加载、预算裁剪、脱敏、缓存命中与上游变更失效测试及恢复验证。
+- id: review
+  depends_on: [verification]
+  gate: 独立子 Agent 审核上下文安全性、失效正确性与证据记录。

@@ -268,32 +268,64 @@ def managed_project_dir(repo, project_id) -> Path:
     raise ValueError(f"托管项目不存在: {project_id}")
 
 
-def create_managed_project(repo, project_id, *, title=None) -> Path:
-    """在仓库内登记一个托管工程。运行时工程可单独注册并绑定。"""
+def create_managed_project(repo, project_id, *, title=None, parent_id=None, scope=None) -> Path:
+    """在仓库内登记一个托管工程；支持在父项目下建立多层级子项目。"""
     root = init_managed(repo)
     project_id = _id(project_id)
     title = project_id if title is None else title
     if not isinstance(title, str) or not title.strip():
         raise ValueError("工程标题必须是非空文本")
-    projects = safe_path(root, "projects")
-    projects.mkdir(exist_ok=True)
+    if scope is not None and (not isinstance(scope, str) or not scope.strip()):
+        raise ValueError("工程范围必须是非空文本")
     with _file_lock(safe_path(root.parent, ".vl-managed-init.lock")):
         manifest = managed_manifest(repo)
         if project_id in manifest["projects"]:
             raise ValueError(f"托管项目已存在: {project_id}")
+        parent_dir = None
+        if parent_id is not None:
+            parent_id = _id(parent_id)
+            if parent_id == project_id:
+                raise ValueError("父项目不能指向自身")
+            parent_dir = managed_project_dir(repo, parent_id)
+            projects = safe_path(parent_dir, "projects")
+        else:
+            projects = safe_path(root, "projects")
+        projects.mkdir(exist_ok=True)
+        project_doc = {
+            "schema_version": 1,
+            "kind": "documentation-project",
+            "id": project_id,
+            "title": title,
+        }
+        if parent_id is not None:
+            project_doc["parent_id"] = parent_id
+        if scope is not None:
+            project_doc["scope"] = scope
         with _new_directory(projects, project_id) as directory:
-            write_doc(directory / "project.yaml", {"schema_version": 1, "kind": "documentation-project",
-                                                   "id": project_id, "title": title})
-        manifest["projects"][project_id] = f"projects/{project_id}/project.yaml"
+            write_doc(directory / "project.yaml", project_doc)
+        created = safe_path(projects, project_id)
+        rel_from_managed = (created / "project.yaml").relative_to(root).as_posix()
+        manifest["projects"][project_id] = rel_from_managed
+        if parent_dir is not None:
+            parent_manifest_path = safe_path(parent_dir, "project.yaml")
+            parent_doc = read_doc(parent_manifest_path)
+            child_rel = (created / "project.yaml").relative_to(parent_dir).as_posix()
+            children = parent_doc.setdefault("projects", [])
+            if not isinstance(children, list):
+                raise ValueError("父项目 projects 字段必须是列表")
+            if child_rel not in children:
+                children.append(child_rel)
+                write_doc(parent_manifest_path, parent_doc)
         write_doc(safe_path(root.parent, "managed.yaml"), manifest)
-    return safe_path(projects, project_id)
+    return created
 
 
 DRAFT_PROMPT = "# 任务目标\n\n请填写目标、约束与验收条件。\n"
 
 
 def create_managed_task(repo, project_id, task_id, *, title, prompt=None, depends_on=(), objectives=(), exit_criteria=()):
-    """建立托管任务草稿，保留原始提示词并生成定义、计划和初始状态。"""
+    """建立托管任务草稿，保留原始提示词并生成定义、初始状态，同时在所属项目登记。"""
+    root = managed_root(repo)
     project = managed_project_dir(repo, project_id)
     _id(task_id)
     prompt = DRAFT_PROMPT if prompt is None else prompt
@@ -316,6 +348,16 @@ def create_managed_task(repo, project_id, task_id, *, title, prompt=None, depend
             "state": "state.json", "objectives": objectives, "exit_criteria": exit_criteria})
         write_doc(directory / "state.json", {"schema_version": 1, "task_id": task_id, "revision": 0,
             "status": "draft", "nodes": {}})
+    # 在所属项目定义中幂等登记该任务，避免人工维护遗漏。
+    project_manifest = safe_path(project, "project.yaml")
+    if project_manifest.is_file():
+        with _file_lock(safe_path(root.parent, ".vl-managed-init.lock")):
+            project_doc = read_doc(project_manifest)
+            task_rel = f"tasks/{task_id}/task.yaml"
+            tasks_list = project_doc.setdefault("tasks", [])
+            if isinstance(tasks_list, list) and task_rel not in tasks_list:
+                tasks_list.append(task_rel)
+                write_doc(project_manifest, project_doc)
     return parent / task_id
 
 

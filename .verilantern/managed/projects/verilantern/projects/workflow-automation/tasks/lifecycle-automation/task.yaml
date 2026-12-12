@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task
+id: lifecycle-automation
+project_id: workflow-automation
+title: 生命周期自动化
+depends_on:
+- state-aggregation
+- dependency-scheduler
+prompt: prompt.md
+state: state.json
+objectives:
+- 集中确定性状态流转规则、自动刷新派生状态、证据收集、报告生成与操作日志恢复
+exit_criteria:
+- 统一状态转换与门禁保护、自动聚合联动、中断重试/失效重跑与操作日志恢复验证通过
+plan: plan.yaml
+report: report.md

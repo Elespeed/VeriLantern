@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "state-aggregation",
+  "revision": 1,
+  "status": "planned",
+  "nodes": {
+    "design": "pending",
+    "implementation": "pending",
+    "verification": "pending",
+    "review": "pending"
+  },
+  "updated_at": "2026-12-12",
+  "remaining": [
+    "完成聚合引擎设计与实现",
+    "完成单元测试、并发安全测试与独立审核"
+  ],
+  "evidence": []
+}

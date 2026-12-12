@@ -1,0 +1,14 @@
+schema_version: 1
+kind: documentation-task
+id: state-aggregation
+project_id: workflow-automation
+title: 状态聚合与自动索引
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现 Project/Task 状态的确定性递归聚合与自动索引
+exit_criteria:
+- 多层祖先自动更新、幂等无冗余Diff、损坏显式报错、并发安全与全量重建验证通过
+plan: plan.yaml
+report: report.md
