@@ -66,7 +66,7 @@ def _repo_slug(github_repo: str) -> str:
 
 
 def detect_github_repo(repo: Path) -> str | None:
-    """通过严格 URL 解析与主机校验从 origin remote 推断 GitHub owner/repo（拒绝伪造查询/片段主机的外部 URL）。"""
+    """通过严格 urlsplit 解析与主机校验从 origin remote 推断 GitHub owner/repo（拒绝查询/片段/分号参数及畸形主机）。"""
     rc, url = lifecycle._git_run(repo, "remote", "get-url", "origin")
     if rc != 0 or not url:
         return None
@@ -74,12 +74,14 @@ def detect_github_repo(repo: Path) -> str | None:
     scp_m = _GITHUB_SCP_REMOTE_RE.fullmatch(raw)
     if scp_m:
         return scp_m.group(1)
-    parsed = urllib.parse.urlparse(raw)
-    if parsed.scheme.lower() not in {"https", "http", "ssh"}:
+    if any(ch in raw for ch in ("?", "#", ";")):
         return None
-    if (parsed.hostname or "").lower() != "github.com":
+    try:
+        parsed = urllib.parse.urlsplit(raw)
+        host = (parsed.hostname or "").lower()
+    except ValueError:
         return None
-    if parsed.query or parsed.fragment:
+    if parsed.scheme.lower() not in {"https", "http", "ssh"} or host != "github.com":
         return None
     path_m = _GITHUB_REPO_PATH_RE.fullmatch(parsed.path)
     return path_m.group(1) if path_m else None
@@ -302,6 +304,9 @@ def _extract_structured_message(
         def _scalar_str(val) -> str | None:
             return val.strip() if isinstance(val, str) and val.strip() else None
 
+        def _exact_str(val) -> str | None:
+            return val if isinstance(val, str) and val else None
+
         raw_reply = redacted_doc.get("reply_to")
         reply_val = raw_reply if (type(raw_reply) is int or isinstance(raw_reply, str)) else None
         return {
@@ -312,8 +317,8 @@ def _extract_structured_message(
             "message_type": mtype,
             "delivery_id": _scalar_str(redacted_doc.get("delivery_id")),
             "project_id": _scalar_str(redacted_doc.get("project_id")),
-            "candidate_commit": _scalar_str(redacted_doc.get("candidate_commit")),
-            "frozen_source_commit": _scalar_str(redacted_doc.get("frozen_source_commit")),
+            "candidate_commit": _exact_str(redacted_doc.get("candidate_commit")),
+            "frozen_source_commit": _exact_str(redacted_doc.get("frozen_source_commit")),
             "branch": _scalar_str(redacted_doc.get("branch")),
             "reply_to": reply_val,
             "status": _scalar_str(redacted_doc.get("status")),

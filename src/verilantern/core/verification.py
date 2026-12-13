@@ -673,25 +673,31 @@ def _validate_filelist_within_root(
         while idx < len(tokens):
             tok = tokens[idx]
             idx += 1
-            if tok in {"-f", "-F"} and idx < len(tokens):
+            # Verilator 选项解析对双横线与单横线等价处理（如 --f / --F / --y / --I / --v）
+            norm_tok = "-" + tok[2:] if tok.startswith("--") and len(tok) > 2 else tok
+            if norm_tok in {"-f", "-F"} and idx < len(tokens):
                 sub_raw = tokens[idx]
                 idx += 1
-                # Verilator 使用父清单当前的 optdir（即 base_dir）定位子清单，再按 tok 决定子清单内部基准
                 sub = (base_dir / sub_raw).resolve()
                 _validate_filelist_within_root(
-                    resolved_root, target_root, sub, seen, relative_to_file=(tok == "-F"),
+                    resolved_root, target_root, sub, seen, relative_to_file=(norm_tok == "-F"),
                 )
-            elif tok in {"-y", "-I", "-v"} and idx < len(tokens):
+            elif norm_tok in {"-y", "-I", "-v"} and idx < len(tokens):
                 ref = (base_dir / tokens[idx]).resolve()
                 idx += 1
                 if not ref.is_relative_to(resolved_root):
                     raise ValueError(f"Verilator 文件清单包含仓外引用: {ref}")
-            elif tok.startswith(("+incdir+", "-I", "-y")):
-                val = tok.split("+", 2)[-1] if tok.startswith("+incdir+") else tok[2:]
+            elif norm_tok.startswith(("-f", "-F")) and len(norm_tok) > 2:
+                sub = (base_dir / norm_tok[2:]).resolve()
+                _validate_filelist_within_root(
+                    resolved_root, target_root, sub, seen, relative_to_file=norm_tok.startswith("-F"),
+                )
+            elif norm_tok.startswith(("+incdir+", "-I", "-y", "-v")):
+                val = norm_tok.split("+", 2)[-1] if norm_tok.startswith("+incdir+") else norm_tok[2:]
                 if val:
                     ref = (base_dir / val).resolve()
                     if not ref.is_relative_to(resolved_root):
-                        raise ValueError(f"Verilator 文件清单包含仓外目录: {ref}")
+                        raise ValueError(f"Verilator 文件清单包含仓外目录或文件: {ref}")
             elif not tok.startswith(("-", "+")):
                 ref = (base_dir / tok).resolve()
                 if not ref.is_relative_to(resolved_root):
@@ -699,12 +705,13 @@ def _validate_filelist_within_root(
 
 
 def _is_unsafe_build_arg(arg: str) -> bool:
-    """拒绝任何包含路径分隔符、绝对路径、父目录穿越、外部清单/包含或编译器注入标志的 build_arg。"""
-    if (arg in {"-f", "-F", "-y", "-I", "-v", "-CFLAGS", "-LDFLAGS"}
-            or arg.startswith(("-f", "-F", "-I", "-y", "-v", "+incdir+", "-CFLAGS", "-LDFLAGS"))
+    """拒绝任何包含路径分隔符、绝对路径、父目录穿越、外部清单/包含或编译器/链接器注入标志（含单/双横线）的 build_arg。"""
+    norm = "-" + arg[2:] if arg.startswith("--") and len(arg) > 2 else arg
+    if (norm in {"-f", "-F", "-y", "-I", "-v", "-CFLAGS", "-LDFLAGS"}
+            or norm.startswith(("-f", "-F", "-I", "-y", "-v", "+incdir+", "-CFLAGS", "-LDFLAGS"))
             or "/" in arg
             or "\\" in arg
-            or ".." in arg.replace("\\", "/").split("/")):
+            or ".." in arg):
         return True
     candidates = [arg]
     if "=" in arg:
