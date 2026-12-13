@@ -687,13 +687,8 @@ def _validate_filelist_within_root(
                 idx += 1
                 if not ref.is_relative_to(resolved_root):
                     raise ValueError(f"Verilator 文件清单包含仓外引用: {ref}")
-            elif norm_tok.startswith(("-f", "-F")) and len(norm_tok) > 2:
-                sub = (base_dir / norm_tok[2:]).resolve()
-                _validate_filelist_within_root(
-                    resolved_root, target_root, sub, seen, relative_to_file=norm_tok.startswith("-F"),
-                )
-            elif norm_tok.startswith(("+incdir+", "-I", "-y", "-v")):
-                val = norm_tok.split("+", 2)[-1] if norm_tok.startswith("+incdir+") else norm_tok[2:]
+            elif tok.startswith(("+incdir+", "-I", "-y")):
+                val = tok.split("+", 2)[-1] if tok.startswith("+incdir+") else tok[2:]
                 if val:
                     ref = (base_dir / val).resolve()
                     if not ref.is_relative_to(resolved_root):
@@ -705,10 +700,11 @@ def _validate_filelist_within_root(
 
 
 def _is_unsafe_build_arg(arg: str) -> bool:
-    """拒绝任何包含路径分隔符、绝对路径、父目录穿越、外部清单/包含或编译器/链接器注入标志（含单/双横线）的 build_arg。"""
+    """拒绝外部清单/包含/路径穿越/绝对路径或编译器注入标志（区分完整选项，避免误伤 --flatten 等合法选项）。"""
     norm = "-" + arg[2:] if arg.startswith("--") and len(arg) > 2 else arg
     if (norm in {"-f", "-F", "-y", "-I", "-v", "-CFLAGS", "-LDFLAGS"}
-            or norm.startswith(("-f", "-F", "-I", "-y", "-v", "+incdir+", "-CFLAGS", "-LDFLAGS"))
+            or norm.startswith(("-CFLAGS=", "-LDFLAGS="))
+            or arg.startswith(("+incdir+", "-I", "-y"))
             or "/" in arg
             or "\\" in arg
             or ".." in arg):

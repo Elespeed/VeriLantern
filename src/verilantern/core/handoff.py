@@ -617,6 +617,11 @@ def recover_from_issue(
     if not git_info.get("status_ok") or not local_head:
         stop_reasons.append("git_head_or_status_probe_failed")
 
+    expected_frozen = latest.get("frozen_source_commit")
+    if expected_frozen is not None:
+        if not isinstance(expected_frozen, str) or not _FULL_SHA_RE.fullmatch(expected_frozen):
+            stop_reasons.append(f"invalid_or_abbreviated_frozen_source_commit:{expected_frozen!r}")
+
     if not isinstance(expected_commit, str) or not _FULL_SHA_RE.fullmatch(expected_commit):
         stop_reasons.append(f"invalid_or_abbreviated_candidate_commit:{expected_commit!r}")
         commit_exists = False
