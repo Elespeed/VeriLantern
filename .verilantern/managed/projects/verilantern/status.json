@@ -9,21 +9,19 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "e5c675ca10e5a7bbddbd482a2d65b46c5eea7c5465212a516cf99273d6aeaaa5",
+  "source_fingerprint": "b5e79c42b6bb21d2d5ab24d8bc4c6c0370515ccbf2e82e16ff7e2184927d0f7d",
   "summary": {
     "total_tasks": 30,
     "direct_tasks": 0,
     "descendant_projects": 4,
     "execution_counts": {
-      "completed": 17,
-      "draft": 7,
+      "completed": 24,
       "pending_acceptance": 6
     },
     "acceptance_counts": {
-      "pass": 7,
+      "pass": 14,
       "pending": 6,
-      "recorded_completed": 10,
-      "unknown": 7
+      "recorded_completed": 10
     },
     "integration_counts": {
       "merged": 1,
@@ -35,8 +33,8 @@
     },
     "nodes": {
       "total": 107,
-      "completed": 34,
-      "pending": 73,
+      "completed": 63,
+      "pending": 44,
       "running": 0,
       "blocked": 0,
       "stale": 0,
@@ -96,6 +94,78 @@
       }
     ],
     "evidence_index": [
+      {
+        "project": "delivery-orchestration",
+        "task": "branch-publication",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "capability-registry",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "delivery-acceptance",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review-history.jsonl",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "delivery-receipt",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "github-handoff",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "global-policy",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "review-protocol",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl"
+        ]
+      },
       {
         "project": "self-hosting",
         "task": "git-baseline-consolidation",
@@ -300,14 +370,14 @@
     "children": {
       "delivery-orchestration": {
         "title": "Delivery Orchestration — 交付编排、跨会话交接与能力地图",
-        "status": "planned",
+        "status": "completed",
         "healthy": true,
         "total_tasks": 7,
         "execution_counts": {
-          "draft": 7
+          "completed": 7
         },
         "acceptance_counts": {
-          "unknown": 7
+          "pass": 7
         },
         "integration_counts": {
           "unknown": 7
@@ -317,8 +387,8 @@
         },
         "nodes": {
           "total": 29,
-          "completed": 0,
-          "pending": 29,
+          "completed": 29,
+          "pending": 0,
           "running": 0,
           "blocked": 0,
           "stale": 0,

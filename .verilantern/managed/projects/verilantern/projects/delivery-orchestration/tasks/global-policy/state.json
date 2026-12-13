@@ -1,7 +1,32 @@
 {
   "schema_version": 1,
   "task_id": "global-policy",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 2,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "last_op_id": "3ad19a4544a54539bf87b8569896d4b2",
+  "updated_at": "2026-12-13",
+  "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
+  "started_upstream_fingerprints": {},
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {}
 }

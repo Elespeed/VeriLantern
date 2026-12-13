@@ -1,7 +1,40 @@
 {
   "schema_version": 1,
   "task_id": "delivery-receipt",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 2,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "last_op_id": "520c1156e5714d118eb9a8b3a9c9e536",
+  "updated_at": "2026-12-13",
+  "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
+  "started_upstream_fingerprints": {
+    "branch-publication": "9a30a9bb2b00171a493760e867db6ebb55708b512b2e375d46af9b67cd4602d4",
+    "review-protocol": "f9ccc045ce075ede6927f9ea365caeb6d68d7ba45855ea49e40a63bd9b1db4ff",
+    "global-policy": "3060641fcd994f398df1599c9afe40116c53c8aa16b8a5d09b676cc2667232f7"
+  },
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {
+    "branch-publication": "9a30a9bb2b00171a493760e867db6ebb55708b512b2e375d46af9b67cd4602d4",
+    "review-protocol": "f9ccc045ce075ede6927f9ea365caeb6d68d7ba45855ea49e40a63bd9b1db4ff",
+    "global-policy": "3060641fcd994f398df1599c9afe40116c53c8aa16b8a5d09b676cc2667232f7"
+  }
 }

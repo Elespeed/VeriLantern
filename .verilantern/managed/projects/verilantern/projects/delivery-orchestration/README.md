@@ -10,23 +10,23 @@
 <!-- verilantern:auto:start -->
 ## 自动状态汇总
 
-- 项目状态：`planned`（健康：`是`）
+- 项目状态：`completed`（健康：`是`）
 - 任务总数：7（直属 7，子项目 0）
-- 执行分布：draft=7
-- 验收分布：unknown=7
+- 执行分布：completed=7
+- 验收分布：pass=7
 - 集成分布：unknown=7
 - 资源分布：unrecorded=7
-- 执行节点：0/29 已完成
+- 执行节点：29/29 已完成
 
 | 任务 | 执行 | 验收 | 集成 | 资源 | 节点 | 剩余事项 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `branch-publication` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/4 | 0 |
-| `capability-registry` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/4 | 0 |
-| `delivery-acceptance` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/5 | 0 |
-| `delivery-receipt` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/4 | 0 |
-| `github-handoff` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/4 | 0 |
-| `global-policy` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/4 | 0 |
-| `review-protocol` | `draft` | `unknown` | `unknown` | `unrecorded` | 0/4 | 0 |
+| `branch-publication` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `capability-registry` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `delivery-acceptance` | `completed` | `pass` | `unknown` | `unrecorded` | 5/5 | 0 |
+| `delivery-receipt` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `github-handoff` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `global-policy` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
+| `review-protocol` | `completed` | `pass` | `unknown` | `unrecorded` | 4/4 | 0 |
 <!-- verilantern:auto:end -->
 
 ## 任务列表

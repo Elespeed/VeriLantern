@@ -1,0 +1,848 @@
+{
+  "capabilities": [
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/global-policy"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/branch-publication: receipt.json 跳过 20 项",
+            "delivery-orchestration/branch-publication: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern publish branch",
+        "verilantern publish retry",
+        "verilantern.core.publication"
+      ],
+      "id": "delivery-orchestration/branch-publication",
+      "implementation_files": [
+        "src/verilantern/core/publication.py"
+      ],
+      "interface_files": [
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/context_builder.py",
+        "src/verilantern/core/policy.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "非强制候选分支推送、远端完整 SHA 与分叉冲突核验、敏感信息扫描及独立重试回执。",
+      "tasks": [
+        "delivery-orchestration/branch-publication"
+      ],
+      "test_files": [
+        "tests/unit/test_publication.py"
+      ],
+      "title": "安全候选分支发布与回执"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/review-protocol",
+        "workflow-automation/dependency-scheduler"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/capability-registry: receipt.json 跳过 20 项",
+            "delivery-orchestration/capability-registry: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern capability check",
+        "verilantern capability list",
+        "verilantern capability query",
+        "verilantern capability rebuild",
+        "verilantern.core.capability_registry"
+      ],
+      "id": "delivery-orchestration/capability-registry",
+      "implementation_files": [
+        "src/verilantern/core/capability_registry.py"
+      ],
+      "interface_files": [
+        "src/verilantern/cli.py",
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/state_aggregator.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/review_protocol.py",
+        "src/verilantern/core/scheduler.py",
+        "src/verilantern/core/storage.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "source_files": [],
+      "summary": "复用 task.yaml 作用域与多维证据状态生成零冗余 Diff 能力地图，接入 status/doctor/lifecycle。",
+      "tasks": [
+        "delivery-orchestration/capability-registry"
+      ],
+      "test_files": [
+        "tests/unit/test_capability_registry.py"
+      ],
+      "title": "面向 Agent 的紧凑能力地图"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/branch-publication",
+        "delivery-orchestration/capability-registry",
+        "delivery-orchestration/delivery-receipt",
+        "delivery-orchestration/github-handoff",
+        "delivery-orchestration/global-policy",
+        "delivery-orchestration/review-protocol"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/delivery-acceptance: receipt.json 跳过 20 项",
+            "delivery-orchestration/delivery-acceptance: receipt.json 跳过 3 项",
+            "delivery-orchestration/delivery-acceptance: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "approve_with_limitations",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern project audit",
+        "verilantern project verify"
+      ],
+      "id": "delivery-orchestration/delivery-acceptance",
+      "implementation_files": [
+        "docs/workflow-automation.md",
+        "skills/verilantern-engineering/SKILL.md",
+        "skills/verilantern-software/SKILL.md",
+        "skills/verilantern/SKILL.md"
+      ],
+      "interface_files": [
+        "README.md"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/capability_registry.py",
+        "src/verilantern/core/delivery_receipt.py",
+        "src/verilantern/core/handoff.py",
+        "src/verilantern/core/policy.py",
+        "src/verilantern/core/publication.py",
+        "src/verilantern/core/review_protocol.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "source_files": [],
+      "summary": "阶段 B 全能力双环境回归、最终候选版本新会话端到端闭环试点与异常边界实测。",
+      "tasks": [
+        "delivery-orchestration/delivery-acceptance"
+      ],
+      "test_files": [
+        "tests/integration/test_delivery_orchestration_acceptance.py"
+      ],
+      "title": "阶段 B 真实自举验收与跨会话试点"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/branch-publication",
+        "delivery-orchestration/review-protocol"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/delivery-receipt: receipt.json 跳过 20 项",
+            "delivery-orchestration/delivery-receipt: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern delivery receipt",
+        "verilantern.core.delivery_receipt"
+      ],
+      "id": "delivery-orchestration/delivery-receipt",
+      "implementation_files": [
+        "src/verilantern/core/delivery_receipt.py"
+      ],
+      "interface_files": [
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/agents/budget.py",
+        "src/verilantern/core/publication.py",
+        "src/verilantern/core/review_protocol.py",
+        "src/verilantern/core/state_aggregator.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "source_files": [],
+      "summary": "Python 自动汇总状态、受控测试（通过与跳过分离）、审核、发布与预算客观事实生成交付协议正文。",
+      "tasks": [
+        "delivery-orchestration/delivery-receipt"
+      ],
+      "test_files": [
+        "tests/unit/test_delivery_receipt.py"
+      ],
+      "title": "确定性结构化交付回执"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/branch-publication",
+        "delivery-orchestration/delivery-receipt",
+        "delivery-orchestration/global-policy"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/github-handoff: receipt.json 跳过 20 项",
+            "delivery-orchestration/github-handoff: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern handoff issue",
+        "verilantern handoff publish",
+        "verilantern handoff tx",
+        "verilantern.core.handoff"
+      ],
+      "id": "delivery-orchestration/github-handoff",
+      "implementation_files": [
+        "src/verilantern/core/handoff.py"
+      ],
+      "interface_files": [
+        "skills/verilantern/SKILL.md",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/delivery_receipt.py",
+        "src/verilantern/core/policy.py",
+        "src/verilantern/core/publication.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "人工触发 Issue 创建/查找/发布、五类结构化消息解析、交接事务状态机恢复与独立发布重试。",
+      "tasks": [
+        "delivery-orchestration/github-handoff"
+      ],
+      "test_files": [
+        "tests/unit/test_github_handoff.py",
+        "tests/unit/test_handoff.py"
+      ],
+      "title": "GitHub Issue 交接事务协议"
+    },
+    {
+      "contracts": [],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/global-policy: receipt.json 跳过 20 项",
+            "delivery-orchestration/global-policy: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "approve_with_limitations",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern policy grant",
+        "verilantern policy revoke",
+        "verilantern policy show",
+        "verilantern.core.policy"
+      ],
+      "id": "delivery-orchestration/global-policy",
+      "implementation_files": [
+        "src/verilantern/core/policy.py"
+      ],
+      "interface_files": [
+        "src/verilantern/cli.py",
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/scheduler.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "候选配置与受信任本地授权双层隔离、按仓库指纹绑定、禁止候选分支提权与 force push。",
+      "tasks": [
+        "delivery-orchestration/global-policy"
+      ],
+      "test_files": [
+        "tests/unit/test_policy.py"
+      ],
+      "title": "仓库级统一策略与授权隔离"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/global-policy",
+        "workflow-automation/lifecycle-automation"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "delivery-orchestration/review-protocol: receipt.json 跳过 20 项",
+            "delivery-orchestration/review-protocol: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "approve_with_limitations",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern review history",
+        "verilantern review record",
+        "verilantern review resolve",
+        "verilantern.core.review_protocol"
+      ],
+      "id": "delivery-orchestration/review-protocol",
+      "implementation_files": [
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/review_protocol.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "interface_files": [
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/policy.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "以 review-history.jsonl 为唯一权威派生 review.json，区分本地账本/外部证明/未验证便携声明信任等级。",
+      "tasks": [
+        "delivery-orchestration/review-protocol"
+      ],
+      "test_files": [
+        "tests/unit/test_review_protocol.py"
+      ],
+      "title": "审核事件协议与跨机器证据信任等级"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "workflow-automation/state-aggregation"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-automation/agent-budget: receipt.json 跳过 20 项",
+            "workflow-automation/agent-budget: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "stale",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "drifted",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "drifted"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project budget",
+        "verilantern.agents.budget"
+      ],
+      "id": "workflow-automation/agent-budget",
+      "implementation_files": [
+        "src/verilantern/agents/budget.py",
+        "src/verilantern/agents/router.py"
+      ],
+      "interface_files": [
+        "src/verilantern/domains/software.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "stale",
+      "shared_dependencies": [
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "与模型供应商解耦的调用/Token/耗时/费用记录与预算门禁，未知用量显式记 unknown。",
+      "tasks": [
+        "workflow-automation/agent-budget"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_budget.py"
+      ],
+      "title": "Agent 用量与预算管理"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "workflow-automation/agent-budget",
+        "workflow-automation/context-builder",
+        "workflow-automation/lifecycle-automation"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-automation/automation-acceptance: receipt.json 跳过 20 项",
+            "workflow-automation/automation-acceptance: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "stale",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "drifted",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "drifted"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project audit"
+      ],
+      "id": "workflow-automation/automation-acceptance",
+      "implementation_files": [
+        "src/verilantern/core/handoff.py"
+      ],
+      "interface_files": [
+        "docs/workflow-automation.md",
+        "skills/verilantern-engineering/SKILL.md",
+        "skills/verilantern/SKILL.md"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "stale",
+      "shared_dependencies": [
+        "src/verilantern/agents/budget.py",
+        "src/verilantern/agents/router.py",
+        "src/verilantern/cli.py",
+        "src/verilantern/core/context_builder.py",
+        "src/verilantern/core/doc_bridge.py",
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/scheduler.py",
+        "src/verilantern/core/state_aggregator.py",
+        "src/verilantern/core/storage.py",
+        "src/verilantern/core/verification.py",
+        "src/verilantern/runner.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "source_files": [],
+      "summary": "阶段 A 双环境 L1/L2/L3 回归、自举门禁与跨会话只读恢复验收。",
+      "tasks": [
+        "workflow-automation/automation-acceptance"
+      ],
+      "test_files": [
+        "tests/integration/test_workflow_automation_acceptance.py",
+        "tests/unit/test_handoff.py"
+      ],
+      "title": "工作流自动化自举验收"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "workflow-automation/dependency-scheduler"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-automation/context-builder: receipt.json 跳过 20 项",
+            "workflow-automation/context-builder: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "stale",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "drifted",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "drifted"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern task context",
+        "verilantern.core.context_builder"
+      ],
+      "id": "workflow-automation/context-builder",
+      "implementation_files": [
+        "src/verilantern/core/context_builder.py"
+      ],
+      "interface_files": [
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "stale",
+      "shared_dependencies": [
+        "src/verilantern/core/scheduler.py",
+        "src/verilantern/core/state_aggregator.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "按需收集并脱敏任务最小安全上下文，强制保护不可裁剪约束并按指纹缓存。",
+      "tasks": [
+        "workflow-automation/context-builder"
+      ],
+      "test_files": [
+        "tests/unit/test_context_builder.py"
+      ],
+      "title": "Agent 上下文自动构建"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "workflow-automation/state-aggregation"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-automation/dependency-scheduler: receipt.json 跳过 20 项",
+            "workflow-automation/dependency-scheduler: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "stale",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "drifted",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "drifted"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project schedule",
+        "verilantern.core.scheduler"
+      ],
+      "id": "workflow-automation/dependency-scheduler",
+      "implementation_files": [
+        "src/verilantern/core/scheduler.py"
+      ],
+      "interface_files": [
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "stale",
+      "shared_dependencies": [
+        "src/verilantern/core/git_manager.py",
+        "src/verilantern/core/state_aggregator.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "校验 Task/Node DAG、计算版本指纹与传递失效、提供令牌化并发领取租约。",
+      "tasks": [
+        "workflow-automation/dependency-scheduler"
+      ],
+      "test_files": [
+        "tests/unit/test_scheduler.py"
+      ],
+      "title": "依赖管理与确定性调度"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "workflow-automation/dependency-scheduler"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-automation/lifecycle-automation: receipt.json 跳过 20 项",
+            "workflow-automation/lifecycle-automation: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "stale",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "drifted",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "drifted"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project audit",
+        "verilantern project verify",
+        "verilantern task recover",
+        "verilantern task transition",
+        "verilantern.core.lifecycle",
+        "verilantern.core.verification"
+      ],
+      "id": "workflow-automation/lifecycle-automation",
+      "implementation_files": [
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "interface_files": [
+        "src/verilantern/cli.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "stale",
+      "shared_dependencies": [
+        "src/verilantern/core/doc_bridge.py",
+        "src/verilantern/core/scheduler.py",
+        "src/verilantern/core/state_aggregator.py",
+        "src/verilantern/core/storage.py",
+        "src/verilantern/runner.py"
+      ],
+      "source_files": [],
+      "summary": "集中式状态机、不可变快照绑定、操作日志 WAL、恢复对账与分层回归门禁。",
+      "tasks": [
+        "workflow-automation/lifecycle-automation"
+      ],
+      "test_files": [
+        "tests/unit/test_lifecycle.py"
+      ],
+      "title": "生命周期自动化与受控验证"
+    },
+    {
+      "contracts": [],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-automation/state-aggregation: receipt.json 跳过 20 项",
+            "workflow-automation/state-aggregation: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "stale",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "drifted",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "drifted"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project sync",
+        "verilantern status",
+        "verilantern.core.state_aggregator"
+      ],
+      "id": "workflow-automation/state-aggregation",
+      "implementation_files": [
+        "src/verilantern/core/state_aggregator.py"
+      ],
+      "interface_files": [
+        "src/verilantern/cli.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "stale",
+      "shared_dependencies": [
+        "src/verilantern/core/storage.py",
+        "src/verilantern/core/task_status.py"
+      ],
+      "source_files": [],
+      "summary": "递归聚合多层级 Project/Task 四维状态，维护派生 status.json 与 README 自动区。",
+      "tasks": [
+        "workflow-automation/state-aggregation"
+      ],
+      "test_files": [
+        "tests/unit/test_activation_cli.py",
+        "tests/unit/test_managed_storage.py",
+        "tests/unit/test_state_aggregator.py"
+      ],
+      "title": "状态聚合与自动索引"
+    }
+  ],
+  "definition_fingerprint": "25ef148cb76e8e6f66b9f4afc23902e39ad86ffd6a5f81fbdbd452fe48829d4d",
+  "issues": [],
+  "schema_version": 1,
+  "source_fingerprint": "5661d1fd5a31d152af7e8daac0844d2ec5b81f9f0a9bf0dd9470bca6ccf042ef",
+  "task_fingerprints": {
+    "delivery-orchestration/branch-publication": "1d9c44774b180e0698a042efb91d49f2a604c5311b24c1849e6806edb34d6eee",
+    "delivery-orchestration/capability-registry": "13c502ca93d5930ce0e39eed8303d382fa11d3c1a987ad7cef3a56a4c1744217",
+    "delivery-orchestration/delivery-acceptance": "f9f386c246d7c81b5a97c2f6f1795a87ed0039eb8e32405bd663f3024d64e8b9",
+    "delivery-orchestration/delivery-receipt": "af15f351844277102042642fc1b2d5c183ea5ab99fdef5b1a79e906f98713e0d",
+    "delivery-orchestration/github-handoff": "9da5890a2b94d28ed7315c27838335b868343fd6a98b415e01930083992c2266",
+    "delivery-orchestration/global-policy": "dc69c1c3e9b17dd14b3b98f0b7631ac9ca9fee751fea0ecc0f9e836400f3f6fe",
+    "delivery-orchestration/review-protocol": "72e9220fcdbcf5f066ecabdc1f71410a0a586a3d4adb785604d017f020846f47",
+    "workflow-automation/agent-budget": "c742821921c11c435f33fb5419b19a8a61be56f017bbf3e25703bd0770b5df2d",
+    "workflow-automation/automation-acceptance": "a61e33e3d4f6d6b0ec88e98913c62cfef60c8f2e9a27ed5a4378936c453dd60b",
+    "workflow-automation/context-builder": "6752ff6ec6e29c1ee14138a5872176ccc9e6a559c283a1e4da9316ff44ee1ff0",
+    "workflow-automation/dependency-scheduler": "5a7ed9c2aac2efcdd687331fee6047456d6c03034115fa31018059ccb175033a",
+    "workflow-automation/lifecycle-automation": "0ba2348087ef3f4255034f70882307753ed5d8281e124be7eafd664b9303d62d",
+    "workflow-automation/state-aggregation": "d5b6d553dbea36afd6c3764f9a3f1f610b0df320154fe5b7bba3003c8d466fd8"
+  }
+}

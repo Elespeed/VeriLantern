@@ -1,7 +1,50 @@
 {
   "schema_version": 1,
   "task_id": "delivery-acceptance",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 2,
+  "status": "completed",
+  "nodes": {
+    "system-tests": "completed",
+    "cross-env-regression": "completed",
+    "docs-and-skills": "completed",
+    "fresh-session-pilot": "completed",
+    "independent-review": "completed"
+  },
+  "last_op_id": "894776921e0d40bf8edf51ad86a30118",
+  "updated_at": "2026-12-13",
+  "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
+  "started_upstream_fingerprints": {
+    "global-policy": "3060641fcd994f398df1599c9afe40116c53c8aa16b8a5d09b676cc2667232f7",
+    "branch-publication": "9a30a9bb2b00171a493760e867db6ebb55708b512b2e375d46af9b67cd4602d4",
+    "review-protocol": "f9ccc045ce075ede6927f9ea365caeb6d68d7ba45855ea49e40a63bd9b1db4ff",
+    "delivery-receipt": "bfa118a58e3f24b0a3368abae6b163b3d603c16be77a9a850e2b9ded77db8554",
+    "github-handoff": "eacf097d1f2c5104d344f1732feb410fccd68c739db29e3efa46380f48973328",
+    "capability-registry": "ec1f1ff90ed80bb7ff0d13fad59fab60a7b447e6983c5778bebee809ba8d0922"
+  },
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "cross-env-regression",
+      "fresh-session-pilot",
+      "independent-review"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl",
+    "evidence/fresh-session-pilot.json",
+    "evidence/fresh-session-pilot.md"
+  ],
+  "upstream_fingerprints": {
+    "global-policy": "3060641fcd994f398df1599c9afe40116c53c8aa16b8a5d09b676cc2667232f7",
+    "branch-publication": "9a30a9bb2b00171a493760e867db6ebb55708b512b2e375d46af9b67cd4602d4",
+    "review-protocol": "f9ccc045ce075ede6927f9ea365caeb6d68d7ba45855ea49e40a63bd9b1db4ff",
+    "delivery-receipt": "bfa118a58e3f24b0a3368abae6b163b3d603c16be77a9a850e2b9ded77db8554",
+    "github-handoff": "eacf097d1f2c5104d344f1732feb410fccd68c739db29e3efa46380f48973328",
+    "capability-registry": "ec1f1ff90ed80bb7ff0d13fad59fab60a7b447e6983c5778bebee809ba8d0922"
+  }
 }
