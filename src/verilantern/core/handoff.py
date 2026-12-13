@@ -304,8 +304,12 @@ def _extract_structured_message(
         def _scalar_str(val) -> str | None:
             return val.strip() if isinstance(val, str) and val.strip() else None
 
-        def _exact_str(val) -> str | None:
-            return val if isinstance(val, str) and val else None
+        def _exact_commit(val) -> str | None:
+            if val is None:
+                return None
+            if isinstance(val, str):
+                return val
+            return f"__invalid_type__:{type(val).__name__}"
 
         raw_reply = redacted_doc.get("reply_to")
         reply_val = raw_reply if (type(raw_reply) is int or isinstance(raw_reply, str)) else None
@@ -317,8 +321,8 @@ def _extract_structured_message(
             "message_type": mtype,
             "delivery_id": _scalar_str(redacted_doc.get("delivery_id")),
             "project_id": _scalar_str(redacted_doc.get("project_id")),
-            "candidate_commit": _exact_str(redacted_doc.get("candidate_commit")),
-            "frozen_source_commit": _exact_str(redacted_doc.get("frozen_source_commit")),
+            "candidate_commit": _exact_commit(redacted_doc.get("candidate_commit")),
+            "frozen_source_commit": _exact_commit(redacted_doc.get("frozen_source_commit")),
             "branch": _scalar_str(redacted_doc.get("branch")),
             "reply_to": reply_val,
             "status": _scalar_str(redacted_doc.get("status")),

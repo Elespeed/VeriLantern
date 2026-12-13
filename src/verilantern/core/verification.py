@@ -675,6 +675,8 @@ def _validate_filelist_within_root(
             idx += 1
             # Verilator 选项解析对双横线与单横线等价处理（如 --f / --F / --y / --I / --v）
             norm_tok = "-" + tok[2:] if tok.startswith("--") and len(tok) > 2 else tok
+            if norm_tok in {"-CFLAGS", "-LDFLAGS"} or norm_tok.startswith(("-CFLAGS=", "-LDFLAGS=")):
+                raise ValueError(f"Verilator 文件清单禁止传入编译器/链接器注入选项: {tok!r}")
             if norm_tok in {"-f", "-F"} and idx < len(tokens):
                 sub_raw = tokens[idx]
                 idx += 1
@@ -687,12 +689,18 @@ def _validate_filelist_within_root(
                 idx += 1
                 if not ref.is_relative_to(resolved_root):
                     raise ValueError(f"Verilator 文件清单包含仓外引用: {ref}")
-            elif tok.startswith(("+incdir+", "-I", "-y")):
-                val = tok.split("+", 2)[-1] if tok.startswith("+incdir+") else tok[2:]
-                if val:
-                    ref = (base_dir / val).resolve()
-                    if not ref.is_relative_to(resolved_root):
-                        raise ValueError(f"Verilator 文件清单包含仓外目录或文件: {ref}")
+            elif tok.startswith("+incdir+"):
+                # Verilator +incdir+dir1+dir2 支持加号分隔多目录，逐段校验
+                for seg in tok[len("+incdir+"):].split("+"):
+                    if seg:
+                        ref = (base_dir / seg).resolve()
+                        if not ref.is_relative_to(resolved_root):
+                            raise ValueError(f"Verilator 文件清单 +incdir+ 包含仓外目录: {ref}")
+            elif norm_tok.startswith(("-I", "-y")) and len(norm_tok) > 2:
+                val = norm_tok[2:]
+                ref = (base_dir / val).resolve()
+                if not ref.is_relative_to(resolved_root):
+                    raise ValueError(f"Verilator 文件清单包含仓外目录或文件: {ref}")
             elif not tok.startswith(("-", "+")):
                 ref = (base_dir / tok).resolve()
                 if not ref.is_relative_to(resolved_root):
@@ -703,8 +711,8 @@ def _is_unsafe_build_arg(arg: str) -> bool:
     """拒绝外部清单/包含/路径穿越/绝对路径或编译器注入标志（区分完整选项，避免误伤 --flatten 等合法选项）。"""
     norm = "-" + arg[2:] if arg.startswith("--") and len(arg) > 2 else arg
     if (norm in {"-f", "-F", "-y", "-I", "-v", "-CFLAGS", "-LDFLAGS"}
-            or norm.startswith(("-CFLAGS=", "-LDFLAGS="))
-            or arg.startswith(("+incdir+", "-I", "-y"))
+            or norm.startswith(("-CFLAGS=", "-LDFLAGS=", "-I", "-y"))
+            or arg.startswith("+incdir+")
             or "/" in arg
             or "\\" in arg
             or ".." in arg):
