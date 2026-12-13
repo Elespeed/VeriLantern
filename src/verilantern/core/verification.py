@@ -26,7 +26,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from xml.etree import ElementTree
 
 from .. import config as vl_config
@@ -343,6 +343,8 @@ def execute_pytest_run(
     if require_clean_source and isolate_snapshot is False:
         raise ValueError("require_clean_source=True 时禁止关闭冻结快照隔离执行（isolate_snapshot 不能为 False）")
     use_isolation = True if require_clean_source else bool(isolate_snapshot)
+    if tier == "L3_full" and not use_isolation:
+        raise ValueError("L3_full 全量回归必须启用 --require-clean-source 并在冻结隔离快照上运行")
     if use_isolation and (not start_git.get("candidate_commit") or not start_git.get("source_clean")):
         raise ValueError("启用快照隔离执行要求当前工作树源码干净且存在有效 HEAD")
 
@@ -643,17 +645,25 @@ def execute_test_run(
     }
 
 
-def _validate_filelist_within_root(resolved_root: Path, filelist_path: Path, seen: set[Path]) -> None:
-    """递归展开并校验 Verilator -F 文件清单引用的所有文件与子清单均位于受控快照根目录内。"""
+def _validate_filelist_within_root(
+    resolved_root: Path,
+    target_root: Path,
+    filelist_path: Path,
+    seen: set[Path],
+    *,
+    relative_to_file: bool = True,
+) -> None:
+    """递归展开并校验 Verilator -F（相对清单目录）与 -f（相对目标根目录）引用的所有文件均在快照根目录内。"""
     import shlex
 
     fl_resolved = filelist_path.resolve(strict=True)
     if not fl_resolved.is_relative_to(resolved_root):
         raise ValueError(f"Verilator 文件清单超出快照边界: {filelist_path}")
-    if fl_resolved in seen:
+    key = fl_resolved
+    if key in seen:
         return
-    seen.add(fl_resolved)
-    base_dir = fl_resolved.parent
+    seen.add(key)
+    base_dir = fl_resolved.parent if relative_to_file else target_root.resolve(strict=True)
     for raw_line in fl_resolved.read_text(encoding="utf-8", errors="replace").splitlines():
         line = raw_line.split("//", 1)[0].split("#", 1)[0].strip()
         if not line:
@@ -664,9 +674,13 @@ def _validate_filelist_within_root(resolved_root: Path, filelist_path: Path, see
             tok = tokens[idx]
             idx += 1
             if tok in {"-f", "-F"} and idx < len(tokens):
-                sub = (base_dir / tokens[idx]).resolve()
+                sub_raw = tokens[idx]
                 idx += 1
-                _validate_filelist_within_root(resolved_root, sub, seen)
+                sub_base = fl_resolved.parent if tok == "-F" else target_root.resolve(strict=True)
+                sub = (sub_base / sub_raw).resolve()
+                _validate_filelist_within_root(
+                    resolved_root, target_root, sub, seen, relative_to_file=(tok == "-F"),
+                )
             elif tok in {"-y", "-I", "-v"} and idx < len(tokens):
                 ref = (base_dir / tokens[idx]).resolve()
                 idx += 1
@@ -684,6 +698,24 @@ def _validate_filelist_within_root(resolved_root: Path, filelist_path: Path, see
                     raise ValueError(f"Verilator 文件清单包含仓外源文件: {ref}")
 
 
+def _is_unsafe_build_arg(arg: str) -> bool:
+    if (arg in {"-f", "-F", "-y", "-I", "-v"}
+            or arg.startswith(("-f", "-F", "-I", "-y", "+incdir+"))
+            or ".." in arg.replace("\\", "/").split("/")):
+        return True
+    candidates = [arg]
+    if "=" in arg:
+        candidates.append(arg.split("=", 1)[1])
+    for cand in candidates:
+        if not cand:
+            continue
+        if os.path.isabs(cand) or PureWindowsPath(cand).is_absolute() or bool(PureWindowsPath(cand).anchor):
+            return True
+        if not cand.startswith(("-", "+")) and ("/" in cand or "\\" in cand):
+            return True
+    return False
+
+
 def _validate_target_within_root(root: Path, target: vl_config.Target) -> None:
     """确认 Verilator 目标配置、源文件、传递文件清单、runtime_files 与 build_args 均位于受控快照根目录内。"""
     resolved_root = root.resolve(strict=True)
@@ -699,7 +731,7 @@ def _validate_target_within_root(root: Path, target: vl_config.Target) -> None:
             raise ValueError(f"Verilator 输入超出受控快照根目录边界: {path_item}")
     seen_fl: set[Path] = set()
     for fl in target.filelists:
-        _validate_filelist_within_root(resolved_root, Path(fl), seen_fl)
+        _validate_filelist_within_root(resolved_root, target.root, Path(fl), seen_fl, relative_to_file=True)
     for rel in target.runtime_files:
         rt_file = storage.safe_path(target.root, rel)
         if not rt_file.resolve().is_relative_to(resolved_root):
@@ -707,9 +739,7 @@ def _validate_target_within_root(root: Path, target: vl_config.Target) -> None:
     for arg in target.build_args:
         if not isinstance(arg, str):
             raise ValueError(f"Verilator build_args 含非法项: {arg!r}")
-        if (arg in {"-f", "-F", "-y", "-I", "-v"}
-                or arg.startswith(("-f", "-F", "-I", "-y", "+incdir+"))
-                or ".." in arg.replace("\\", "/").split("/")):
+        if _is_unsafe_build_arg(arg):
             raise ValueError(f"Verilator 受控执行拒绝可能引入仓外输入的 build_arg: {arg!r}")
 
 
@@ -897,9 +927,11 @@ def verify_execution_receipt(
     )
     if not resolved.is_file():
         raise ValueError(f"受控执行回执不存在: {receipt_path}")
-    receipt = storage.read_doc(resolved)
+    # 单次读取原始字节同时计算哈希并解析 JSON，消除读取与哈希校验间的 TOCTOU 窗口（F1）
+    raw_bytes = resolved.read_bytes()
+    rec_sha = hashlib.sha256(raw_bytes).hexdigest()
+    receipt = storage.parse_doc_bytes(raw_bytes, ".json", str(resolved))
     rec_rel = _repo_rel(repo_path, resolved)
-    rec_sha = _sha_file(resolved)
     if receipt.get("schema_version") != 1 or receipt.get("kind") != "verification_run":
         raise ValueError(f"无效受控执行回执格式: {receipt_path}")
     if receipt.get("evidence_origin") != EVIDENCE_ORIGIN_ENGINE:
@@ -937,7 +969,11 @@ def verify_execution_receipt(
                 or ledger.get("runner_kind") != runner_kind
                 or ledger.get("evidence_origin") != EVIDENCE_ORIGIN_ENGINE
                 or ledger.get("project_id") != receipt.get("project_id")
+                or ledger.get("task_id") != receipt.get("task_id")
                 or ledger.get("tier") != receipt.get("tier")
+                or ledger.get("selected_targets") != receipt.get("selected_targets", [])
+                or ledger.get("isolated_snapshot") is not bool(receipt.get("isolated_snapshot"))
+                or ledger.get("all_passed") is not receipt.get("all_passed")
                 or ledger.get("receipt_path") != rec_rel
                 or ledger.get("receipt_sha256") != rec_sha
                 or ledger.get("candidate_commit") != (receipt.get("start_git") or {}).get("candidate_commit")
@@ -1172,13 +1208,13 @@ def run_tiered_verification(
 
 
 def _baseline_pending_acceptance_tasks(repo_path: Path, exclude_project: str) -> tuple[set[str] | None, str | None]:
-    """从 main 分支 fail-closed 读取历史 pending_acceptance 任务基线清单，防止静默删除或升级。"""
+    """从 main 分支固定提交 SHA fail-closed 读取历史 pending_acceptance 任务基线清单，防止静默删除或升级。"""
     from . import lifecycle
 
-    rc, _ = lifecycle._git_run(repo_path, "rev-parse", "--verify", "main^{commit}")
-    if rc != 0:
+    rc, main_sha = lifecycle._git_run(repo_path, "rev-parse", "--verify", "main^{commit}")
+    if rc != 0 or not main_sha:
         return None, "main_branch_missing"
-    rc_ls, raw = lifecycle._git_run_raw(repo_path, "ls-tree", "-r", "--name-only", "-z", "main", "--", ".verilantern/managed")
+    rc_ls, raw = lifecycle._git_run_raw(repo_path, "ls-tree", "-r", "--name-only", "-z", main_sha, "--", ".verilantern/managed")
     if rc_ls != 0:
         return None, "main_ls_tree_failed"
     baseline: set[str] = set()
@@ -1195,11 +1231,11 @@ def _baseline_pending_acceptance_tasks(repo_path: Path, exclude_project: str) ->
             return None, f"malformed_baseline_task_path:{norm}"
         if pid == exclude_project:
             continue
-        rc_show, body = lifecycle._git_run_raw(repo_path, "show", f"main:{norm}")
+        rc_show, body = lifecycle._git_run_raw(repo_path, "show", f"{main_sha}:{norm}")
         if rc_show != 0:
             return None, f"main_show_failed:{norm}"
         try:
-            doc = storage.parse_doc_bytes(body.encode("utf-8"), ".json", f"main:{norm}")
+            doc = storage.parse_doc_bytes(body.encode("utf-8"), ".json", f"{main_sha}:{norm}")
         except ValueError as exc:
             return None, f"main_state_parse_failed:{norm}:{exc}"
         if doc.get("status") == "pending_acceptance":

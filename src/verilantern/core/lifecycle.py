@@ -25,7 +25,7 @@ _DELIVERY_PROJECT_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/(?:status\.
 _DELIVERY_TASK_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/(?:report\.md|state\.json)$")
 _DELIVERY_EVIDENCE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/evidence/(?!\.git(?:/|$)).+$")
 _EPHEMERAL_ENGINE_RE = re.compile(
-    r"^\.verilantern/(?:local/.+|managed/(?:.+/)?\.vl-atomic-[A-Za-z0-9_-]{8}|(?:.+/)?\.vl-[^/]+\.lock)$"
+    r"^\.verilantern/(?:local/.+|managed/(?:.+/)?\.vl-atomic-[^/]+|(?:.+/)?\.vl-[^/]+\.lock)$"
 )
 _SCOPED_SOURCE_KEYS = scheduler.SCOPED_SOURCE_KEYS
 _HEX_SHA_RE = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
@@ -662,7 +662,9 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
     if not review_path.is_file():
         raise ValueError("缺少可核查的独立审核回执 evidence/review.json")
 
-    collected = storage.read_doc(collected_path)
+    col_raw = collected_path.read_bytes()
+    col_actual_sha = hashlib.sha256(col_raw).hexdigest()
+    collected = storage.parse_doc_bytes(col_raw, ".json", str(collected_path))
     review_doc = storage.read_doc(review_path)
 
     # 统一核验独立审核回执本身的结论与无 blocking/major 问题（F11）
@@ -709,6 +711,10 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
     if "evidence/collected.json" not in ev_hashes:
         raise ValueError("独立审核回执必须显式绑定当次测试回执 evidence/collected.json 的哈希")
     for rel, expected_sha in ev_hashes.items():
+        if rel == "evidence/collected.json":
+            if col_actual_sha != expected_sha:
+                raise ValueError(f"独立审核回执绑定的证据已变化或缺失: {rel}")
+            continue
         ref_file = storage.safe_path(task_dir, rel)
         if not ref_file.is_file() or _sha_file(ref_file) != expected_sha:
             raise ValueError(f"独立审核回执绑定的证据已变化或缺失: {rel}")
@@ -1007,6 +1013,7 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
         if (not isinstance(col_git, dict)
                 or col_git.get("source_clean") is not True
                 or not isinstance(col_git.get("candidate_commit"), str)
+                or not _HEX_SHA_RE.match(col_git["candidate_commit"])
                 or col_git.get("source_snapshot_sha256") != cur_git.get("source_snapshot_sha256")):
             raise ValueError("并存的本地测试回执缺少有效不可变快照绑定或与当前候选源码快照不一致")
         _verify_collected_evidence_chain(

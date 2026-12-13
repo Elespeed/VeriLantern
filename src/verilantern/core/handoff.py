@@ -29,7 +29,7 @@ from . import context_builder, lifecycle, scheduler, state_aggregator as agg, st
 
 _YAML_BLOCK_RE = re.compile(r"```ya?ml\s*\n(.*?)\n```", re.DOTALL | re.IGNORECASE)
 _GITHUB_REMOTE_RE = re.compile(
-    r"(?:git@github\.com:|https?://(?:[^@/]+@)?github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?$"
+    r"^(?:git@github\.com:|ssh://git@github\.com/|https?://(?:[^@/\s]+@)?github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
 )
 _FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
 _VALID_MESSAGE_TYPES = frozenset({"DELIVERY", "CHANGE_REQUEST"})
@@ -67,7 +67,7 @@ def detect_github_repo(repo: Path) -> str | None:
     rc, url = lifecycle._git_run(repo, "remote", "get-url", "origin")
     if rc != 0 or not url:
         return None
-    match = _GITHUB_REMOTE_RE.search(url.strip())
+    match = _GITHUB_REMOTE_RE.fullmatch(url.strip())
     return match.group(1) if match else None
 
 
@@ -219,13 +219,15 @@ def fetch_github_issue(github_repo: str, issue_number: int, *, issue_json: Path 
         raw = storage.read_doc(Path(issue_json).expanduser().resolve(strict=True))
         if "issue" in raw and isinstance(raw["issue"], dict):
             issue = raw["issue"]
-            comments = raw.get("comments", [])
+            raw_comments = raw.get("comments", [])
         else:
             issue = raw
-            comments = raw.get("comments", [])
+            raw_comments = raw.get("comments", [])
+        if not isinstance(raw_comments, list):
+            raise ValueError("离线 Issue 快照 comments 字段必须是列表")
         return {
             "issue": issue,
-            "comments": comments if isinstance(comments, list) else [],
+            "comments": raw_comments,
             "fetch_source": "local_snapshot",
             "simulated": True,
         }
@@ -298,7 +300,7 @@ def _extract_structured_message(
             "headings": headings[:20],
             "body_excerpt": body_excerpt,
             "body_truncated": truncated,
-            "raw_header": doc,
+            "raw_header": context_builder._redact_obj(doc),
         }
     return None
 
@@ -362,7 +364,8 @@ def _read_handoff_state_locked(
             or not isinstance(doc.get("github_repo"), str)
             or doc["github_repo"].casefold() != github_repo.casefold()
             or doc.get("issue_number") != issue_number
-            or bool(doc.get("simulated", False)) != bool(simulated)):
+            or type(doc.get("simulated")) is not bool
+            or doc["simulated"] is not bool(simulated)):
         return None, True
     return doc, False
 

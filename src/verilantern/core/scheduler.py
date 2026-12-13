@@ -373,10 +373,12 @@ def _scoped_source_paths(tdoc: dict, binding: dict, workspace: Path | None) -> s
 
 
 def _raw_declared_entries(doc: dict, key: str) -> tuple[list[str], list[str]]:
-    """提取声明路径列表，同时保留非字符串或空字符串异常条目，绝不静默丢弃。"""
-    if key not in doc or doc[key] is None:
+    """提取声明路径列表，同时保留显式 null、非列表、非字符串或空字符串异常条目，绝不静默丢弃。"""
+    if key not in doc:
         return [], []
     val = doc[key]
+    if val is None:
+        return [], [f"{key}:null"]
     items = [val] if isinstance(val, str) else (val if isinstance(val, list) else None)
     if items is None:
         return [], [f"{key}:non_list({type(val).__name__})"]

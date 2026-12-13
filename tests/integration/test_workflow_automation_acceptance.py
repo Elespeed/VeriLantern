@@ -469,8 +469,15 @@ def test_acceptance_f004_tiered_verification_profiles_and_self_hosting_audit():
 
 
 def test_acceptance_f004_cli_verify_executes_real_l2_and_audit_enforces_dual_env(tmp_path, monkeypatch, capsys):
-    """F004/R3-10/R3-11：验证 project verify --tier l2 真实执行 pytest 并产出受控回执，且自举审计核验双环境 L3。"""
-    repo = _init_git_repo(tmp_path / "repo")
+    """F004/R3-10/R3-11：验证 project verify --tier l2 真实执行 pytest 并产出受控回执，且自举审计核验双环境 L3 与基线分支。"""
+    repo = tmp_path / "repo"
+    repo.mkdir(parents=True, exist_ok=True)
+    for argv in (
+        ["init", "-q", "-b", "feat/no-main"],
+        ["config", "user.name", "VeriLantern Acceptance"],
+        ["config", "user.email", "acceptance@verilantern.invalid"],
+    ):
+        subprocess.run(["git", "-C", str(repo), *argv], check=True)
     (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
     (repo / "src").mkdir()
     (repo / "src" / "m.py").write_text("X = 1\n", encoding="utf-8")
