@@ -28,7 +28,7 @@ _EPHEMERAL_ENGINE_RE = re.compile(
     r"^\.verilantern/(?:local/.+|managed/(?:.+/)?\.vl-atomic-[^/]+|(?:.+/)?\.vl-[^/]+\.lock)$"
 )
 _SCOPED_SOURCE_KEYS = scheduler.SCOPED_SOURCE_KEYS
-_HEX_SHA_RE = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
+_HEX_SHA_RE = re.compile(r"\A(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
     "draft": frozenset({"planned", "running", "blocked"}),
@@ -739,7 +739,7 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
         ("collected.source_snapshot_sha256", col_snap),
         ("review.source_snapshot_sha256", rev_snap),
     ):
-        if not isinstance(val, str) or not _HEX_SHA_RE.match(val):
+        if not isinstance(val, str) or not _HEX_SHA_RE.fullmatch(val):
             raise ValueError(f"回执版本绑定字段格式非法（{label}）")
 
     if col_snap != rev_snap:
@@ -1013,7 +1013,7 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
         if (not isinstance(col_git, dict)
                 or col_git.get("source_clean") is not True
                 or not isinstance(col_git.get("candidate_commit"), str)
-                or not _HEX_SHA_RE.match(col_git["candidate_commit"])
+                or not _HEX_SHA_RE.fullmatch(col_git["candidate_commit"])
                 or col_git.get("source_snapshot_sha256") != cur_git.get("source_snapshot_sha256")):
             raise ValueError("并存的本地测试回执缺少有效不可变快照绑定或与当前候选源码快照不一致")
         _verify_collected_evidence_chain(

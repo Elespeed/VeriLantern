@@ -28,10 +28,13 @@ from . import context_builder, lifecycle, scheduler, state_aggregator as agg, st
 
 
 _YAML_BLOCK_RE = re.compile(r"```ya?ml\s*\n(.*?)\n```", re.DOTALL | re.IGNORECASE)
-_GITHUB_REMOTE_RE = re.compile(
-    r"^(?:git@github\.com:|ssh://git@github\.com/|https?://(?:[^@/\s]+@)?github\.com/)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+_GITHUB_SCP_REMOTE_RE = re.compile(
+    r"\Agit@github\.com:([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?\Z"
 )
-_FULL_SHA_RE = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
+_GITHUB_REPO_PATH_RE = re.compile(
+    r"\A/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?\Z"
+)
+_FULL_SHA_RE = re.compile(r"\A(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _VALID_MESSAGE_TYPES = frozenset({"DELIVERY", "CHANGE_REQUEST"})
 _MAX_COMMENT_PAGES = 20
 _MAX_BODY_EXCERPT_CHARS = 4000
@@ -63,12 +66,23 @@ def _repo_slug(github_repo: str) -> str:
 
 
 def detect_github_repo(repo: Path) -> str | None:
-    """从仓库 origin remote 推断 GitHub owner/repo。"""
+    """通过严格 URL 解析与主机校验从 origin remote 推断 GitHub owner/repo（拒绝伪造查询/片段主机的外部 URL）。"""
     rc, url = lifecycle._git_run(repo, "remote", "get-url", "origin")
     if rc != 0 or not url:
         return None
-    match = _GITHUB_REMOTE_RE.fullmatch(url.strip())
-    return match.group(1) if match else None
+    raw = url.strip()
+    scp_m = _GITHUB_SCP_REMOTE_RE.fullmatch(raw)
+    if scp_m:
+        return scp_m.group(1)
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme.lower() not in {"https", "http", "ssh"}:
+        return None
+    if (parsed.hostname or "").lower() != "github.com":
+        return None
+    if parsed.query or parsed.fragment:
+        return None
+    path_m = _GITHUB_REPO_PATH_RE.fullmatch(parsed.path)
+    return path_m.group(1) if path_m else None
 
 
 def _probe_remote_branch_sha(repo: Path, branch: str) -> tuple[bool, str | None, str | None]:
@@ -91,7 +105,7 @@ def _probe_remote_branch_sha(repo: Path, branch: str) -> tuple[bool, str | None,
         return False, None, f"git_ls_remote_exit_{proc.returncode}"
     for line in proc.stdout.splitlines():
         parts = line.strip().split()
-        if len(parts) >= 2 and parts[1] == f"refs/heads/{branch}" and _FULL_SHA_RE.match(parts[0]):
+        if len(parts) >= 2 and parts[1] == f"refs/heads/{branch}" and _FULL_SHA_RE.fullmatch(parts[0]):
             return True, parts[0], None
     return True, None, "remote_branch_not_found"
 
@@ -283,24 +297,31 @@ def _extract_structured_message(
             if truncated
             else sanitized_body
         )
+        redacted_doc = context_builder._redact_obj(doc)
+
+        def _scalar_str(val) -> str | None:
+            return val.strip() if isinstance(val, str) and val.strip() else None
+
+        raw_reply = redacted_doc.get("reply_to")
+        reply_val = raw_reply if (type(raw_reply) is int or isinstance(raw_reply, str)) else None
         return {
             "comment_id": comment_id,
             "is_body": is_body,
             "author": author,
             "created_at": created_at,
             "message_type": mtype,
-            "delivery_id": doc.get("delivery_id"),
-            "project_id": doc.get("project_id"),
-            "candidate_commit": doc.get("candidate_commit"),
-            "frozen_source_commit": doc.get("frozen_source_commit"),
-            "branch": doc.get("branch"),
-            "reply_to": doc.get("reply_to"),
-            "status": doc.get("status"),
-            "reviewer": doc.get("reviewer"),
+            "delivery_id": _scalar_str(redacted_doc.get("delivery_id")),
+            "project_id": _scalar_str(redacted_doc.get("project_id")),
+            "candidate_commit": _scalar_str(redacted_doc.get("candidate_commit")),
+            "frozen_source_commit": _scalar_str(redacted_doc.get("frozen_source_commit")),
+            "branch": _scalar_str(redacted_doc.get("branch")),
+            "reply_to": reply_val,
+            "status": _scalar_str(redacted_doc.get("status")),
+            "reviewer": _scalar_str(redacted_doc.get("reviewer")),
             "headings": headings[:20],
             "body_excerpt": body_excerpt,
             "body_truncated": truncated,
-            "raw_header": context_builder._redact_obj(doc),
+            "raw_header": redacted_doc,
         }
     return None
 
@@ -591,7 +612,7 @@ def recover_from_issue(
     if not git_info.get("status_ok") or not local_head:
         stop_reasons.append("git_head_or_status_probe_failed")
 
-    if not isinstance(expected_commit, str) or not _FULL_SHA_RE.match(expected_commit):
+    if not isinstance(expected_commit, str) or not _FULL_SHA_RE.fullmatch(expected_commit):
         stop_reasons.append(f"invalid_or_abbreviated_candidate_commit:{expected_commit!r}")
         commit_exists = False
     else:

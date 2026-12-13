@@ -649,17 +649,17 @@ def _validate_filelist_within_root(
     resolved_root: Path,
     target_root: Path,
     filelist_path: Path,
-    seen: set[Path],
+    seen: set[tuple[Path, bool]],
     *,
     relative_to_file: bool = True,
 ) -> None:
-    """递归展开并校验 Verilator -F（相对清单目录）与 -f（相对目标根目录）引用的所有文件均在快照根目录内。"""
+    """按 Verilator 真实解析语义递归校验 -F/-f 清单：先用父清单基准定位子清单，再按子选项切换基准并按 (路径, 模式) 去重。"""
     import shlex
 
     fl_resolved = filelist_path.resolve(strict=True)
     if not fl_resolved.is_relative_to(resolved_root):
         raise ValueError(f"Verilator 文件清单超出快照边界: {filelist_path}")
-    key = fl_resolved
+    key = (fl_resolved, bool(relative_to_file))
     if key in seen:
         return
     seen.add(key)
@@ -676,8 +676,8 @@ def _validate_filelist_within_root(
             if tok in {"-f", "-F"} and idx < len(tokens):
                 sub_raw = tokens[idx]
                 idx += 1
-                sub_base = fl_resolved.parent if tok == "-F" else target_root.resolve(strict=True)
-                sub = (sub_base / sub_raw).resolve()
+                # Verilator 使用父清单当前的 optdir（即 base_dir）定位子清单，再按 tok 决定子清单内部基准
+                sub = (base_dir / sub_raw).resolve()
                 _validate_filelist_within_root(
                     resolved_root, target_root, sub, seen, relative_to_file=(tok == "-F"),
                 )
@@ -699,8 +699,11 @@ def _validate_filelist_within_root(
 
 
 def _is_unsafe_build_arg(arg: str) -> bool:
-    if (arg in {"-f", "-F", "-y", "-I", "-v"}
-            or arg.startswith(("-f", "-F", "-I", "-y", "+incdir+"))
+    """拒绝任何包含路径分隔符、绝对路径、父目录穿越、外部清单/包含或编译器注入标志的 build_arg。"""
+    if (arg in {"-f", "-F", "-y", "-I", "-v", "-CFLAGS", "-LDFLAGS"}
+            or arg.startswith(("-f", "-F", "-I", "-y", "-v", "+incdir+", "-CFLAGS", "-LDFLAGS"))
+            or "/" in arg
+            or "\\" in arg
             or ".." in arg.replace("\\", "/").split("/")):
         return True
     candidates = [arg]
@@ -710,8 +713,6 @@ def _is_unsafe_build_arg(arg: str) -> bool:
         if not cand:
             continue
         if os.path.isabs(cand) or PureWindowsPath(cand).is_absolute() or bool(PureWindowsPath(cand).anchor):
-            return True
-        if not cand.startswith(("-", "+")) and ("/" in cand or "\\" in cand):
             return True
     return False
 
@@ -729,7 +730,7 @@ def _validate_target_within_root(root: Path, target: vl_config.Target) -> None:
         resolved_item = Path(path_item).resolve()
         if not resolved_item.is_relative_to(resolved_root):
             raise ValueError(f"Verilator 输入超出受控快照根目录边界: {path_item}")
-    seen_fl: set[Path] = set()
+    seen_fl: set[tuple[Path, bool]] = set()
     for fl in target.filelists:
         _validate_filelist_within_root(resolved_root, target.root, Path(fl), seen_fl, relative_to_file=True)
     for rel in target.runtime_files:
