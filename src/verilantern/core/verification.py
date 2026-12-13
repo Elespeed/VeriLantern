@@ -114,7 +114,7 @@ def _probe_environment(repo_path: Path, verilator: str = "verilator", *, env: di
     except PackageNotFoundError:
         pytest_ver = None
     ver_cmd, ver_found = _resolve_verilator_executable(verilator, dict(effective_env))
-    verilator_ver = runner._version(ver_found, repo_path, 5) if ver_found else None
+    verilator_ver = runner._version(ver_found, repo_path, 5, env=dict(effective_env)) if ver_found else None
     return {
         "os_name": os.name,
         "system": platform.system(),
@@ -143,6 +143,8 @@ def _record_local_run_ledger(repo_path: Path, receipt_rel: str, receipt_sha: str
         "project_id": receipt.get("project_id"),
         "task_id": receipt.get("task_id"),
         "tier": receipt.get("tier"),
+        "selected_targets": receipt.get("selected_targets", []),
+        "isolated_snapshot": bool(receipt.get("isolated_snapshot")),
         "candidate_commit": (receipt.get("start_git") or {}).get("candidate_commit"),
         "source_snapshot_sha256": (receipt.get("start_git") or {}).get("source_snapshot_sha256"),
         "receipt_path": receipt_rel,
@@ -280,8 +282,9 @@ def _validate_pytest_target(exec_root: Path, target: str) -> str:
     return rel
 
 
-def _prepare_fresh_output(repo_path: Path, default_dir: Path, raw: Path | str | None, default_name: str) -> Path:
-    """分配本次运行独占产物路径；若目标文件已预先存在则拒绝复用，防止误采旧报告。"""
+def _prepare_fresh_output(repo_path: Path, default_dir: Path, raw: Path | str | None, default_name: str, *,
+                          reserve_file: bool = True) -> Path:
+    """分配本次运行独占产物路径并以 O_CREAT|O_EXCL 原子占位，防止并发冲突、重用旧文件或同次运行路径重叠。"""
     if raw is None:
         out = storage.safe_path(default_dir, default_name)
     else:
@@ -290,9 +293,15 @@ def _prepare_fresh_output(repo_path: Path, default_dir: Path, raw: Path | str | 
             out = storage.safe_path(repo_path, candidate)
         else:
             out = storage.safe_path(repo_path, _repo_rel(repo_path, candidate))
-    if out.exists():
-        raise ValueError(f"运行产物目标已存在，禁止复用旧文件路径: {out}")
     out.parent.mkdir(parents=True, exist_ok=True)
+    if reserve_file:
+        try:
+            fd = os.open(str(out), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+            os.close(fd)
+        except FileExistsError as exc:
+            raise ValueError(f"运行产物目标已存在或路径冲突，禁止复用旧文件路径: {out}") from exc
+    elif out.exists():
+        raise ValueError(f"运行产物目录已存在，禁止复用旧路径: {out}")
     return out
 
 
@@ -331,7 +340,9 @@ def execute_pytest_run(
                 f"工作树包含未提交的非交付源码变更，拒绝启动受控验收测试: {start_git.get('dirty_source_paths')}"
             )
 
-    use_isolation = bool(require_clean_source) if isolate_snapshot is None else bool(isolate_snapshot)
+    if require_clean_source and isolate_snapshot is False:
+        raise ValueError("require_clean_source=True 时禁止关闭冻结快照隔离执行（isolate_snapshot 不能为 False）")
+    use_isolation = True if require_clean_source else bool(isolate_snapshot)
     if use_isolation and (not start_git.get("candidate_commit") or not start_git.get("source_clean")):
         raise ValueError("启用快照隔离执行要求当前工作树源码干净且存在有效 HEAD")
 
@@ -343,9 +354,13 @@ def execute_pytest_run(
     log_file = _prepare_fresh_output(repo_path, run_dir, log_path, "pytest.txt")
     junit_file = _prepare_fresh_output(repo_path, run_dir, junit_xml, "junit.xml")
     rec_file = _prepare_fresh_output(repo_path, run_dir, receipt_path, "receipt.json")
+    if len({log_file.resolve(), junit_file.resolve(), rec_file.resolve()}) != 3:
+        raise ValueError("单次运行的 log、junit 与 receipt 输出路径必须互不相同")
 
     def _run_in_root(exec_root: Path) -> tuple[dict, list[str], dict, list[str]]:
         validated_targets = [_validate_pytest_target(exec_root, t) for t in targets]
+        if tier == "L3_full" and validated_targets != ["tests"]:
+            raise ValueError(f"L3_full 全量回归必须以完整 ['tests'] 作为唯一选测目标，拒绝子集: {validated_targets}")
         # 冻结影响选测与工具发现的子进程环境（清除 PYTEST_ADDOPTS，统一 VERILATOR 与 PYTHONPATH）
         run_env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
         run_env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
@@ -628,8 +643,49 @@ def execute_test_run(
     }
 
 
+def _validate_filelist_within_root(resolved_root: Path, filelist_path: Path, seen: set[Path]) -> None:
+    """递归展开并校验 Verilator -F 文件清单引用的所有文件与子清单均位于受控快照根目录内。"""
+    import shlex
+
+    fl_resolved = filelist_path.resolve(strict=True)
+    if not fl_resolved.is_relative_to(resolved_root):
+        raise ValueError(f"Verilator 文件清单超出快照边界: {filelist_path}")
+    if fl_resolved in seen:
+        return
+    seen.add(fl_resolved)
+    base_dir = fl_resolved.parent
+    for raw_line in fl_resolved.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = raw_line.split("//", 1)[0].split("#", 1)[0].strip()
+        if not line:
+            continue
+        tokens = shlex.split(line)
+        idx = 0
+        while idx < len(tokens):
+            tok = tokens[idx]
+            idx += 1
+            if tok in {"-f", "-F"} and idx < len(tokens):
+                sub = (base_dir / tokens[idx]).resolve()
+                idx += 1
+                _validate_filelist_within_root(resolved_root, sub, seen)
+            elif tok in {"-y", "-I", "-v"} and idx < len(tokens):
+                ref = (base_dir / tokens[idx]).resolve()
+                idx += 1
+                if not ref.is_relative_to(resolved_root):
+                    raise ValueError(f"Verilator 文件清单包含仓外引用: {ref}")
+            elif tok.startswith(("+incdir+", "-I", "-y")):
+                val = tok.split("+", 2)[-1] if tok.startswith("+incdir+") else tok[2:]
+                if val:
+                    ref = (base_dir / val).resolve()
+                    if not ref.is_relative_to(resolved_root):
+                        raise ValueError(f"Verilator 文件清单包含仓外目录: {ref}")
+            elif not tok.startswith(("-", "+")):
+                ref = (base_dir / tok).resolve()
+                if not ref.is_relative_to(resolved_root):
+                    raise ValueError(f"Verilator 文件清单包含仓外源文件: {ref}")
+
+
 def _validate_target_within_root(root: Path, target: vl_config.Target) -> None:
-    """确认 Verilator 目标配置、源文件与文件列表全部位于给定快照根目录内，防止读取仓外未受控输入。"""
+    """确认 Verilator 目标配置、源文件、传递文件清单、runtime_files 与 build_args 均位于受控快照根目录内。"""
     resolved_root = root.resolve(strict=True)
     for path_item in (
         target.root,
@@ -641,6 +697,20 @@ def _validate_target_within_root(root: Path, target: vl_config.Target) -> None:
         resolved_item = Path(path_item).resolve()
         if not resolved_item.is_relative_to(resolved_root):
             raise ValueError(f"Verilator 输入超出受控快照根目录边界: {path_item}")
+    seen_fl: set[Path] = set()
+    for fl in target.filelists:
+        _validate_filelist_within_root(resolved_root, Path(fl), seen_fl)
+    for rel in target.runtime_files:
+        rt_file = storage.safe_path(target.root, rel)
+        if not rt_file.resolve().is_relative_to(resolved_root):
+            raise ValueError(f"Verilator runtime_file 超出受控快照根目录边界: {rel}")
+    for arg in target.build_args:
+        if not isinstance(arg, str):
+            raise ValueError(f"Verilator build_args 含非法项: {arg!r}")
+        if (arg in {"-f", "-F", "-y", "-I", "-v"}
+                or arg.startswith(("-f", "-F", "-I", "-y", "+incdir+"))
+                or ".." in arg.replace("\\", "/").split("/")):
+            raise ValueError(f"Verilator 受控执行拒绝可能引入仓外输入的 build_arg: {arg!r}")
 
 
 def execute_verilator_run(
@@ -683,9 +753,9 @@ def execute_verilator_run(
     out_root = (
         storage.safe_path(run_dir, "verilator-out")
         if output_root is None
-        else _prepare_fresh_output(repo_path, run_dir, output_root, "verilator-out")
+        else _prepare_fresh_output(repo_path, run_dir, output_root, "verilator-out", reserve_file=False)
     )
-    out_root.mkdir(parents=True, exist_ok=True)
+    out_root.mkdir(parents=True, exist_ok=False)
     rec_file = _prepare_fresh_output(repo_path, run_dir, receipt_path, "receipt.json")
 
     ver_cmd, _ = _resolve_verilator_executable(executable)
@@ -813,8 +883,9 @@ def verify_execution_receipt(
     required_test_files: list[str] | tuple[str, ...] | None = None,
     require_passed: bool = True,
     require_isolated: bool = False,
+    require_local_ledger: bool = True,
 ) -> dict:
-    """严格核验 engine_executed 运行回执的执行器类型、快照一致性、产物哈希完整性与测试覆盖。"""
+    """严格核验 engine_executed 运行回执的本地运行账本、执行器类型、快照一致性、原始产物与测试覆盖。"""
     from . import lifecycle
 
     repo_path = Path(repo).expanduser().resolve(strict=True)
@@ -827,6 +898,8 @@ def verify_execution_receipt(
     if not resolved.is_file():
         raise ValueError(f"受控执行回执不存在: {receipt_path}")
     receipt = storage.read_doc(resolved)
+    rec_rel = _repo_rel(repo_path, resolved)
+    rec_sha = _sha_file(resolved)
     if receipt.get("schema_version") != 1 or receipt.get("kind") != "verification_run":
         raise ValueError(f"无效受控执行回执格式: {receipt_path}")
     if receipt.get("evidence_origin") != EVIDENCE_ORIGIN_ENGINE:
@@ -844,10 +917,38 @@ def verify_execution_receipt(
         )
     if require_isolated and receipt.get("isolated_snapshot") is not True:
         raise ValueError("验收回执必须在冻结源码隔离快照上执行（isolated_snapshot 须为 True）")
+    if receipt.get("tier") == "L3_full":
+        if runner_kind != "pytest" or receipt.get("selected_targets") != ["tests"] or receipt.get("isolated_snapshot") is not True:
+            raise ValueError(
+                f"L3_full 回执必须由隔离快照 pytest 完整运行 ['tests'] 产出，拒绝伪标 L3_full: "
+                f"runner={runner_kind!r}, targets={receipt.get('selected_targets')!r}, isolated={receipt.get('isolated_snapshot')!r}"
+            )
 
     run_id = receipt.get("run_id")
     if not isinstance(run_id, str) or not run_id.strip():
         raise ValueError("运行回执缺少有效 run_id")
+    # 本地信任边界核验：核对 .verilantern/local/verification-runs/<run_id>.json 账本，防止仓库内手工伪造 JSON 回执
+    ledger_file = storage.safe_path(repo_path, f".verilantern/local/verification-runs/{storage._id(run_id)}.json")
+    local_ledger_verified = False
+    if ledger_file.is_file():
+        ledger = storage.read_doc(ledger_file)
+        if (ledger.get("schema_version") != 1
+                or ledger.get("run_id") != run_id
+                or ledger.get("runner_kind") != runner_kind
+                or ledger.get("evidence_origin") != EVIDENCE_ORIGIN_ENGINE
+                or ledger.get("project_id") != receipt.get("project_id")
+                or ledger.get("tier") != receipt.get("tier")
+                or ledger.get("receipt_path") != rec_rel
+                or ledger.get("receipt_sha256") != rec_sha
+                or ledger.get("candidate_commit") != (receipt.get("start_git") or {}).get("candidate_commit")
+                or ledger.get("source_snapshot_sha256") != (receipt.get("start_git") or {}).get("source_snapshot_sha256")):
+            raise ValueError(f"运行回执与本地引擎运行账本不符，拒绝伪造或篡改回执: {run_id}")
+        local_ledger_verified = True
+    elif require_local_ledger:
+        raise ValueError(
+            f"缺少本地引擎运行账本记录（.verilantern/local/verification-runs/{run_id}.json），"
+            "拒绝接受未经本机注册执行器登记的自声明回执"
+        )
     cmd = receipt.get("command")
     if not isinstance(cmd, list) or not cmd or any(not isinstance(item, str) for item in cmd):
         raise ValueError("运行回执缺少有效执行命令 command")
@@ -900,6 +1001,7 @@ def verify_execution_receipt(
             junit_path = art_file
 
     parsed_junit = None
+    verilator_raw_passed: bool | None = None
     if runner_kind == "pytest":
         if junit_path is None:
             raise ValueError("pytest 受控执行回执必须包含原始 junit 产物")
@@ -910,6 +1012,21 @@ def verify_execution_receipt(
         for field in ("total", "passed", "failed", "errors", "skipped"):
             if rec_tests.get(field) != parsed_junit[field]:
                 raise ValueError(f"运行回执 tests.{field} 与原始 JUnit XML 解析结果不符")
+    elif runner_kind == "verilator":
+        res_meta = artifacts.get("result")
+        if not isinstance(res_meta, dict) or not isinstance(res_meta.get("path"), str):
+            raise ValueError("Verilator 受控执行回执必须包含原始 result.json 产物")
+        raw_res = storage.read_doc(storage.safe_path(repo_path, res_meta["path"]))
+        raw_stages = raw_res.get("stages") if isinstance(raw_res.get("stages"), dict) else {}
+        raw_last = raw_stages.get("simulation") or raw_stages.get("build") or raw_stages.get("lint") or {}
+        verilator_raw_passed = (
+            raw_res.get("run_id") == run_id
+            and raw_res.get("status") == "pass"
+            and raw_last.get("exit_code") == 0
+            and not bool(raw_last.get("timed_out", False))
+        )
+        if receipt.get("verilator_status") != raw_res.get("status"):
+            raise ValueError("Verilator 运行回执状态与原始 result.json 不符")
 
     exit_code = receipt.get("exit_code")
     timed_out = bool(receipt.get("timed_out", False))
@@ -919,6 +1036,7 @@ def verify_execution_receipt(
         and not timed_out
         and not receipt.get("launch_error")
         and receipt.get("all_passed") is True
+        and (verilator_raw_passed is None or verilator_raw_passed is True)
         and (
             rec_tests is not None
             and type(rec_tests.get("passed")) is int
@@ -946,8 +1064,9 @@ def verify_execution_receipt(
     return {
         "valid": True,
         "passed": passed_ok,
-        "receipt_path": _repo_rel(repo_path, resolved),
-        "receipt_sha256": _sha_file(resolved),
+        "receipt_path": rec_rel,
+        "receipt_sha256": rec_sha,
+        "local_ledger_verified": local_ledger_verified,
         "run_id": run_id,
         "runner_kind": runner_kind,
         "isolated_snapshot": bool(receipt.get("isolated_snapshot")),
@@ -1052,41 +1171,40 @@ def run_tiered_verification(
     )
 
 
-def _baseline_pending_acceptance_tasks(repo_path: Path, exclude_project: str) -> set[str] | None:
-    """若本地存在 main 基线分支，从 main 读取历史 pending_acceptance 任务基线清单，防止静默删除或升级。"""
+def _baseline_pending_acceptance_tasks(repo_path: Path, exclude_project: str) -> tuple[set[str] | None, str | None]:
+    """从 main 分支 fail-closed 读取历史 pending_acceptance 任务基线清单，防止静默删除或升级。"""
     from . import lifecycle
 
     rc, _ = lifecycle._git_run(repo_path, "rev-parse", "--verify", "main^{commit}")
     if rc != 0:
-        return None
+        return None, "main_branch_missing"
     rc_ls, raw = lifecycle._git_run_raw(repo_path, "ls-tree", "-r", "--name-only", "-z", "main", "--", ".verilantern/managed")
     if rc_ls != 0:
-        return None
+        return None, "main_ls_tree_failed"
     baseline: set[str] = set()
     for entry in raw.split("\x00"):
         norm = entry.replace("\\", "/")
         if not norm.endswith("/state.json") or "/tasks/" not in norm:
             continue
         parts = PurePosixPath(norm).parts
-        # .../projects/<proj>/tasks/<task>/state.json
         try:
             t_idx = parts.index("tasks")
             pid = parts[t_idx - 1]
             tid = parts[t_idx + 1]
         except (ValueError, IndexError):
-            continue
+            return None, f"malformed_baseline_task_path:{norm}"
         if pid == exclude_project:
             continue
         rc_show, body = lifecycle._git_run_raw(repo_path, "show", f"main:{norm}")
         if rc_show != 0:
-            continue
+            return None, f"main_show_failed:{norm}"
         try:
             doc = storage.parse_doc_bytes(body.encode("utf-8"), ".json", f"main:{norm}")
-        except ValueError:
-            continue
+        except ValueError as exc:
+            return None, f"main_state_parse_failed:{norm}:{exc}"
         if doc.get("status") == "pending_acceptance":
             baseline.add(f"{pid}/{tid}")
-    return baseline
+    return baseline, None
 
 
 def audit_project_self_hosting(
@@ -1096,6 +1214,8 @@ def audit_project_self_hosting(
     workspace=None,
     target_commit: str | None = None,
     require_dual_env_l3: bool = True,
+    require_historical_baseline: bool = True,
+    require_local_ledger: bool = True,
 ) -> dict:
     """对真实托管项目执行工程自举门禁审计：聚合、调度、证据快照绑定、双环境 L3、作用域、日志与历史基线保护。"""
     from . import lifecycle
@@ -1124,6 +1244,7 @@ def audit_project_self_hosting(
                 target_commit=target_commit,
                 require_clean_worktree=True,
                 allow_legacy=True,
+                require_local_ledger=require_local_ledger,
             )
         except ValueError as exc:
             binding_check = {"valid": False, "legacy": False, "status": "invalid", "reason": str(exc)}
@@ -1133,7 +1254,10 @@ def audit_project_self_hosting(
             if isinstance(snap, str):
                 verified_snapshots.add(snap)
             for rec in binding_check.get("execution_receipts") or []:
-                if rec.get("tier") == "L3_full" and isinstance(snap, str):
+                if (rec.get("tier") == "L3_full"
+                        and rec.get("runner_kind") == "pytest"
+                        and rec.get("selected_targets") == ["tests"]
+                        and isinstance(snap, str)):
                     env_sys = str((rec.get("environment") or {}).get("system") or "").lower()
                     os_name = str((rec.get("environment") or {}).get("os_name") or "").lower()
                     if env_sys == "windows" or os_name == "nt":
@@ -1218,9 +1342,12 @@ def audit_project_self_hosting(
                 except ValueError:
                     continue
 
-    baseline_pending = _baseline_pending_acceptance_tasks(repo_path, project_id)
+    baseline_pending, baseline_err = _baseline_pending_acceptance_tasks(repo_path, project_id)
     missing_historical_pending: list[str] = []
-    if baseline_pending is not None:
+    if baseline_err is not None:
+        if require_historical_baseline:
+            blocking_issues.append(f"historical_baseline_probe_failed:{baseline_err}")
+    elif baseline_pending is not None:
         missing_historical_pending = sorted(baseline_pending - set(pending_history))
         if missing_historical_pending:
             blocking_issues.append(f"historical_pending_acceptance_modified_or_removed:{missing_historical_pending}")

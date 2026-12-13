@@ -512,10 +512,11 @@ def test_acceptance_f004_cli_verify_executes_real_l2_and_audit_enforces_dual_env
         remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
         refresh_derived=True,
     )
-    audit_dual = verification.audit_project_self_hosting(repo, "tierp", require_dual_env_l3=True)
+    audit_dual = verification.audit_project_self_hosting(repo, "tierp", require_dual_env_l3=True, require_historical_baseline=True)
     assert audit_dual["passed"] is False
     assert any("missing_dual_env_l3_receipts" in b for b in audit_dual["blocking_issues"])
-    audit_single = verification.audit_project_self_hosting(repo, "tierp", require_dual_env_l3=False)
+    assert any("historical_baseline_probe_failed:main_branch_missing" in b for b in audit_dual["blocking_issues"])
+    audit_single = verification.audit_project_self_hosting(repo, "tierp", require_dual_env_l3=False, require_historical_baseline=False)
     assert audit_single["passed"] is True
 
 

@@ -372,6 +372,24 @@ def _scoped_source_paths(tdoc: dict, binding: dict, workspace: Path | None) -> s
     return paths
 
 
+def _raw_declared_entries(doc: dict, key: str) -> tuple[list[str], list[str]]:
+    """提取声明路径列表，同时保留非字符串或空字符串异常条目，绝不静默丢弃。"""
+    if key not in doc or doc[key] is None:
+        return [], []
+    val = doc[key]
+    items = [val] if isinstance(val, str) else (val if isinstance(val, list) else None)
+    if items is None:
+        return [], [f"{key}:non_list({type(val).__name__})"]
+    valid: list[str] = []
+    invalid: list[str] = []
+    for item in items:
+        if not isinstance(item, str) or not item.strip():
+            invalid.append(f"{key}:{item!r}")
+        else:
+            valid.append(item.strip())
+    return valid, invalid
+
+
 def resolve_task_scope(repo, project_id: str, task_id: str, *, workspace=None, strict: bool = False) -> dict:
     """解析并校验任务的源码、测试、接口与共享依赖作用域映射（供阶段 B capability-registry 直接复用，避免重复登记）。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
@@ -386,9 +404,9 @@ def resolve_task_scope(repo, project_id: str, task_id: str, *, workspace=None, s
     missing_paths: list[str] = []
     invalid_paths: list[str] = []
 
-    def _normalize_list(raw_items: set[str]) -> list[str]:
+    def _normalize_entries(raw_items: list[str]) -> list[str]:
         normalized: list[str] = []
-        for item in sorted(raw_items):
+        for item in sorted(set(raw_items)):
             try:
                 target = _source_path(repo_path, item)
                 norm = target.relative_to(repo_path).as_posix()
@@ -401,10 +419,12 @@ def resolve_task_scope(repo, project_id: str, task_id: str, *, workspace=None, s
                 normalized.append(norm)
         return sorted(set(normalized))
 
-    categories = {
-        key: _normalize_list(_declared_paths(tdoc, (key,)))
-        for key in SCOPED_SOURCE_KEYS
-    }
+    categories: dict[str, list[str]] = {}
+    for key in SCOPED_SOURCE_KEYS:
+        raw_valid, raw_invalid = _raw_declared_entries(tdoc, key)
+        invalid_paths.extend(raw_invalid)
+        categories[key] = _normalize_entries(raw_valid)
+
     runtime_paths: dict[str, list[str]] = {"implementation": [], "tests": []}
     runtime = binding.get("runtime")
     if ws is not None and isinstance(runtime, dict):
@@ -415,8 +435,12 @@ def resolve_task_scope(repo, project_id: str, task_id: str, *, workspace=None, s
                 rp = storage._id(runtime.get("project_id"))
                 rt = storage._id(runtime.get("task_id"))
                 cfg = _safe_doc(ws, f"config/python/{rp}/{rt}.json")
-                runtime_paths["implementation"] = _normalize_list(_declared_paths(cfg, ("implementation",)))
-                runtime_paths["tests"] = _normalize_list(_declared_paths(cfg, ("tests",)))
+                imp_v, imp_i = _raw_declared_entries(cfg, "implementation")
+                tst_v, tst_i = _raw_declared_entries(cfg, "tests")
+                invalid_paths.extend(imp_i)
+                invalid_paths.extend(tst_i)
+                runtime_paths["implementation"] = _normalize_entries(imp_v)
+                runtime_paths["tests"] = _normalize_entries(tst_v)
         except (OSError, ValueError):
             pass
 

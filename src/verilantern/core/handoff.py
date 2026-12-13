@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -53,7 +54,12 @@ def _now_iso() -> str:
 
 
 def _repo_slug(github_repo: str) -> str:
-    return re.sub(r"[^a-zA-Z0-9_.-]+", "_", github_repo.strip()).strip("_") or "unknown"
+    """生成无碰撞的仓库键（保留可读段并附带规范化仓库全名 SHA-256 摘要，避免 owner_a/b 与 owner/a_b 冲突）。"""
+    norm = github_repo.strip().casefold()
+    digest = hashlib.sha256(norm.encode("utf-8")).hexdigest()[:12]
+    parts = norm.split("/", 1)
+    safe = "--".join(re.sub(r"[^a-z0-9.-]+", "-", p).strip("-") or "x" for p in parts)
+    return f"{safe}--{digest}"
 
 
 def detect_github_repo(repo: Path) -> str | None:
@@ -144,14 +150,18 @@ def _fetch_issue_via_gh(github_repo: str, issue_number: int) -> dict:
             raise ValueError("gh_cli_invalid_json") from exc
 
     issue = _run_api(f"repos/{github_repo}/issues/{issue_number}")
+    if not isinstance(issue, dict):
+        raise ValueError("gh_cli_invalid_issue_payload")
     comments: list[dict] = []
     for page in range(1, _MAX_COMMENT_PAGES + 1):
         batch = _run_api(f"repos/{github_repo}/issues/{issue_number}/comments?per_page=100&page={page}")
         if not isinstance(batch, list):
-            break
+            raise ValueError("gh_cli_invalid_comments_payload")
         comments.extend(batch)
         if len(batch) < 100:
             break
+    else:
+        raise ValueError("comments_pagination_limit_exceeded")
     return {"issue": issue, "comments": comments, "fetch_source": "gh_cli", "simulated": False}
 
 
@@ -181,14 +191,18 @@ def _fetch_issue_via_http(github_repo: str, issue_number: int) -> dict:
 
     base = f"https://api.github.com/repos/{github_repo}/issues/{issue_number}"
     issue = _get(base)
+    if not isinstance(issue, dict):
+        raise ValueError("github_api_invalid_issue_payload")
     comments: list[dict] = []
     for page in range(1, _MAX_COMMENT_PAGES + 1):
         batch = _get(f"{base}/comments?per_page=100&page={page}")
         if not isinstance(batch, list):
-            break
+            raise ValueError("github_api_invalid_comments_payload")
         comments.extend(batch)
         if len(batch) < 100:
             break
+    else:
+        raise ValueError("comments_pagination_limit_exceeded")
     return {
         "issue": issue,
         "comments": comments,
@@ -254,7 +268,7 @@ def _extract_structured_message(
         if mtype not in _VALID_MESSAGE_TYPES:
             continue
         headings = [
-            line.lstrip("#").strip()
+            context_builder.redact_sensitive(line.lstrip("#").strip())
             for line in body.splitlines()
             if line.strip().startswith("### ")
         ]
@@ -322,13 +336,20 @@ def _handoff_state_path(
     return state_file, lock_file
 
 
-def _read_handoff_state_locked(state_file: Path, github_repo: str, issue_number: int) -> tuple[dict | None, bool]:
-    """在已持锁状态下读取交接状态；文件损坏返回 (None, True) 以便显式阻塞。"""
+def _read_handoff_state_locked(
+    state_file: Path,
+    github_repo: str,
+    issue_number: int,
+    *,
+    simulated: bool = False,
+) -> tuple[dict | None, bool]:
+    """在已持锁状态下读取并核验交接状态身份（仓库、Issue 编号与 simulated 标记）；损坏或不匹配返回 (None, True)。"""
     if not state_file.is_file():
         return ({
             "schema_version": 1,
             "github_repo": github_repo,
             "issue_number": issue_number,
+            "simulated": bool(simulated),
             "processed_comment_ids": [],
             "last_processed": None,
         }, False)
@@ -337,7 +358,11 @@ def _read_handoff_state_locked(state_file: Path, github_repo: str, issue_number:
     except ValueError:
         return None, True
     if (doc.get("schema_version") != 1
-            or not isinstance(doc.get("processed_comment_ids"), list)):
+            or not isinstance(doc.get("processed_comment_ids"), list)
+            or not isinstance(doc.get("github_repo"), str)
+            or doc["github_repo"].casefold() != github_repo.casefold()
+            or doc.get("issue_number") != issue_number
+            or bool(doc.get("simulated", False)) != bool(simulated)):
         return None, True
     return doc, False
 
@@ -347,7 +372,7 @@ def read_handoff_state(repo, issue_number: int, *, github_repo: str | None = Non
     repo_path = Path(repo).expanduser().resolve(strict=True)
     gh_repo = github_repo or detect_github_repo(repo_path) or "unknown"
     state_file, _ = _handoff_state_path(repo_path, gh_repo, issue_number, simulated=simulated, create=False)
-    doc, corrupted = _read_handoff_state_locked(state_file, gh_repo, issue_number)
+    doc, corrupted = _read_handoff_state_locked(state_file, gh_repo, issue_number, simulated=simulated)
     if corrupted or doc is None:
         return {
             "schema_version": 1,
@@ -378,7 +403,7 @@ def acknowledge_issue_handoff(
     state_file, lock_file = _handoff_state_path(repo_path, gh_repo, issue_number, simulated=simulated, create=True)
     cid_key = str(comment_id)
     with storage.file_lock_retry(lock_file):
-        current, corrupted = _read_handoff_state_locked(state_file, gh_repo, issue_number)
+        current, corrupted = _read_handoff_state_locked(state_file, gh_repo, issue_number, simulated=simulated)
         if corrupted or current is None:
             raise ValueError(f"交接状态记录已损坏，拒绝覆盖: {state_file.name}")
         processed = [str(item) for item in current.get("processed_comment_ids", []) if item is not None]
@@ -516,19 +541,33 @@ def recover_from_issue(
     latest_delivery = next((m for m in reversed(trusted_messages) if m["message_type"] == "DELIVERY"), None)
     latest_cr = next((m for m in reversed(trusted_messages) if m["message_type"] == "CHANGE_REQUEST"), None)
 
-    # 校验 reply_to 链（若显式声明 reply_to，则必须指向本 Issue 中已出现的更早评论 ID）
+    # 校验 reply_to 链（必须严格指向时间/序号早于本消息的评论 ID，拒绝自引用或向后引用，F9）
     reply_to = latest.get("reply_to")
     if reply_to is not None:
-        earlier_ids = {
-            str(m["comment_id"])
-            for m in all_messages
-            if m is not latest and _comment_sort_key({"created_at": m.get("created_at"), "id": m.get("comment_id")})
-            <= _comment_sort_key({"created_at": latest.get("created_at"), "id": latest.get("comment_id")})
-        }
-        if str(reply_to) not in earlier_ids and str(reply_to) not in seen_comment_ids:
+        latest_key = (0, "", 0) if latest.get("is_body") else (1, *_comment_sort_key({"created_at": latest.get("created_at"), "id": latest.get("comment_id")}))
+        earlier_ids: set[str] = set()
+        for item in sorted_comments:
+            cid = item.get("id")
+            if cid is None:
+                continue
+            item_key = (1, *_comment_sort_key(item))
+            if item_key < latest_key and str(cid) != str(latest.get("comment_id")):
+                earlier_ids.add(str(cid))
+        if not latest.get("is_body"):
+            earlier_ids.add("issue_body")
+        if str(reply_to) not in earlier_ids:
             stop_reasons.append(f"invalid_reply_to_reference:{reply_to}")
 
-    # 2. 核验项目存在性、完整候选 SHA、本地分支、真实远端分支与本地工作树
+    # 2. 核验仓库身份（在线模式要求 --github-repo 与本地 origin 指向同一 GitHub 仓库，F7）、项目存在性、SHA、分支与工作树
+    origin_gh_repo = detect_github_repo(repo_path)
+    if not simulated:
+        if not origin_gh_repo:
+            stop_reasons.append("origin_remote_not_github_or_missing")
+        elif origin_gh_repo.casefold() != resolved_gh_repo.casefold():
+            stop_reasons.append(
+                f"github_repo_mismatch:requested={resolved_gh_repo},origin={origin_gh_repo}"
+            )
+
     project_id = latest.get("project_id")
     project_exists = False
     if not isinstance(project_id, str) or not project_id.strip():
@@ -603,6 +642,8 @@ def recover_from_issue(
 
     if not git_info.get("source_clean"):
         stop_reasons.append(f"dirty_source_worktree:{git_info.get('dirty_source_paths')}")
+    elif not git_info.get("clean"):
+        stop_reasons.append(f"dirty_delivery_worktree:{git_info.get('dirty_paths')}")
 
     # 3. 单锁内完成交接标记读取、损坏拦截、查重与按需确认（隔离离线模拟状态）
     state_file, lock_file = _handoff_state_path(
@@ -615,6 +656,7 @@ def recover_from_issue(
         "schema_version": 1,
         "github_repo": resolved_gh_repo,
         "issue_number": issue_number,
+        "simulated": simulated,
         "processed_comment_ids": [],
         "last_processed": None,
     }
@@ -623,7 +665,9 @@ def recover_from_issue(
     if lock_ctx is not None:
         lock_file.parent.mkdir(parents=True, exist_ok=True)
         with lock_ctx:
-            loaded, corrupted = _read_handoff_state_locked(state_file, resolved_gh_repo, issue_number)
+            loaded, corrupted = _read_handoff_state_locked(
+                state_file, resolved_gh_repo, issue_number, simulated=simulated,
+            )
             if corrupted or loaded is None:
                 stop_reasons.append(f"corrupted_handoff_marker:{state_file.name}")
             else:
@@ -751,7 +795,7 @@ def recover_from_issue(
         "simulated": simulated,
         "github_repo": resolved_gh_repo,
         "issue_number": issue_number,
-        "issue_title": issue.get("title"),
+        "issue_title": context_builder.redact_sensitive(str(issue.get("title") or "")),
         "issue_url": issue.get("html_url"),
         "issue_state": issue.get("state"),
         "fetch_source": payload["fetch_source"],

@@ -79,13 +79,13 @@ def _execute(argv: list[str], cwd: Path, log: Path, timeout: float, cancelled=No
     return status
 
 
-def _version(executable: str, cwd: Path, timeout: float = 5) -> str | None:
+def _version(executable: str, cwd: Path, timeout: float = 5, *, env: dict[str, str] | None = None) -> str | None:
     if timeout <= 0:
         return None
     try:
         completed = subprocess.run(
             [executable, "--version"], cwd=cwd, capture_output=True,
-            text=True, encoding="utf-8", errors="replace", timeout=timeout,
+            text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

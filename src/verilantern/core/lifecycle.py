@@ -237,6 +237,8 @@ def is_allowed_delivery_record_path(rel_path: str) -> bool:
         norm = norm[2:]
     if ".." in norm.split("/"):
         return False
+    if _is_ephemeral_engine_path(norm):
+        return False
     return bool(
         _DELIVERY_PROJECT_FILE_RE.match(norm)
         or _DELIVERY_TASK_FILE_RE.match(norm)
@@ -462,6 +464,7 @@ def _verify_collected_evidence_chain(
     expected_snapshot: str | None = None,
     expected_commit: str | None = None,
     allow_legacy: bool = False,
+    require_local_ledger: bool = True,
 ) -> dict:
     """统一核验 collected.json 的受控执行证据链、原始产物哈希与权威任务作用域测试覆盖（供审批/完成/集成/审计共用）。"""
     col_tests = collected.get("tests")
@@ -503,8 +506,8 @@ def _verify_collected_evidence_chain(
     if not isinstance(exec_entries, list) or not exec_entries:
         raise ValueError("引擎执行测试回执缺少 execution_receipts 证据链")
 
-    # 始终从权威 task.yaml 作用域推导任务声明的必需测试文件，不信任可被清空的 collected.json 字段
-    scope = scheduler.resolve_task_scope(repo_path, project_id, task_id, strict=False)
+    # 始终严格校验权威 task.yaml 作用域，拒绝缺失、越界或非字符串路径静默从必需测试集中消失（F3）
+    scope = scheduler.resolve_task_scope(repo_path, project_id, task_id, strict=True)
     required_tests = set(scope["categories"].get("test_files", []))
     extra_req = col_tests.get("coverage_required_test_files")
     if isinstance(extra_req, list):
@@ -522,6 +525,7 @@ def _verify_collected_evidence_chain(
             expected_snapshot=expected_snapshot,
             require_passed=True,
             require_isolated=True,
+            require_local_ledger=require_local_ledger,
         )
         if v_rec["receipt_sha256"] != entry["sha256"]:
             raise ValueError(f"受控执行回执哈希与 collected.json 记录不符: {entry['path']}")
@@ -644,8 +648,9 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
 def verify_candidate_binding(repo, project_id: str, task_id: str, *,
                              target_commit: str | None = None,
                              require_clean_worktree: bool = True,
-                             allow_legacy: bool = False) -> dict:
-    """严格核验测试回执与独立审核回执是否共同绑定至真实不可变候选源码快照，防止漂移与伪造。"""
+                             allow_legacy: bool = False,
+                             require_local_ledger: bool = True) -> dict:
+    """严格核验测试回执、独立审核回执（含结论与证据哈希）是否共同绑定至真实不可变候选源码快照。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
     project_dir = storage.managed_project_dir(repo_path, project_id)
     task_dir = storage.safe_path(project_dir, f"tasks/{storage._id(task_id)}")
@@ -659,6 +664,17 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
 
     collected = storage.read_doc(collected_path)
     review_doc = storage.read_doc(review_path)
+
+    # 统一核验独立审核回执本身的结论与无 blocking/major 问题（F11）
+    if (review_doc.get("schema_version") != 1
+            or review_doc.get("task_id") != task_dir.name
+            or review_doc.get("verdict") != "approve"
+            or not isinstance(review_doc.get("reviewer"), str)
+            or not review_doc["reviewer"].strip()):
+        raise ValueError("独立审核回执无效或结论非 approve")
+    if any(isinstance(f, dict) and f.get("severity") in {"blocking", "major"} for f in review_doc.get("findings", [])):
+        raise ValueError("独立审核回执包含未解决的 blocking/major 问题")
+
     col_git = collected.get("git")
     rev_git = review_doc.get("git")
 
@@ -686,6 +702,16 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
                 "reason": "历史回执未绑定不可变候选源码快照（candidate_commit/source_snapshot_sha256），保持只读兼容且不可用于新验收或集成",
             }
         raise ValueError("测试或审核回执缺少不可变候选源码快照绑定（candidate_commit/source_snapshot_sha256），拒绝旧格式回执用于新验收或集成")
+
+    ev_hashes = review_doc.get("evidence_sha256")
+    if not isinstance(ev_hashes, dict) or not ev_hashes:
+        raise ValueError("独立审核回执缺少证据文件哈希绑定")
+    if "evidence/collected.json" not in ev_hashes:
+        raise ValueError("独立审核回执必须显式绑定当次测试回执 evidence/collected.json 的哈希")
+    for rel, expected_sha in ev_hashes.items():
+        ref_file = storage.safe_path(task_dir, rel)
+        if not ref_file.is_file() or _sha_file(ref_file) != expected_sha:
+            raise ValueError(f"独立审核回执绑定的证据已变化或缺失: {rel}")
 
     if col_git.get("source_clean") is not True or col_git.get("dirty_source_paths"):
         raise ValueError(f"测试回执基于脏源码工作树生成，禁止用于验收或集成: {col_git.get('dirty_source_paths')}")
@@ -731,7 +757,8 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
     # 统一校验受控执行证据链（审批/完成/集成/审计共用同一契约）
     chain_check = _verify_collected_evidence_chain(
         repo_path, project_id, task_id, collected,
-        expected_snapshot=col_snap, expected_commit=col_commit, allow_legacy=allow_legacy,
+        expected_snapshot=col_snap, expected_commit=col_commit,
+        allow_legacy=allow_legacy, require_local_ledger=require_local_ledger,
     )
     if not chain_check.get("valid"):
         return {
@@ -971,13 +998,21 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
         # 严格校验不可变候选源码版本绑定，防止脏工作树、伪造版本绑定与审核后源码漂移
         verify_candidate_binding(repo_path, project_id, task_dir.name, target_commit=None, allow_legacy=False)
     elif collected_path.is_file():
-        # 若同时存在本地 collected.json，须按同一受控证据链契约核验，禁止外部导入报告绕过检查
+        # 若同时存在本地 collected.json，须核对当前仓库不可变快照与统一受控证据链（不信任回执自报空版本，F6）
         collected = storage.read_doc(collected_path)
-        col_git = collected.get("git") if isinstance(collected.get("git"), dict) else {}
+        col_git = collected.get("git")
+        cur_git = _git_info(repo_path)
+        if not cur_git.get("status_ok") or not cur_git.get("candidate_commit") or not cur_git.get("source_clean"):
+            raise ValueError(f"当前工作树存在未提交的非交付源码变更或缺少 HEAD: {cur_git.get('dirty_source_paths')}")
+        if (not isinstance(col_git, dict)
+                or col_git.get("source_clean") is not True
+                or not isinstance(col_git.get("candidate_commit"), str)
+                or col_git.get("source_snapshot_sha256") != cur_git.get("source_snapshot_sha256")):
+            raise ValueError("并存的本地测试回执缺少有效不可变快照绑定或与当前候选源码快照不一致")
         _verify_collected_evidence_chain(
             repo_path, project_id, task_dir.name, collected,
-            expected_snapshot=col_git.get("source_snapshot_sha256"),
-            expected_commit=col_git.get("candidate_commit"),
+            expected_snapshot=cur_git["source_snapshot_sha256"],
+            expected_commit=cur_git["candidate_commit"],
             allow_legacy=False,
         )
 
@@ -1437,8 +1472,8 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
         )
         if not receipt_list:
             raise ValueError("execution_receipt 列表不能为空")
-        # 始终从权威 task.yaml 作用域推导必需 test_files，并与显式传入覆盖集合合并
-        scope = scheduler.resolve_task_scope(repo_path, project_id, task_id, strict=False)
+        # 始终严格校验权威 task.yaml 作用域，拒绝缺失/非法测试路径被静默丢弃（F3）
+        scope = scheduler.resolve_task_scope(repo_path, project_id, task_id, strict=True)
         req_set = set(scope["categories"].get("test_files", []))
         if coverage_test_files is not None:
             req_set.update(str(p).strip() for p in coverage_test_files if isinstance(p, str) and p.strip())
@@ -1456,6 +1491,7 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                 expected_snapshot=expected_snap,
                 require_passed=False,
                 require_isolated=bool(require_clean_source),
+                require_local_ledger=True,
             )
             if git_info and git_info.get("candidate_commit") and v_rec["candidate_commit"] != git_info["candidate_commit"]:
                 _verify_delivery_only_commit_pair(

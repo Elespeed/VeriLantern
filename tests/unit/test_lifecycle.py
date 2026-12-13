@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from verilantern.cli import main
-from verilantern.core import lifecycle, storage, verification
+from verilantern.core import lifecycle, scheduler, storage, verification
 
 
 def _init_repo(tmp_path):
@@ -800,7 +800,9 @@ def test_f003_distinguishes_engine_executed_from_imported_and_blocks_drift_fail_
     )
     assert done["status"] == "completed"
 
-    # 8. R3-04：已跟踪的 .vl-atomic-* 文件绝不豁免脏树检查
+    # 8. R3-04 / F5：已跟踪的 .vl-atomic-* 文件（含 evidence 目录下）绝不豁免脏树检查
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/ver/tasks/t1/evidence/.vl-atomic-12345678") is False
+    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/ver/tasks/t1/evidence/.vl-task.lock") is False
     tracked_tmp = repo / ".verilantern/managed/projects/ver/.vl-atomic-12345678"
     tracked_tmp.write_text("v1\n", encoding="utf-8")
     _commit_all(repo, "track-atomic-name")
@@ -808,6 +810,29 @@ def test_f003_distinguishes_engine_executed_from_imported_and_blocks_drift_fail_
     info_dirty = lifecycle._git_info(repo)
     assert info_dirty["source_clean"] is False
     assert ".verilantern/managed/projects/ver/.vl-atomic-12345678" in info_dirty["dirty_source_paths"]
+    tracked_tmp.write_text("v1\n", encoding="utf-8")
+
+    # 9. F1 / F3 / F4 / F10 加固验证：缺失本地账本、关闭快照隔离、伪标 L3_full、缺失/非字符串 test_files 均阻断
+    ledger_a = repo / ".verilantern/local/verification-runs" / f"{run_a['receipt']['run_id']}.json"
+    orig_ledger = ledger_a.read_bytes()
+    ledger_a.unlink()
+    with pytest.raises(ValueError, match="缺少本地引擎运行账本记录"):
+        verification.verify_execution_receipt(repo, run_a["receipt_path"])
+    ledger_a.write_bytes(orig_ledger)
+
+    with pytest.raises(ValueError, match="禁止关闭冻结快照隔离执行"):
+        verification.execute_pytest_run(
+            repo, "ver", "t1", targets=["tests/unit/test_mod.py"], require_clean_source=True, isolate_snapshot=False,
+        )
+    with pytest.raises(ValueError, match="L3_full 全量回归必须以完整"):
+        verification.execute_pytest_run(
+            repo, "ver", "t1", targets=["tests/unit/test_mod.py"], tier="L3_full", require_clean_source=True,
+        )
+    bad_tdoc = storage.read_doc(t1 / "task.yaml")
+    bad_tdoc["test_files"] = ["tests/unit/test_nonexistent.py", 123]
+    storage.write_doc(t1 / "task.yaml", bad_tdoc)
+    with pytest.raises(ValueError, match="源码作用域包含不存在或非法路径"):
+        scheduler.resolve_task_scope(repo, "ver", "t1", strict=True)
 
 
 
