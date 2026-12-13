@@ -65,7 +65,9 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
             repo, path, expected_project_id=project_id, require_passed=False, require_local_ledger=False,
         )
         digest = checked["receipt_sha256"]
-        if (checked["task_id"] != task_id or digest != hashlib.sha256(raw_bytes).hexdigest()
+        # 允许同项目冻结源码上的 L3_full 回执被子任务按覆盖映射复用（与 lifecycle / capability_registry 一致）
+        same_task_or_l3 = (checked.get("task_id") in (task_id, None)) or (checked.get("tier") == "L3_full")
+        if (not same_task_or_l3 or digest != hashlib.sha256(raw_bytes).hexdigest()
                 or (hashes and hashes != {digest})):
             raise ValueError("运行回执与任务或采集哈希不一致")
         verified = checked

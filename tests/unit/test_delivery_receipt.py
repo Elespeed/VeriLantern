@@ -298,3 +298,24 @@ def test_write_paths_repeatability_and_preserved_history(repo_tasks):
     assert project["markdown_path"] is project["markdown"] is None
     assert not project["json_path"].with_suffix(".md").exists()
     assert (historical / "state.json").read_bytes() == before
+
+
+def test_sibling_task_reuses_same_project_l3_receipt(repo_tasks):
+    repo, _, _ = repo_tasks
+    peer = storage.create_managed_task(repo, "delivery", "peer", title="同项目兄弟任务")
+    _set_state(peer, status="pending_acceptance", nodes={"check": "completed"})
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "新增同项目兄弟任务")
+    l3_run = verification.execute_pytest_run(
+        repo, "delivery", "check", targets=["tests"], tier="L3_full", require_clean_source=True,
+    )
+    lifecycle.collect_evidence(repo, "delivery", "check", execution_receipt=l3_run["receipt_path"])
+    lifecycle.collect_evidence(repo, "delivery", "peer", execution_receipt=l3_run["receipt_path"])
+    receipt = delivery_receipt.build_delivery_receipt(repo, "delivery", task_id="peer")
+    task_facts, = receipt["objective_facts"]["tasks"]
+    run_info, = task_facts["verification_runs"]
+    assert run_info["trust_level"] == review_protocol.TRUST_LOCAL_LEDGER_VERIFIED
+    assert run_info["trusted_as_engine_executed"] is True
+    assert run_info["tier"] == "L3_full"
+    assert run_info["passed"] == 1
+    assert receipt["delivery_status"] == "ready_for_review"
