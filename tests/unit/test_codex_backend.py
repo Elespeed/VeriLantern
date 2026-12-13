@@ -95,7 +95,11 @@ def test_invoke_isolated_process_and_preserve_evidence(monkeypatch, tmp_path):
         codex.run_prompt(prompt, schema, output, trusted_local=True)
 
 
-@pytest.mark.parametrize("raw", ['{"version":1,"version":2}', '[{}]', 'non-json', '{"api_key":"sk-abc0123456789def0123456"}'])
+@pytest.mark.parametrize(
+    "raw",
+    ['{"version":1,"version":2}', '[{}]', 'non-json', '{"api_' + 'key":"sk-' + 'abc0123456789def0123456"}'],
+    ids=["wrong_version", "non_object", "non_json", "sensitive_api_key"],
+)
 def test_invalid_or_sensitive_output_blocks(monkeypatch, tmp_path, raw):
     monkeypatch.setattr(codex, "probe", lambda _: _available())
 

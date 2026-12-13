@@ -13,7 +13,12 @@ def add_commands(commands):
         "workspace": ("init", "status", "doctor"),
         "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan",
                     "verify", "audit"),
-        "handoff": ("issue",),
+        "handoff": ("issue", "tx", "find-or-create", "publish", "retry-publish", "deliver"),
+        "policy": ("show", "grant", "revoke"),
+        "publish": ("branch", "retry", "scan", "status"),
+        "review": ("record", "resolve", "history", "rebuild"),
+        "delivery": ("receipt",),
+        "capability": ("list", "show", "query", "check", "rebuild", "refresh"),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
                  "design", "verify", "resume", "start", "sync", "bind", "debug", "cancel", "review", "integrate",
                  "resources", "context", "transition", "recover"),
@@ -25,17 +30,167 @@ def add_commands(commands):
                 command.add_argument("path", type=Path)
                 continue
             if group == "handoff":
-                command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                command.add_argument("--github-repo", dest="github_repo", help="GitHub 仓库（owner/repo，默认从 origin 推断）")
+                if action == "issue":
+                    command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                    command.add_argument("--workspace", type=Path)
+                    command.add_argument("--allowed-author", action="append", default=[],
+                                         help="允许信任的 Issue 评论作者（默认仅信任仓库 owner）")
+                    command.add_argument("--issue-json", type=Path, help="本地 Issue JSON 快照路径（仅离线/测试）")
+                    command.add_argument("--max-chars", type=int, default=8000, help="下一待办任务最小上下文字符预算")
+                    command.add_argument("--format", choices=("json", "text"), default="text", help="输出格式")
+                    command.add_argument("--ack", action="store_true", help="持久化登记最新评论 ID 已接收（received，不等同 completed）")
+                    command.add_argument("--actor", default="agent", help="交接确认操作者标识")
+                elif action == "tx":
+                    command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                    command.add_argument("--comment-id", help="目标评论 ID（留空则查询全部事务）")
+                    command.add_argument("--to", dest="target_state",
+                                         choices=("received", "claimed", "in_progress", "completed", "failed", "blocked"),
+                                         help="目标事务状态")
+                    command.add_argument("--actor", default="agent", help="操作者标识")
+                    command.add_argument("--lease-token", dest="lease_token", help="当前持有的交接租约令牌")
+                    command.add_argument("--lease-ttl", type=int, default=1800, help="租约有效期（秒）")
+                    command.add_argument("--candidate-commit", help="关联候选提交 SHA")
+                    command.add_argument("--delivery-id", help="关联交付 ID")
+                    command.add_argument("--message-type", help="关联消息类型")
+                    command.add_argument("--notes", default="", help="流转备注")
+                    command.add_argument("--force-recover", action="store_true", help="强制恢复中断/过期事务")
+                    command.add_argument("--simulated", action="store_true", help="隔离离线模拟事务存储")
+                elif action == "find-or-create":
+                    command.add_argument("project", help="托管项目 ID")
+                    command.add_argument("--task", dest="handoff_task", help="可选任务 ID")
+                    command.add_argument("--body-file", type=Path, help="新建 Issue 正文文件")
+                    command.add_argument("--parent-issue", type=int, help="关联前置 Issue 编号")
+                    command.add_argument("--authorized", action="store_true", help="当前会话显式授权 Issue 写入")
+                    command.add_argument("--dry-run", action="store_true", help="仅预检不创建")
+                elif action == "publish":
+                    command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                    command.add_argument("--body-file", type=Path, required=True, help="评论正文文件路径")
+                    command.add_argument("--project", dest="handoff_project", help="关联项目 ID")
+                    command.add_argument("--message-type", default="DELIVERY",
+                                         choices=("DELIVERY", "REVIEW", "CHANGE_REQUEST", "QUESTION", "DECISION"))
+                    command.add_argument("--delivery-id", help="交付 ID")
+                    command.add_argument("--candidate-commit", help="关联候选提交 SHA")
+                    command.add_argument("--idempotency-key", help="幂等键")
+                    command.add_argument("--authorized", action="store_true", help="当前会话显式授权 Issue 评论发布")
+                    command.add_argument("--dry-run", action="store_true", help="仅预检不发布")
+                    command.add_argument("--actor", default="agent", help="操作者标识")
+                elif action == "retry-publish":
+                    command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                    command.add_argument("--idempotency-key", help="指定待重试的幂等键")
+                    command.add_argument("--authorized", action="store_true", help="当前会话显式授权 Issue 重试发布")
+                    command.add_argument("--actor", default="agent", help="操作者标识")
+                elif action == "deliver":
+                    command.add_argument("project", help="托管项目 ID")
+                    command.add_argument("--issue-number", type=int, help="目标 Issue 编号（留空则按固定标题查找或创建）")
+                    command.add_argument("--task", dest="handoff_task", help="可选任务 ID")
+                    command.add_argument("--branch", help="待发布候选分支")
+                    command.add_argument("--remote", help="远端名称")
+                    command.add_argument("--analysis-file", type=Path, help="可选人工/Agent 语义分析文件")
+                    command.add_argument("--reply-to", help="回复目标评论 ID")
+                    command.add_argument("--skip-push", action="store_true", help="跳过分支推送仅发布交付评论")
+                    command.add_argument("--authorized-push", action="store_true", help="显式授权分支推送")
+                    command.add_argument("--authorized-issue", action="store_true", help="显式授权 Issue 创建/评论")
+                    command.add_argument("--dry-run", action="store_true", help="仅预检不推送与不发布")
+                    command.add_argument("--actor", default="agent", help="操作者标识")
+                continue
+            if group == "policy":
+                command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                command.add_argument("--format", choices=("json", "text"), default="json", help="输出格式")
+                if action == "grant":
+                    command.add_argument("--allow", dest="allow_actions", action="append", default=[],
+                                         help="授予受信任动作（execution/branch_publication/issue_delivery/main_integration/branch_delete）")
+                    command.add_argument("--deny", dest="deny_actions", action="append", default=[],
+                                         help="显式拒绝动作")
+                    command.add_argument("--protected-branch", dest="protected_branches", action="append", default=[],
+                                         help="追加受保护分支名称")
+                    command.add_argument("--actor", required=True, help="授权操作者标识")
+                    command.add_argument("--reason", default="", help="授权说明")
+                elif action == "revoke":
+                    command.add_argument("--action-name", dest="revoke_actions", action="append", default=[],
+                                         help="撤销的动作名称（留空表示全部撤销）")
+                    command.add_argument("--actor", required=True, help="撤销操作者标识")
+                    command.add_argument("--reason", default="", help="撤销说明")
+                continue
+            if group == "publish":
+                command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                command.add_argument("--project", dest="publish_project", help="关联项目 ID")
+                command.add_argument("--task", dest="publish_task", help="关联任务 ID")
+                command.add_argument("--format", choices=("json", "text"), default="json", help="输出格式")
+                if action == "branch":
+                    command.add_argument("--branch", help="待发布的候选分支（默认当前分支）")
+                    command.add_argument("--remote", help="远端名称（默认受信任 origin）")
+                    command.add_argument("--expected-commit", help="预期候选提交完整 SHA")
+                    command.add_argument("--frozen-source-commit", help="冻结源码提交完整 SHA")
+                    command.add_argument("--authorized", action="store_true", help="当前会话显式授权发布分支")
+                    command.add_argument("--dry-run", action="store_true", help="仅预检不执行推送")
+                    command.add_argument("--write-evidence", action="store_true", help="推送核验后持久化仓库证据回执")
+                    command.add_argument("--idempotency-key", help="幂等键")
+                    command.add_argument("--actor", default="cli", help="操作者标识")
+                elif action == "retry":
+                    command.add_argument("--authorized", action="store_true", help="当前会话显式授权重试发布")
+                    command.add_argument("--actor", default="cli", help="操作者标识")
+                elif action == "scan":
+                    command.add_argument("--branch", help="待扫描分支")
+                    command.add_argument("--base-sha", help="扫描基准提交")
+                continue
+            if group == "review":
+                command.add_argument("project")
+                command.add_argument("task")
+                command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                if action == "record":
+                    command.add_argument("--reviewer", required=True, help="审核者标识")
+                    command.add_argument("--verdict", required=True,
+                                         choices=("pass", "fail", "change_requested", "approve_with_limitations"),
+                                         help="审核结论")
+                    command.add_argument("--evidence-ref", action="append", default=[], help="绑定的证据相对路径（可重复）")
+                    command.add_argument("--limitation", action="append", default=[], help="明确保留的限制说明（可重复）")
+                    command.add_argument("--findings-json", type=Path, help="包含 findings 列表的 JSON 文件")
+                    command.add_argument("--summary", default="", help="审核摘要")
+                    command.add_argument("--review-round", type=int, help="审核轮次号")
+                    command.add_argument("--event-id", help="唯一事件 ID")
+                    command.add_argument("--allow-dirty-source", action="store_true", help="允许脏源码（仅非通过审核）")
+                elif action == "resolve":
+                    command.add_argument("--finding-id", required=True, help="待关闭缺陷 ID")
+                    command.add_argument("--status", default="resolved", choices=("resolved", "waived", "wontfix"))
+                    command.add_argument("--resolved-in-commit", help="修复提交完整 SHA")
+                    command.add_argument("--evidence-ref", action="append", default=[], help="验证证据路径（可重复）")
+                    command.add_argument("--verified-by", required=True, help="核验者标识")
+                    command.add_argument("--notes", default="", help="处理说明")
+                    command.add_argument("--event-id", help="唯一事件 ID")
+                elif action == "rebuild":
+                    command.add_argument("--check", action="store_true", help="仅检查不覆盖写入")
+                continue
+            if group == "delivery":
+                command.add_argument("project")
+                command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                command.add_argument("--task", dest="delivery_task", help="限定单个任务")
+                command.add_argument("--workspace", type=Path)
+                command.add_argument("--delivery-id", help="交付标识")
+                command.add_argument("--message-type", default="DELIVERY",
+                                     choices=("DELIVERY", "REVIEW", "CHANGE_REQUEST", "QUESTION", "DECISION"))
+                command.add_argument("--reply-to", help="回复目标评论 ID")
+                command.add_argument("--frozen-source-commit", help="冻结源码完整 SHA")
+                command.add_argument("--analysis-file", type=Path, help="可选人工/Agent 语义分析文件（UTF-8 Markdown/JSON）")
+                command.add_argument("--write", action="store_true", help="写入 evidence/delivery-receipt.json 与 .md")
+                command.add_argument("--format", choices=("json", "markdown"), default="markdown", help="输出格式")
+                continue
+            if group == "capability":
                 command.add_argument("--repo", type=Path, help="托管文档所在仓库")
                 command.add_argument("--workspace", type=Path)
-                command.add_argument("--github-repo", dest="github_repo", help="GitHub 仓库（owner/repo，默认从 origin 推断）")
-                command.add_argument("--allowed-author", action="append", default=[],
-                                     help="允许信任的 Issue 评论作者（默认仅信任仓库 owner）")
-                command.add_argument("--issue-json", type=Path, help="本地 Issue JSON 快照路径（仅离线/测试）")
-                command.add_argument("--max-chars", type=int, default=8000, help="下一待办任务最小上下文字符预算")
                 command.add_argument("--format", choices=("json", "text"), default="text", help="输出格式")
-                command.add_argument("--ack", action="store_true", help="持久化登记最新评论 ID 已处理")
-                command.add_argument("--actor", default="agent", help="交接确认操作者标识")
+                if action == "show":
+                    command.add_argument("capability_id", help="能力 ID")
+                elif action in ("list", "query"):
+                    command.add_argument("--domain", help="按领域过滤")
+                    command.add_argument("--task", dest="task_ref", help="按 project/task 过滤")
+                    command.add_argument("--readiness", help="按就绪度过滤")
+                    command.add_argument("--search", help="关键词搜索")
+                    command.add_argument("--live", action="store_true", help="忽略派生索引实时计算")
+                elif action == "refresh":
+                    command.add_argument("--task", dest="affected_tasks", action="append", default=[],
+                                         help="增量刷新的 project/task（可重复）")
                 continue
             command.add_argument("project")
             command.add_argument("--workspace", type=Path, required=action == "migrate-target")
@@ -322,8 +477,26 @@ def _discover_status(repo_path, workspace_path=None, *, write=False, rebuild=Fal
         path = Path(workspace_path).expanduser()
         if path.exists():
             runtime = _discover_runtime_status(path)
+    cap_summary = None
+    try:
+        from .core import capability_registry
+        cap_def = repo / capability_registry.CAPABILITIES_DEF_REL
+        cap_idx = repo / capability_registry.CAPABILITIES_INDEX_REL
+        if cap_def.is_file() or cap_idx.is_file():
+            if write or rebuild:
+                cap_res = capability_registry.rebuild_capability_index(repo, workspace=workspace_path, write=True)
+                cap_summary = {
+                    "written": cap_res.get("written", False),
+                    "capability_count": len(cap_res.get("capabilities", [])),
+                    "issues": cap_res.get("issues", []),
+                }
+            else:
+                cap_summary = capability_registry.check_capability_registry(repo, workspace=workspace_path)
+    except (OSError, ValueError):
+        cap_summary = None
     return {"repository": str(repo), "managed": str(managed), "projects": projects,
-            "tasks": tasks, "runtime_workspace": runtime, "aggregation": aggregation}
+            "tasks": tasks, "runtime_workspace": runtime, "aggregation": aggregation,
+            "capability_registry": cap_summary}
 
 
 def _discover_runtime_status(runtime_root):
@@ -371,27 +544,306 @@ def dispatch(args):
     from .core import storage
 
     code = 0
-    if args.command == "handoff" and args.action == "issue":
+    if args.command == "handoff":
         handoff_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
         if handoff_repo is None:
-            raise ValueError("handoff issue 需要在托管仓库内执行或显式指定 --repo")
-        from .core.handoff import recover_from_issue, render_handoff_text
-        report = recover_from_issue(
-            handoff_repo,
-            args.issue_number,
-            github_repo=args.github_repo,
-            allowed_authors=args.allowed_author or None,
-            issue_json=args.issue_json,
-            workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
-            max_context_chars=args.max_chars,
-            ack=args.ack,
+            raise ValueError("handoff 命令需要在托管仓库内执行或显式指定 --repo")
+        from .core import handoff as vl_handoff
+        if args.action == "issue":
+            report = vl_handoff.recover_from_issue(
+                handoff_repo,
+                args.issue_number,
+                github_repo=args.github_repo,
+                allowed_authors=args.allowed_author or None,
+                issue_json=args.issue_json,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                max_context_chars=args.max_chars,
+                ack=args.ack,
+                actor=args.actor,
+            )
+            if args.format == "text":
+                print(vl_handoff.render_handoff_text(report), end="")
+            else:
+                print(json.dumps(report, indent=2, ensure_ascii=False))
+            return 0 if report.get("status") != "blocked" else 3
+        if args.action == "tx":
+            if args.target_state:
+                if not args.comment_id:
+                    raise ValueError("handoff tx --to 需要指定 --comment-id")
+                cid = int(args.comment_id) if args.comment_id.isdigit() else args.comment_id
+                res = vl_handoff.transition_handoff_transaction(
+                    handoff_repo, args.issue_number, cid, args.target_state,
+                    github_repo=args.github_repo,
+                    simulated=args.simulated,
+                    actor=args.actor,
+                    lease_token=args.lease_token,
+                    lease_ttl_seconds=args.lease_ttl,
+                    candidate_commit=args.candidate_commit,
+                    delivery_id=args.delivery_id,
+                    message_type=args.message_type,
+                    notes=args.notes,
+                    force_recover=args.force_recover,
+                )
+            else:
+                res = vl_handoff.get_handoff_transactions(
+                    handoff_repo, args.issue_number,
+                    github_repo=args.github_repo,
+                    simulated=args.simulated,
+                )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0
+        if args.action == "find-or-create":
+            body_text = args.body_file.read_text(encoding="utf-8") if args.body_file else None
+            res = vl_handoff.find_or_create_delivery_issue(
+                handoff_repo, args.project,
+                task_id=args.handoff_task,
+                github_repo=args.github_repo,
+                body=body_text,
+                parent_issue=args.parent_issue,
+                authorized=True if args.authorized else None,
+                dry_run=args.dry_run,
+            )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if res.get("status") not in ("blocked", "failed") else 3
+        if args.action == "publish":
+            body_text = args.body_file.read_text(encoding="utf-8")
+            res = vl_handoff.publish_issue_comment(
+                handoff_repo, args.issue_number, body_text,
+                project_id=args.handoff_project,
+                message_type=args.message_type,
+                delivery_id=args.delivery_id,
+                candidate_commit=args.candidate_commit,
+                github_repo=args.github_repo,
+                authorized=True if args.authorized else None,
+                idempotency_key=args.idempotency_key,
+                dry_run=args.dry_run,
+                actor=args.actor,
+            )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if res.get("status") in ("published", "already_published", "dry_run", "dry_run_ok") else 3
+        if args.action == "retry-publish":
+            res = vl_handoff.retry_issue_publish(
+                handoff_repo, args.issue_number,
+                github_repo=args.github_repo,
+                idempotency_key=args.idempotency_key,
+                authorized=True if args.authorized else None,
+                actor=args.actor,
+            )
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if res.get("status") in ("published", "already_published") else 3
+        semantic = None
+        if args.analysis_file:
+            raw_txt = args.analysis_file.read_text(encoding="utf-8")
+            semantic = (
+                storage.read_doc(args.analysis_file)
+                if args.analysis_file.suffix.lower() in (".json", ".yaml", ".yml")
+                else raw_txt
+            )
+        reply_val = int(args.reply_to) if (isinstance(args.reply_to, str) and args.reply_to.isdigit()) else args.reply_to
+        res = vl_handoff.deliver_project_to_issue(
+            handoff_repo, args.project,
+            issue_number=args.issue_number,
+            task_id=args.handoff_task,
+            branch=args.branch,
+            remote=args.remote,
+            semantic_notes=semantic,
+            reply_to=reply_val,
+            publish_branch=not args.skip_push,
+            authorized_push=True if args.authorized_push else None,
+            authorized_issue=True if args.authorized_issue else None,
+            dry_run=args.dry_run,
             actor=args.actor,
         )
-        if args.format == "text":
-            print(render_handoff_text(report), end="")
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("status") in ("delivered", "published", "already_published", "dry_run", "dry_run_ok") else 3
+    if args.command == "policy":
+        policy_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
+        if policy_repo is None:
+            raise ValueError("policy 命令需要在托管仓库内执行或显式指定 --repo")
+        from .core import policy as vl_policy
+        if args.action == "show":
+            res = vl_policy.resolve_effective_policy(policy_repo)
+        elif args.action == "grant":
+            grants = {a: True for a in args.allow_actions}
+            for a in args.deny_actions:
+                grants[a] = False
+            if not grants and not args.protected_branches:
+                raise ValueError("policy grant 至少需要指定一个 --allow / --deny 或 --protected-branch")
+            vl_policy.grant_trusted_policy(
+                policy_repo, grants=grants, actor=args.actor, reason=args.reason,
+                protected_branches=args.protected_branches or None,
+            )
+            res = vl_policy.resolve_effective_policy(policy_repo)
         else:
-            print(json.dumps(report, indent=2, ensure_ascii=False))
-        return 0 if report.get("status") != "blocked" else 3
+            vl_policy.revoke_trusted_policy(
+                policy_repo, actions=args.revoke_actions or None, actor=args.actor, reason=args.reason,
+            )
+            res = vl_policy.resolve_effective_policy(policy_repo)
+        if args.format == "text":
+            print(vl_policy.format_policy_text(res), end="")
+        else:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0 if res.get("healthy", True) else 3
+    if args.command == "publish":
+        pub_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
+        if pub_repo is None:
+            raise ValueError("publish 命令需要在托管仓库内执行或显式指定 --repo")
+        from .core import publication
+        if args.action == "branch":
+            res = publication.publish_candidate_branch(
+                pub_repo,
+                project_id=args.publish_project,
+                task_id=args.publish_task,
+                branch=args.branch,
+                remote=args.remote,
+                expected_commit=args.expected_commit,
+                frozen_source_commit=args.frozen_source_commit,
+                authorized=True if args.authorized else None,
+                dry_run=args.dry_run,
+                write_evidence=args.write_evidence,
+                idempotency_key=args.idempotency_key,
+                actor=args.actor,
+            )
+        elif args.action == "retry":
+            res = publication.retry_publication(
+                pub_repo,
+                project_id=args.publish_project,
+                authorized=True if args.authorized else None,
+                actor=args.actor,
+            )
+        elif args.action == "scan":
+            res = publication.scan_publication_range(pub_repo, branch=args.branch, base_sha=args.base_sha)
+        else:
+            res = publication.load_publication_receipt(
+                pub_repo, project_id=args.publish_project, task_id=args.publish_task,
+            ) or {"status": "not_found"}
+        if args.format == "text" and isinstance(res, dict) and "status" in res:
+            print(publication.format_publication_text(res), end="")
+        else:
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+        st = res.get("status") if isinstance(res, dict) else None
+        if st in ("published", "already_published", "dry_run", "dry_run_ok", None) or res.get("clean") is True:
+            return 0
+        return 3
+    if args.command == "review":
+        rev_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd(), args.project, args.task)
+        if rev_repo is None:
+            raise ValueError("review 命令需要在托管仓库内执行或显式指定 --repo")
+        from .core import review_protocol
+        if args.action == "record":
+            findings_list = []
+            if args.findings_json:
+                raw_f = storage.read_doc(args.findings_json)
+                findings_list = raw_f if isinstance(raw_f, list) else raw_f.get("findings", [])
+            res = review_protocol.append_review_event(
+                rev_repo, args.project, args.task,
+                reviewer=args.reviewer,
+                verdict=args.verdict,
+                findings=findings_list,
+                limitations=args.limitation,
+                evidence_refs=args.evidence_ref,
+                summary=args.summary,
+                review_round=args.review_round,
+                require_clean_source=not args.allow_dirty_source,
+                event_id=args.event_id,
+            )
+        elif args.action == "resolve":
+            res = review_protocol.resolve_review_finding(
+                rev_repo, args.project, args.task,
+                finding_id=args.finding_id,
+                status=args.status,
+                resolved_in_commit=args.resolved_in_commit,
+                resolution_evidence=args.evidence_ref,
+                verified_by=args.verified_by,
+                notes=args.notes,
+                event_id=args.event_id,
+            )
+        elif args.action == "history":
+            res = review_protocol.read_review_history(rev_repo, args.project, args.task)
+        else:
+            res = review_protocol.rebuild_review_summary(rev_repo, args.project, args.task, write=not args.check)
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if res.get("consistent", True) or not args.check else 3
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "delivery":
+        del_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
+        if del_repo is None:
+            raise ValueError("delivery 命令需要在托管仓库内执行或显式指定 --repo")
+        from .core import delivery_receipt
+        semantic = None
+        if args.analysis_file:
+            raw_txt = args.analysis_file.read_text(encoding="utf-8")
+            if args.analysis_file.suffix.lower() in (".json", ".yaml", ".yml"):
+                semantic = storage.read_doc(args.analysis_file)
+            else:
+                semantic = raw_txt
+        reply_val = int(args.reply_to) if (isinstance(args.reply_to, str) and args.reply_to.isdigit()) else args.reply_to
+        kwargs = {
+            "task_id": args.delivery_task,
+            "delivery_id": args.delivery_id,
+            "message_type": args.message_type,
+            "reply_to": reply_val,
+            "workspace": args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+            "semantic_notes": semantic,
+            "frozen_source_commit": args.frozen_source_commit,
+        }
+        if args.write:
+            out = delivery_receipt.write_delivery_receipt(del_repo, args.project, **kwargs)
+            if args.format == "markdown":
+                print(out["markdown"], end="")
+            else:
+                print(json.dumps(out["receipt"], indent=2, ensure_ascii=False))
+        else:
+            rec = delivery_receipt.build_delivery_receipt(del_repo, args.project, **kwargs)
+            if args.format == "markdown":
+                print(delivery_receipt.render_delivery_markdown(rec), end="")
+            else:
+                print(json.dumps(rec, indent=2, ensure_ascii=False))
+        return 0
+    if args.command == "capability":
+        cap_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
+        if cap_repo is None:
+            raise ValueError("capability 命令需要在托管仓库内执行或显式指定 --repo")
+        ws_val = args.workspace or os.environ.get("VERILANTERN_WORKSPACE")
+        from .core import capability_registry
+        if args.action == "show":
+            res = capability_registry.query_capabilities(cap_repo, capability_id=args.capability_id, workspace=ws_val)
+            if args.format == "text":
+                print(capability_registry.format_capability_text(res), end="")
+            else:
+                print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if res.get("capabilities") else 3
+        if args.action in ("list", "query"):
+            res = capability_registry.query_capabilities(
+                cap_repo, domain=args.domain, task_ref=args.task_ref,
+                readiness=args.readiness, search=args.search,
+                use_index=not args.live, workspace=ws_val,
+            )
+            if args.format == "text":
+                print(capability_registry.format_capability_text(res), end="")
+            else:
+                print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0
+        if args.action == "check":
+            res = capability_registry.check_capability_registry(cap_repo, workspace=ws_val)
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0 if (res.get("healthy", True) and not res.get("stale")) else 3
+        if args.action == "rebuild":
+            res = capability_registry.rebuild_capability_index(cap_repo, workspace=ws_val, write=True)
+            print(json.dumps(res, indent=2, ensure_ascii=False))
+            return 0
+        affected = []
+        for item in args.affected_tasks:
+            if "/" not in item:
+                raise ValueError(f"--task 需要 project/task 格式: {item!r}")
+            p, t = item.split("/", 1)
+            affected.append((p, t))
+        res = capability_registry.refresh_capability_index(
+            cap_repo, affected_tasks=affected or None, workspace=ws_val, write=True,
+        )
+        print(json.dumps(res, indent=2, ensure_ascii=False))
+        return 0
     if args.command == "workspace":
         if args.action == "init":
             result = {"workspace": str(storage.init_workspace(args.path))}
@@ -452,7 +904,7 @@ def dispatch(args):
                 workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
                 default_requirement=args.default_require,
                 max_parallel=args.max_parallel,
-                authorized=args.authorized,
+                authorized=True if args.authorized else None,
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0 if result["valid"] else 3
@@ -545,7 +997,7 @@ def dispatch(args):
                 lease_token=args.lease_token,
                 idempotency_key=args.idempotency_key,
                 workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
-                authorized=args.authorized,
+                authorized=True if args.authorized else None,
                 refresh_derived=not args.no_refresh,
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -555,7 +1007,7 @@ def dispatch(args):
             result = recover_task(
                 managed_repo, args.project, args.task,
                 max_retries=args.max_retries, actor=args.actor,
-                authorized=args.authorized,
+                authorized=True if args.authorized else None,
                 reconcile_only=args.reconcile_only,
                 idempotency_key=args.idempotency_key,
                 workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),

@@ -459,12 +459,21 @@ def resolve_task_scope(repo, project_id: str, task_id: str, *, workspace=None, s
         *runtime_paths["implementation"],
         *runtime_paths["tests"],
     })
-    capability_id = tdoc.get("capability_id") if isinstance(tdoc.get("capability_id"), str) else None
+    capability_id = tdoc.get("capability_id") if isinstance(tdoc.get("capability_id"), str) and tdoc.get("capability_id").strip() else None
+    raw_cap_ids = tdoc.get("capability_ids")
+    cap_ids: list[str] = []
+    if capability_id:
+        cap_ids.append(capability_id.strip())
+    if isinstance(raw_cap_ids, list):
+        for cid in raw_cap_ids:
+            if isinstance(cid, str) and cid.strip() and cid.strip() not in cap_ids:
+                cap_ids.append(cid.strip())
     return {
         "schema_version": 1,
         "project_id": project_id,
         "task_id": task_id,
         "capability_id": capability_id,
+        "capability_ids": cap_ids,
         "scope_source": "task.yaml+binding.json",
         "categories": categories,
         "runtime_paths": runtime_paths,
@@ -842,7 +851,7 @@ def is_claim_expired(claim_path: Path, *, now: float | None = None) -> bool:
 def schedule_project(repo, project_id: str, *, workspace=None,
                      default_requirement: str = DEFAULT_REQUIREMENT,
                      max_parallel: int | None = None,
-                     authorized: bool = False,
+                     authorized: bool | None = None,
                      budget_status: dict | None = None,
                      now: float | None = None) -> dict:
     """构建并校验项目任务 DAG，计算 Ready/Blocked/Running/Completed、上游失效与下一批候选。"""
@@ -1092,13 +1101,17 @@ def schedule_project(repo, project_id: str, *, workspace=None,
         else:
             ready.append(tid)
 
-    # 并行候选与执行门禁（绝不绕过执行授权或真实预算账本限制）
+    # 并行候选与执行门禁（绝不绕过执行授权或真实预算账本限制；未显式传入时按仓库级受信任策略核验）
     from ..agents import budget as agent_budget
+    from . import policy as vl_policy
 
     parallel_candidates = list(ready)
     gate_blocks: list[str] = []
-    if not authorized:
-        gate_blocks.append("execution_not_authorized")
+    exec_allowed, exec_reason = vl_policy.is_action_authorized(
+        repo_path, "execution", explicit_override=authorized,
+    )
+    if not exec_allowed:
+        gate_blocks.append(exec_reason if exec_reason != "explicitly_denied" else "execution_not_authorized")
 
     effective_project_budget = budget_status
     if effective_project_budget is None:
@@ -1150,11 +1163,11 @@ def schedule_project(repo, project_id: str, *, workspace=None,
 
 def claim_task(repo, project_id: str, task_id: str, *, owner_id: str,
                ttl_seconds: int = 1800, workspace=None,
-               authorized: bool = False, budget_status: dict | None = None,
+               authorized: bool | None = None, budget_status: dict | None = None,
                allow_completed_fresh: bool = False,
                default_requirement: str = DEFAULT_REQUIREMENT,
                now: float | None = None) -> dict:
-    """并发安全的任务领取：默认未授权，持锁后实时核验预算账本与调用方预算，支持 --fresh 领取已完成任务。"""
+    """并发安全的任务领取：默认按仓库级受信任策略核验（无授权则阻断），持锁后实时核验预算账本与调用方预算，支持 --fresh 领取已完成任务。"""
     if not isinstance(owner_id, str) or not owner_id.strip():
         raise ValueError("owner_id 必须是非空文本")
     if type(ttl_seconds) is not int or ttl_seconds < 1:
@@ -1165,12 +1178,17 @@ def claim_task(repo, project_id: str, task_id: str, *, owner_id: str,
     lock_path = storage.safe_path(claims_dir, f".vl-claim-{storage._id(project_id)}.lock")
 
     from ..agents import budget as agent_budget
+    from . import policy as vl_policy
 
     with storage.file_lock_retry(lock_path):
         # 无论是否已有租约，均在锁内强制检查授权、调用方预算与实时预算账本
-        if not authorized:
-            return {"claimed": False, "duplicate_start": False, "reason": "execution_not_authorized",
-                    "gate_blocks": ["execution_not_authorized"]}
+        exec_allowed, exec_reason = vl_policy.is_action_authorized(
+            repo_path, "execution", explicit_override=authorized,
+        )
+        if not exec_allowed:
+            block_code = exec_reason if exec_reason != "explicitly_denied" else "execution_not_authorized"
+            return {"claimed": False, "duplicate_start": False, "reason": block_code,
+                    "gate_blocks": [block_code]}
         live_budget = agent_budget.check_budget(repo_path, project_id, task_id)
         for cand in (budget_status, live_budget):
             if isinstance(cand, dict) and (cand.get("exhausted") or cand.get("allowed") is False):

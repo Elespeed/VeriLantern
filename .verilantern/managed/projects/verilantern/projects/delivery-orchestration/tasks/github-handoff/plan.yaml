@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: github-handoff
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计五类消息协议、交接事务状态机、Issue 查找/创建/发布 outbox 重试与权限边界。
+- id: implementation
+  depends_on:
+  - design
+  objective: 扩展 core/handoff.py 与 task_cli.py，打通 policy/publication/delivery_receipt。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单元测试覆盖五类消息解析、事务状态流转与崩溃恢复、防重、评论零授权、Issue 创建/查找及发布失败独立重试。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实现、安全边界与证据记录。

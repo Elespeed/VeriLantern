@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: global-policy
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计候选配置与受信任授权双层隔离模型、仓库指纹绑定、防提权规则与 CLI 接口。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 core/policy.py 并接入 scheduler、lifecycle、doctor 与 policy CLI。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单元测试覆盖双层合并、仓库隔离、候选分支提权拒绝、默认不授权 main 合并及与实际门禁一致。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实现、安全边界与证据记录。

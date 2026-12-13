@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from verilantern.cli import main
-from verilantern.core import lifecycle, scheduler, storage, verification
+from verilantern.core import lifecycle, review_protocol, scheduler, storage, verification
 
 
 def _init_repo(tmp_path):
@@ -150,6 +150,73 @@ def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tm
     assert oplog["uncommitted"] == []
     assert oplog["pending_derived_refresh"] == []
     assert oplog["consistent"] is True
+
+
+def test_stage_b_review_requires_history_at_candidate_binding_and_completion(tmp_path):
+    repo = _init_repo(tmp_path)
+    storage.create_managed_project(repo, "stage-b")
+    task_dir = storage.create_managed_task(repo, "stage-b", "t1", title="阶段 B 审核")
+    storage.write_doc(task_dir / "plan.yaml", {
+        "schema_version": 1, "kind": "documentation-task-plan", "task_id": "t1",
+        "nodes": [{"id": "review", "depends_on": [], "gate": "独立审核"}],
+    })
+    _commit_all(repo)
+    lifecycle.transition_task(repo, "stage-b", "t1", "running", authorized=True)
+    result = _engine_pass_receipt(repo, "stage-b", "t1")
+    lifecycle.collect_evidence(repo, "stage-b", "t1", execution_receipt=result["receipt_path"])
+    review_protocol.append_review_event(
+        repo, "stage-b", "t1", reviewer="审核人", verdict="pass", evidence_refs=["evidence/collected.json"],
+    )
+    assert lifecycle.verify_candidate_binding(repo, "stage-b", "t1")["valid"]
+    history = task_dir / "evidence" / "review-history.jsonl"
+    original_history = history.read_bytes()
+    history.unlink()
+
+    with pytest.raises(ValueError, match="缺少权威审核日志"):
+        lifecycle.verify_candidate_binding(repo, "stage-b", "t1")
+    completion = {
+        "nodes_update": {"review": "completed"}, "acceptance": {"verdict": "pass", "gate_ids": ["review"]},
+        "remaining": [], "evidence": ["evidence/collected.json", "evidence/review.json"],
+    }
+    with pytest.raises(ValueError, match="缺少权威审核日志"):
+        lifecycle.transition_task(repo, "stage-b", "t1", "completed", **completion)
+    history.write_bytes(original_history)
+    assert lifecycle.transition_task(repo, "stage-b", "t1", "completed", **completion)["status"] == "completed"
+
+
+def test_runtime_completion_validates_local_review_history(tmp_path, monkeypatch):
+    repo = _init_repo(tmp_path)
+    project = storage.create_managed_project(repo, "stage-b")
+    task_dir = storage.create_managed_task(repo, "stage-b", "t1", title="运行时验收")
+    _commit_all(repo)
+    review_protocol.append_review_event(repo, "stage-b", "t1", reviewer="审核人", verdict="pass")
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    prompt = workspace / "prompt.md"
+    prompt.write_bytes(lifecycle.doc_bridge._prompt_path(task_dir).read_bytes())
+    linked = {"path": "result.json"}
+    storage.write_doc(task_dir / "binding.json", {
+        "runtime": {"project_id": "stage-b", "task_id": "t1"}, "runtime_result": linked,
+    })
+    monkeypatch.setattr(storage, "resolve_workspace", lambda path: path)
+    monkeypatch.setattr(storage, "task_path", lambda *args: workspace)
+    monkeypatch.setattr(lifecycle.doc_bridge, "_verified_result", lambda *args: (linked, {"managed_inputs": {}}))
+    monkeypatch.setattr(lifecycle.doc_bridge, "_effective_inputs", lambda *args: {})
+    state = {"acceptance": {"verdict": "pass", "gate_ids": ["review"]}, "evidence": ["evidence/review.json"]}
+
+    def verify():
+        lifecycle._verify_completion_gates(repo, project, "stage-b", "tasks/t1", state, None, workspace)
+
+    verify()
+    review_path = task_dir / "evidence" / "review.json"
+    review = storage.read_doc(review_path)
+    storage.write_doc(review_path, dict(review, reviewer="被替换的审核人"))
+    with pytest.raises(ValueError, match="与权威日志.*不一致"):
+        verify()
+    storage.write_doc(review_path, review)
+    (task_dir / "evidence" / "review-history.jsonl").unlink()
+    with pytest.raises(ValueError, match="缺少权威审核日志"):
+        verify()
 
 
 def test_evidence_collection_all_skipped_is_not_passed_and_report_preserves_narrative(tmp_path):

@@ -59,6 +59,12 @@ L1_SMOKE_TARGETS: tuple[str, ...] = (
     "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
     "tests/unit/test_wave.py::test_window_and_truncation",
     "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+    "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+    "tests/unit/test_publication.py::test_protected_branch",
+    "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+    "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+    "tests/unit/test_github_handoff.py::test_message_protocol",
+    "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
     "tests/integration/test_run.py::test_smoke_and_trace",
     "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression",
 )
@@ -129,15 +135,46 @@ def _probe_environment(repo_path: Path, verilator: str = "verilator", *, env: di
     }
 
 
+class GitSuppliedLedgerError(ValueError):
+    """本地运行账本路径已进入 Git 索引或 HEAD。"""
+
+    def __init__(self) -> None:
+        super().__init__("检测到受 Git 跟踪或暂存的伪造本地运行账本，拒绝采信")
+
+
+def _local_ledger_path(repo_path: Path, run_id: str) -> Path:
+    from . import lifecycle
+
+    rel = f".verilantern/local/verification-runs/{storage._id(run_id)}.json"
+    rel_cf = rel.casefold()
+    idx_rc, idx_out = lifecycle._git_run_raw(repo_path, "ls-files", "-z")
+    if idx_rc != 0:
+        raise ValueError("无法核验本地运行账本的 Git 索引状态")
+    if any(item.casefold() == rel_cf for item in idx_out.split("\0") if item):
+        raise GitSuppliedLedgerError
+    head_rc, head_out = lifecycle._git_run_raw(repo_path, "ls-tree", "-r", "-z", "--name-only", "HEAD")
+    if head_rc == 0:
+        if any(item.casefold() == rel_cf for item in head_out.split("\0") if item):
+            raise GitSuppliedLedgerError
+    elif head_rc != 128:
+        raise ValueError("无法核验本地运行账本的 Git HEAD 来源")
+    return storage.safe_path(repo_path, rel)
+
+
+def _repo_common_dir_sha256(repo_path: Path) -> str:
+    from . import policy
+    return hashlib.sha256(policy._path_identity(storage._common_dir(repo_path)).encode("utf-8")).hexdigest()
+
+
 def _record_local_run_ledger(repo_path: Path, receipt_rel: str, receipt_sha: str, receipt: dict) -> None:
     """将引擎本次受控执行摘要登记至仓库本地运行账本 `.verilantern/local/verification-runs/`。"""
-    ledger_dir = storage.safe_path(repo_path, ".verilantern/local/verification-runs")
-    ledger_dir.mkdir(parents=True, exist_ok=True)
     run_id = receipt["run_id"]
-    ledger_file = storage.safe_path(ledger_dir, f"{storage._id(run_id)}.json")
+    ledger_file = _local_ledger_path(repo_path, run_id)
+    ledger_file.parent.mkdir(parents=True, exist_ok=True)
     storage.write_doc(ledger_file, {
         "schema_version": 1,
         "run_id": run_id,
+        "repo_common_dir_sha256": _repo_common_dir_sha256(repo_path),
         "runner_kind": receipt.get("runner_kind"),
         "evidence_origin": receipt.get("evidence_origin"),
         "project_id": receipt.get("project_id"),
@@ -368,6 +405,7 @@ def execute_pytest_run(
         run_env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
         src_path = str(exec_root / "src")
         run_env["PYTHONPATH"] = src_path
+        run_env.setdefault("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
         ver_cmd, _ = _resolve_verilator_executable(verilator, run_env)
         run_env["VERILATOR"] = ver_cmd
         env_info = _probe_environment(exec_root, verilator=ver_cmd, env=run_env)
@@ -926,6 +964,7 @@ def verify_execution_receipt(
     require_passed: bool = True,
     require_isolated: bool = False,
     require_local_ledger: bool = True,
+    allowed_workflows: tuple[str, ...] | list[str] = (),
 ) -> dict:
     """严格核验 engine_executed 运行回执的本地运行账本、执行器类型、快照一致性、原始产物与测试覆盖。"""
     from . import lifecycle
@@ -971,12 +1010,18 @@ def verify_execution_receipt(
     run_id = receipt.get("run_id")
     if not isinstance(run_id, str) or not run_id.strip():
         raise ValueError("运行回执缺少有效 run_id")
-    # 本地信任边界核验：核对 .verilantern/local/verification-runs/<run_id>.json 账本，防止仓库内手工伪造 JSON 回执
-    ledger_file = storage.safe_path(repo_path, f".verilantern/local/verification-runs/{storage._id(run_id)}.json")
+    # 本地信任边界核验：核对 .verilantern/local/verification-runs/<run_id>.json 账本；
+    # 跨机器/重新 clone 缺少本地账本时，按 review_protocol.evaluate_receipt_trust 判定外部证明或降级为未验证便携声明（绝不升格为 engine_executed）。
+    from . import review_protocol
+
+    ledger_file = _local_ledger_path(repo_path, run_id)
     local_ledger_verified = False
+    local_ledger_errors: list[str] = []
     if ledger_file.is_file():
         ledger = storage.read_doc(ledger_file)
         if (ledger.get("schema_version") != 1
+                or ("repo_common_dir_sha256" in ledger
+                    and ledger["repo_common_dir_sha256"] != _repo_common_dir_sha256(repo_path))
                 or ledger.get("run_id") != run_id
                 or ledger.get("runner_kind") != runner_kind
                 or ledger.get("evidence_origin") != EVIDENCE_ORIGIN_ENGINE
@@ -990,13 +1035,9 @@ def verify_execution_receipt(
                 or ledger.get("receipt_sha256") != rec_sha
                 or ledger.get("candidate_commit") != (receipt.get("start_git") or {}).get("candidate_commit")
                 or ledger.get("source_snapshot_sha256") != (receipt.get("start_git") or {}).get("source_snapshot_sha256")):
+            local_ledger_errors.append(f"ledger_mismatch:{run_id}")
             raise ValueError(f"运行回执与本地引擎运行账本不符，拒绝伪造或篡改回执: {run_id}")
         local_ledger_verified = True
-    elif require_local_ledger:
-        raise ValueError(
-            f"缺少本地引擎运行账本记录（.verilantern/local/verification-runs/{run_id}.json），"
-            "拒绝接受未经本机注册执行器登记的自声明回执"
-        )
     cmd = receipt.get("command")
     if not isinstance(cmd, list) or not cmd or any(not isinstance(item, str) for item in cmd):
         raise ValueError("运行回执缺少有效执行命令 command")
@@ -1109,12 +1150,33 @@ def verify_execution_receipt(
                 f"受控执行回执未覆盖或未通过任务声明的全部测试文件: {coverage['missing_or_failed']}"
             )
 
+    trust_info = review_protocol.evaluate_receipt_trust(
+        repo_path,
+        resolved,
+        receipt,
+        local_ledger_verified=local_ledger_verified,
+        local_ledger_errors=local_ledger_errors,
+        artifacts_verified=True,
+        git_binding_verified=True,
+        allowed_workflows=allowed_workflows,
+    )
+    if trust_info.get("reason") == "git_supplied_ledger_rejected":
+        raise GitSuppliedLedgerError
+    if require_local_ledger and not trust_info.get("trusted_as_engine_executed"):
+        raise ValueError(
+            f"缺少本地引擎运行账本记录（.verilantern/local/verification-runs/{run_id}.json）且无有效外部证明"
+            f"（trust_level={trust_info.get('trust_level')}），拒绝接受未经本机注册执行器登记的自声明回执"
+        )
+
     return {
         "valid": True,
         "passed": passed_ok,
         "receipt_path": rec_rel,
         "receipt_sha256": rec_sha,
         "local_ledger_verified": local_ledger_verified,
+        "trust_level": trust_info.get("trust_level"),
+        "trusted_as_engine_executed": bool(trust_info.get("trusted_as_engine_executed")),
+        "portable_status": trust_info.get("portable_status"),
         "run_id": run_id,
         "runner_kind": runner_kind,
         "isolated_snapshot": bool(receipt.get("isolated_snapshot")),

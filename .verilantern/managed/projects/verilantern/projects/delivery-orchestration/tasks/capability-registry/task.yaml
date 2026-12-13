@@ -1,0 +1,31 @@
+schema_version: 1
+kind: documentation-task
+id: capability-registry
+project_id: delivery-orchestration
+title: 面向 Agent 的紧凑能力地图
+depends_on:
+- review-protocol
+prompt: prompt.md
+state: state.json
+objectives:
+- 复用 task.yaml 作用域与 resolve_task_scope，构建 .verilantern/capabilities.yaml 定义与 capabilities.json
+  派生索引
+exit_criteria:
+- 多能力对多任务、多维证据状态、check/rebuild/增量刷新、接入 status/doctor 且零无意义 Diff
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/capability-registry
+implementation_files:
+- src/verilantern/core/capability_registry.py
+interface_files:
+- src/verilantern/cli.py
+- src/verilantern/task_cli.py
+- src/verilantern/core/lifecycle.py
+- src/verilantern/core/state_aggregator.py
+test_files:
+- tests/unit/test_capability_registry.py
+shared_dependencies:
+- src/verilantern/core/scheduler.py
+- src/verilantern/core/verification.py
+- src/verilantern/core/review_protocol.py
+- src/verilantern/core/storage.py

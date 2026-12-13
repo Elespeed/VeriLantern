@@ -1,0 +1,20 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: capability-registry
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计 capabilities.yaml 与派生 capabilities.json 协议、多对多映射、多维状态推导与生命周期接入。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 core/capability_registry.py，建立仓库能力地图并接入 status/doctor/lifecycle/CLI。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单元测试覆盖多能力多任务、多维证据推导、stale/unknown 判定、check/rebuild/增量刷新、零冗余 Diff 与 doctor
+    告警。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实现、数据结构与证据记录。

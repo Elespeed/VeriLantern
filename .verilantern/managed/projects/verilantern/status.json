@@ -2,38 +2,41 @@
   "schema_version": 1,
   "project_id": "verilantern",
   "child_projects": [
+    "projects/delivery-orchestration/status.json",
     "projects/self-hosting/status.json",
     "projects/v1/status.json",
     "projects/workflow-automation/status.json"
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "6bc9b356d01504cacc38afdad5766260dae9fbb659272b34b3b16c28726f913f",
+  "source_fingerprint": "e5c675ca10e5a7bbddbd482a2d65b46c5eea7c5465212a516cf99273d6aeaaa5",
   "summary": {
-    "total_tasks": 23,
+    "total_tasks": 30,
     "direct_tasks": 0,
-    "descendant_projects": 3,
+    "descendant_projects": 4,
     "execution_counts": {
       "completed": 17,
+      "draft": 7,
       "pending_acceptance": 6
     },
     "acceptance_counts": {
       "pass": 7,
       "pending": 6,
-      "recorded_completed": 10
+      "recorded_completed": 10,
+      "unknown": 7
     },
     "integration_counts": {
       "merged": 1,
-      "unknown": 22
+      "unknown": 29
     },
     "resource_counts": {
       "preview_complete": 1,
-      "unrecorded": 22
+      "unrecorded": 29
     },
     "nodes": {
-      "total": 78,
+      "total": 107,
       "completed": 34,
-      "pending": 44,
+      "pending": 73,
       "running": 0,
       "blocked": 0,
       "stale": 0,
@@ -295,6 +298,33 @@
     ],
     "tasks": {},
     "children": {
+      "delivery-orchestration": {
+        "title": "Delivery Orchestration — 交付编排、跨会话交接与能力地图",
+        "status": "planned",
+        "healthy": true,
+        "total_tasks": 7,
+        "execution_counts": {
+          "draft": 7
+        },
+        "acceptance_counts": {
+          "unknown": 7
+        },
+        "integration_counts": {
+          "unknown": 7
+        },
+        "resource_counts": {
+          "unrecorded": 7
+        },
+        "nodes": {
+          "total": 29,
+          "completed": 0,
+          "pending": 29,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
       "self-hosting": {
         "title": "VeriLantern 自举运行时",
         "status": "pending_acceptance",

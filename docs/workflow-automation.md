@@ -20,7 +20,10 @@
 | **派生状态索引** | `<project>/status.json` | 递归汇总的四维计数、节点进度、阻塞原因、证据索引与完整性诊断 | `state_aggregator` 原子生成，删除后可从权威记录 100% 重建 |
 | **派生导航区块** | `<project>/README.md` 中 `<!-- verilantern:auto:start -->` 至 `<!-- verilantern:auto:end -->` | 确定性项目状态汇总表 | `state_aggregator` 按原始字节更新，区块外人工内容一字节不变 |
 | **派生客观报告区** | `<task>/report.md` 中 `<!-- verilantern:report-auto:start -->` 至 `<!-- verilantern:report-auto:end -->` | JUnit 测试统计、Git 基线、节点与证据哈希索引 | `lifecycle.generate_report` 维护，保留人工/Agent 语义说明 |
-| **本地运行态缓存** | `.verilantern/local/`（已纳入 `.gitignore`） | 并发领取租约、上下文缓存、操作日志 WAL、预算账本 | 引擎原子维护，不污染 Git 工作区 |
+| **权威审核日志与派生摘要** | `<task>/evidence/review-history.jsonl` → `evidence/review.json` | 唯一权威审核事件流与确定性派生最新审核结论 | `review_protocol` 原子追加并重建，历史缺失标 `unknown` |
+| **权威能力定义与派生索引** | `.verilantern/capabilities.yaml` → `.verilantern/capabilities.json` | 面向 Agent 的紧凑能力地图语义与多维证据派生视图 | `capability_registry` 复用 `resolve_task_scope` 自动重建，零无意义 Diff |
+| **仓库级策略（候选 vs 受信任）** | `.verilantern/policy.yaml`（候选）与 `.verilantern/local/policy.json`（受信任） | 非特权默认配置与按仓库指纹隔离的受信任本地授权 | `core/policy.py` 合并并拦截候选分支提权，`force_push` 永久禁用 |
+| **本地运行态缓存** | `.verilantern/local/`（已纳入 `.gitignore`） | 并发领取租约、上下文缓存、操作日志 WAL、预算账本、受信任策略、运行账本、发布与交接 outbox | 引擎原子维护，不污染 Git 工作区 |
 
 ## 3. 五大核心模块总览
 
@@ -43,10 +46,14 @@
    - 测试回执（`collect_evidence`）与独立审核回执（`record_review_receipt`）均绑定 `candidate_commit`、`candidate_tree`、`source_snapshot_sha256` 与 `source_clean`；区分 `engine_executed`（由 `core/verification.py` 复用 `runner._execute`/`runner.run_target` 生成，绑定起止源码快照、命令、环境、退出码、运行 ID 与原始产物哈希，本地信任边界 `local_engine_controlled_process`）与 `imported_unverified`（外部导入报告可保留但不可冒充引擎执行证据）。允许冻结候选源码后仅补充明确允许的交付记录（`evidence/**`、`report.md`、`state.json`、`status.json`、`README.md`），拒绝脏工作树、执行期间源码漂移、审核后源码漂移、伪造版本绑定及仅凭旧提交祖先关系认定验收或集成；历史旧格式回执保持只读兼容且不伪造缺失哈希。
    - 任务源码作用域映射由 `task.yaml`（`implementation_files`、`interface_files`、`test_files`、`shared_dependencies`、`protected_files`、可选 `capability_id`）与 `binding.json` 统一声明，并经 `scheduler.resolve_task_scope` 暴露供阶段 B `capability-registry` 直接复用，避免重复登记路径。
    - 每次合法状态变更均在操作日志（`oplog`）记录 `started` / `committed` / `derived_refreshed`（或失败状态），支持 `reconcile_task`（`task recover --reconcile-only`）补齐中断的祖先刷新、`idempotency_key` 幂等防重与租约过期异常退出恢复，并由 `doctor` 统一检出日志与派生状态不一致。
-6. **分层回归、自举门禁与跨会话 Issue 交接（`src/verilantern/core/verification.py`、`src/verilantern/core/handoff.py`）**
-   - 复用既有 pytest / Verilator 运行入口提供 L1 smoke（轻量核心旧功能冒烟）、L2 targeted（单任务 `test_files` 针对性回归）与 L3 full（交付前双环境全量回归），所有层级均产出 `engine_executed` 受控执行回执，并明确记录缺失环境（如 `UVM_HOME`/Verilator）导致的跳过原因，绝不把 skip 当 pass。
-   - `project audit` 执行工程自举门禁，一次性核验真实项目全部任务的聚合健康度、调度无失效/无漂移、不可变快照与 `engine_executed` 证据链、非空源码作用域、操作日志一致性与历史 `pending_acceptance` 只读保护。
-   - `handoff issue <N>` 提供最小可行的人工触发跨会话恢复入口（无后台轮询、无 Webhook）：读取 GitHub Issue 正文与评论，核验消息来源、分支、完整候选 SHA、本地工作树与已处理评论 ID（持久化于 `.verilantern/local/handoff/`），跳过已完成且仍有效的任务并仅对首个待办任务构建最小上下文；明确声明 Issue 评论绝不自动授予任何执行或 Git 推送/合并授权。
+6. **分层回归、自举门禁与阶段 B 交付编排（`verification.py`、`policy.py`、`publication.py`、`review_protocol.py`、`delivery_receipt.py`、`handoff.py`、`capability_registry.py`）**
+   - 复用既有 pytest / Verilator 运行入口提供 L1 smoke、L2 targeted 与 L3 full 受控执行回执，明确记录缺失环境（如 `UVM_HOME`/Verilator）导致的跳过原因，绝不把 skip 当 pass；`project audit` 一次性核验全项目聚合健康度、调度、快照绑定、证据链、作用域、oplog 与历史 `pending_acceptance` 只读保护。
+   - **仓库级统一策略（`core/policy.py`）**：严格隔离候选配置（`.verilantern/policy.yaml`）与受信任本地授权（`.verilantern/local/policy.json`，绑定仓库身份指纹）；候选分支不可自行扩大权限，`main_integration` 默认关闭，`force_push` 永久禁用；与 `scheduler`/`lifecycle`/`publication`/`handoff`/`doctor` 门禁一致。
+   - **安全分支发布（`core/publication.py`）**：非强制推送候选开发分支，禁止推送受保护分支与 `force_push`，核验完整远端 SHA、远端分叉冲突、敏感信息与发布范围，持久化发布回执并支持独立安全重试。
+   - **审核事件协议与跨机器证据信任等级（`core/review_protocol.py`）**：`evidence/review-history.jsonl` 为唯一权威事件流并确定性派生 `evidence/review.json`；针对跨机器/重新 clone 本地运行账本缺失场景，明确区分 `local_ledger_verified`、`external_attestation_verified`、`unverified_portable_claim`、`imported_unverified` 与 `tampered`，绝不将未验证便携 JSON 升格为已核验 `engine_executed`。
+   - **确定性交付回执（`core/delivery_receipt.py`）**：由 Python 从任务状态、受控测试回执、审核协议、发布回执与预算账本自动生成紧凑 JSON 与 Markdown/YAML 协议块，客观事实与人工/Agent 语义分析隔离，未知用量记 `unknown`，跳过与通过严格分离。
+   - **GitHub Issue 事务交接（`core/handoff.py`）**：保持纯人工触发（无后台轮询、无 Webhook、无自动唤醒），支持固定标题 `[VL][DELIVERY] <project>[/<task>]` 查找/创建/发布、五类消息（`DELIVERY`/`REVIEW`/`CHANGE_REQUEST`/`QUESTION`/`DECISION`）解析、`received`/`claimed`/`in_progress`/`completed`/`failed`/`blocked` 事务状态机恢复及 Push 成功而 Issue 发布失败后的独立 outbox 重试；Issue 评论绝不授予操作权限。
+   - **面向 Agent 的能力地图（`core/capability_registry.py`）**：复用 `task.yaml` 的 `capability_id`/`capability_ids` 与 `scheduler.resolve_task_scope` 支持多能力对多任务，按源码、接口、测试覆盖、版本绑定、环境、审核、集成与新鲜度推导多维状态，支持查询/`check`/`rebuild`/增量刷新并接入 `status`/`doctor`/`lifecycle`，重复运行零无意义 Diff。
 5. **Agent 用量与预算管理（`src/verilantern/agents/budget.py`、`src/verilantern/agents/router.py`）**
    - 完全与模型供应商解耦，源码不硬编码任何模型名称或价格；通过 `BackendCapabilities` 适配器适配不同后端能力。
    - 记录模型调用次数、Token 用量、耗时、重试次数与可选实际费用；无法获取真实用量时显式标记 `"unknown"`，混合场景标记 `"partial"`，绝不伪造精确统计。
@@ -90,9 +97,20 @@ verilantern project verify subproj --repo . --tier l2 --task task-a --require-cl
 verilantern project verify subproj --repo . --tier l3 --require-clean-source
 verilantern project audit subproj --repo .
 
-# 9. 跨会话人工触发 Issue 交接恢复（无后台轮询，不将评论视作自动授权）
-verilantern handoff issue 1 --repo . --format text
-verilantern handoff issue 1 --repo . --ack --actor agent-1
+# 9. 跨会话人工触发 Issue 交接、策略、分支发布、审核协议、交付回执与能力地图
+verilantern policy show --repo . --format text
+verilantern policy grant --repo . --allow execution --allow branch_publication --allow issue_delivery --actor lead
+verilantern publish branch --repo . --project subproj --write-evidence
+verilantern review record subproj task-a --repo . --reviewer rev-1 --verdict pass --evidence-ref evidence/collected.json
+verilantern delivery receipt subproj --repo . --write --format markdown
+verilantern handoff issue 2 --repo . --format text
+verilantern handoff issue 2 --repo . --ack --actor agent-1
+verilantern handoff tx 2 --repo . --comment-id 12345 --to claimed --actor agent-1
+verilantern handoff deliver subproj --repo . --issue-number 2
+verilantern handoff retry-publish 2 --repo .
+verilantern capability list --repo . --format text
+verilantern capability check --repo .
+verilantern capability rebuild --repo .
 ```
 
 ## 5. 历史工程迁移方案

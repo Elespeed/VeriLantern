@@ -1,0 +1,31 @@
+schema_version: 1
+kind: documentation-task
+id: github-handoff
+project_id: delivery-orchestration
+title: GitHub Issue 交接事务协议与发布重试
+depends_on:
+- global-policy
+- branch-publication
+- delivery-receipt
+prompt: prompt.md
+state: state.json
+objectives:
+- 扩展手工触发 handoff issue CLI 与协议，支持 Issue 创建/查找/发布、五类消息解析与交接事务状态机
+exit_criteria:
+- received/claimed/in_progress/completed/failed 事务可恢复、防重、评论不授权限且 push/issue 失败可独立重试
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/github-handoff
+implementation_files:
+- src/verilantern/core/handoff.py
+interface_files:
+- src/verilantern/task_cli.py
+- skills/verilantern/SKILL.md
+test_files:
+- tests/unit/test_handoff.py
+- tests/unit/test_github_handoff.py
+shared_dependencies:
+- src/verilantern/core/policy.py
+- src/verilantern/core/publication.py
+- src/verilantern/core/delivery_receipt.py
+- src/verilantern/core/storage.py

@@ -22,8 +22,10 @@ REPORT_AUTO_END = "<!-- verilantern:report-auto:end -->"
 
 _MANAGED_PROJECT_PREFIX = r"\.verilantern/managed/projects/[^/]+(?:/projects/[^/]+)*"
 _DELIVERY_PROJECT_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/(?:status\.json|README\.md)$")
+_DELIVERY_PROJECT_EVIDENCE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/evidence/(?!\.git(?:/|$)).+$")
 _DELIVERY_TASK_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/(?:report\.md|state\.json)$")
 _DELIVERY_EVIDENCE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/evidence/(?!\.git(?:/|$)).+$")
+_DELIVERY_CAPABILITIES_INDEX_RE = re.compile(r"^\.verilantern/capabilities\.json$")
 _EPHEMERAL_ENGINE_RE = re.compile(
     r"^\.verilantern/(?:local/.+|managed/(?:.+/)?\.vl-atomic-[^/]+|(?:.+/)?\.vl-[^/]+\.lock)$"
 )
@@ -241,8 +243,10 @@ def is_allowed_delivery_record_path(rel_path: str) -> bool:
         return False
     return bool(
         _DELIVERY_PROJECT_FILE_RE.match(norm)
+        or _DELIVERY_PROJECT_EVIDENCE_RE.match(norm)
         or _DELIVERY_TASK_FILE_RE.match(norm)
         or _DELIVERY_EVIDENCE_RE.match(norm)
+        or _DELIVERY_CAPABILITIES_INDEX_RE.match(norm)
     )
 
 
@@ -574,22 +578,26 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
     """将独立审核回执与所核验的证据文件及不可变候选源码快照绑定落盘至 evidence/review.json。"""
     if not isinstance(reviewer, str) or not reviewer.strip():
         raise ValueError("reviewer 必须是非空标识")
-    if verdict not in {"approve", "reject", "unknown"}:
+    if verdict not in {"approve", "pass", "approve_with_limitations", "reject", "fail", "change_requested", "unknown"}:
         raise ValueError(f"无效独立审核结论: {verdict!r}")
     if not evidence_refs:
         raise ValueError("独立审核回执必须绑定至少一项已存在的证据文件")
     for item in findings:
         if not isinstance(item, dict) or item.get("severity") not in {"blocking", "major", "minor", "info"}:
             raise ValueError("审核 finding 格式或 severity 无效")
-    if verdict == "approve" and any(item["severity"] in {"blocking", "major"} for item in findings):
-        raise ValueError("存在 blocking/major 审核问题时不得签署 approve")
+    approved_verdicts = {"approve", "pass", "approve_with_limitations"}
+    if verdict in approved_verdicts and any(
+        item["severity"] in {"blocking", "major"} and item.get("status", "open") == "open"
+        for item in findings
+    ):
+        raise ValueError("存在未解决的 blocking/major 审核问题时不得签署 approve")
 
     repo_path = Path(repo).expanduser().resolve(strict=True)
     project_dir = storage.managed_project_dir(repo_path, project_id)
     task_dir = storage.safe_path(project_dir, f"tasks/{storage._id(task_id)}")
 
     git_info = _git_info(repo_path)
-    if verdict == "approve" and require_clean_source:
+    if verdict in approved_verdicts and require_clean_source:
         if not git_info.get("candidate_commit") or not git_info.get("source_snapshot_sha256"):
             raise ValueError("当前仓库缺少已提交的不可变候选源码版本（HEAD 不存在），禁止签署 approve 审核回执")
         if not git_info.get("source_clean"):
@@ -604,8 +612,8 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
             raise ValueError(f"独立审核引用的证据文件不存在: {rel}")
         hashed_refs[rel] = _sha_file(target)
 
-    # 若绑定了 evidence/collected.json 且为 approve，按与 verify_candidate_binding 一致的规则校验快照与纯交付演化链
-    if verdict == "approve" and require_clean_source and "evidence/collected.json" in hashed_refs:
+    # 若绑定了 evidence/collected.json 且为批准结论，按与 verify_candidate_binding 一致的规则校验快照与纯交付演化链
+    if verdict in approved_verdicts and require_clean_source and "evidence/collected.json" in hashed_refs:
         collected_doc = storage.read_doc(storage.safe_path(task_dir, "evidence/collected.json"))
         col_git = collected_doc.get("git") if isinstance(collected_doc.get("git"), dict) else None
         if not col_git or col_git.get("source_clean") is not True:
@@ -645,6 +653,48 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
     return receipt
 
 
+def _validate_review_doc_and_history(repo_path, project_id, task_id, task_dir, review_doc):
+    from . import review_protocol
+
+    history_path = storage.safe_path(task_dir, "evidence/review-history.jsonl")
+    findings = review_doc.get("findings", [])
+    if not isinstance(findings, list) or any(not isinstance(item, dict) for item in findings):
+        raise ValueError("独立审核回执的 findings 必须为对象列表")
+    verdict = review_doc.get("verdict")
+    has_history = history_path.is_file()
+    state_requires_stage_b = False
+    state_file = storage.safe_path(task_dir, "state.json")
+    if state_file.is_file():
+        try:
+            sdoc = storage.read_doc(state_file)
+            state_requires_stage_b = sdoc.get("review_protocol") == review_protocol.REVIEW_HISTORY_PROTOCOL
+        except (OSError, ValueError):
+            state_requires_stage_b = False
+    stage_b = (state_requires_stage_b
+               or review_doc.get("protocol") == review_protocol.REVIEW_HISTORY_PROTOCOL
+               or "authoritative_source" in review_doc or "history_status" in review_doc
+               or verdict in ("pass", "approve_with_limitations")
+               or any(item.get("status", "open") != "open" for item in findings))
+    history_required = stage_b or history_path.exists()
+    if history_required:
+        if not has_history:
+            raise ValueError("缺少权威审核日志 evidence/review-history.jsonl，禁止接受脱节的 Stage B review.json")
+        rebuilt = review_protocol.rebuild_review_summary(repo_path, project_id, task_id, write=False)
+        if rebuilt.get("consistent") is not True or rebuilt.get("summary") != review_doc:
+            raise ValueError("派生审核回执 evidence/review.json 与权威日志 evidence/review-history.jsonl 不一致，请重新派生后再验收")
+
+    approved = ("approve", "pass", "approve_with_limitations") if history_required else ("approve",)
+    if (review_doc.get("schema_version") != 1
+            or review_doc.get("task_id") != task_dir.name
+            or verdict not in approved
+            or not isinstance(review_doc.get("reviewer"), str)
+            or not review_doc["reviewer"].strip()):
+        raise ValueError("独立审核回执无效或结论非批准状态")
+    if any(item.get("severity") in {"blocking", "major"}
+           and (not history_required or item.get("status") == "open") for item in findings):
+        raise ValueError("独立审核回执包含未解决的 blocking/major 问题")
+
+
 def verify_candidate_binding(repo, project_id: str, task_id: str, *,
                              target_commit: str | None = None,
                              require_clean_worktree: bool = True,
@@ -667,15 +717,7 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
     collected = storage.parse_doc_bytes(col_raw, ".json", str(collected_path))
     review_doc = storage.read_doc(review_path)
 
-    # 统一核验独立审核回执本身的结论与无 blocking/major 问题（F11）
-    if (review_doc.get("schema_version") != 1
-            or review_doc.get("task_id") != task_dir.name
-            or review_doc.get("verdict") != "approve"
-            or not isinstance(review_doc.get("reviewer"), str)
-            or not review_doc["reviewer"].strip()):
-        raise ValueError("独立审核回执无效或结论非 approve")
-    if any(isinstance(f, dict) and f.get("severity") in {"blocking", "major"} for f in review_doc.get("findings", [])):
-        raise ValueError("独立审核回执包含未解决的 blocking/major 问题")
+    _validate_review_doc_and_history(repo_path, project_id, task_id, task_dir, review_doc)
 
     col_git = collected.get("git")
     rev_git = review_doc.get("git")
@@ -962,6 +1004,21 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
             verified_via_runtime = True
 
     collected_path = storage.safe_path(task_dir, "evidence/collected.json")
+    review_path = storage.safe_path(task_dir, "evidence/review.json")
+    history_path = storage.safe_path(task_dir, "evidence/review-history.jsonl")
+    state_evidence = state.get("evidence") if isinstance(state.get("evidence"), list) else []
+    stage_b_review_required = (
+        state.get("review_protocol") == "review_history_v1"
+        or any(item in ("evidence/review.json", "evidence/review-history.jsonl") for item in state_evidence)
+    )
+    if verified_via_runtime and (review_path.exists() or history_path.exists() or stage_b_review_required):
+        if not review_path.is_file():
+            raise ValueError("缺少可核查的独立审核回执 evidence/review.json")
+        if stage_b_review_required and not history_path.is_file():
+            raise ValueError("缺少权威审核日志 evidence/review-history.jsonl，禁止绕过 Stage B 审核门禁")
+        _validate_review_doc_and_history(
+            repo_path, project_id, task_dir.name, task_dir, storage.read_doc(review_path),
+        )
     if not verified_via_runtime:
         if not collected_path.is_file():
             raise ValueError("缺少结构化测试/证据收集回执 evidence/collected.json（请先通过 collect_evidence 收集真实测试结果）")
@@ -979,27 +1036,8 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
                 "禁止仅凭外部导入报告标记 completed"
             )
 
-        review_path = storage.safe_path(task_dir, "evidence/review.json")
         if not review_path.is_file():
             raise ValueError("缺少可核查的独立审核回执 evidence/review.json（请先通过 record_review_receipt 或绑定运行时验收）")
-        review_doc = storage.read_doc(review_path)
-        if (review_doc.get("schema_version") != 1
-                or review_doc.get("task_id") != task_dir.name
-                or review_doc.get("verdict") != "approve"
-                or not isinstance(review_doc.get("reviewer"), str)
-                or not review_doc["reviewer"].strip()):
-            raise ValueError("独立审核回执无效或结论非 approve")
-        if any(isinstance(f, dict) and f.get("severity") in {"blocking", "major"} for f in review_doc.get("findings", [])):
-            raise ValueError("独立审核回执包含未解决的 blocking/major 问题")
-        ev_hashes = review_doc.get("evidence_sha256")
-        if not isinstance(ev_hashes, dict) or not ev_hashes:
-            raise ValueError("独立审核回执缺少证据文件哈希绑定")
-        if "evidence/collected.json" not in ev_hashes:
-            raise ValueError("独立审核回执必须显式绑定当次测试回执 evidence/collected.json 的哈希")
-        for rel, expected_sha in ev_hashes.items():
-            ref_file = storage.safe_path(task_dir, rel)
-            if not ref_file.is_file() or _sha_file(ref_file) != expected_sha:
-                raise ValueError(f"独立审核回执绑定的证据已变化或缺失: {rel}")
 
         # 严格校验不可变候选源码版本绑定，防止脏工作树、伪造版本绑定与审核后源码漂移
         verify_candidate_binding(repo_path, project_id, task_dir.name, target_commit=None, allow_legacy=False)
@@ -1132,8 +1170,8 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
                     lease_epoch: int | None = None,
                     idempotency_key: str | None = None,
                     workspace=None,
-                    authorized: bool = False,
-                    authorized_integration: bool = False,
+                    authorized: bool | None = None,
+                    authorized_integration: bool | None = None,
                     refresh_derived: bool = True,
                     update_readme: bool = True,
                     allow_same_status: bool = False) -> dict:
@@ -1220,10 +1258,14 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
                     f"任务正在由 {recorded_lease.get('owner_id')} 持有租约执行，未获取新租约的 {actor} 禁止覆盖状态"
                 )
 
-            # 进入 running 时强制检查执行授权与预算账本
+            # 进入 running 时强制检查执行授权（支持仓库级受信任策略）与预算账本
+            from . import policy as vl_policy
             if target_status == "running" and current_status != "running":
-                if not authorized:
-                    raise ValueError("进入 running 状态需要显式执行授权（authorized=True）")
+                exec_allowed, exec_reason = vl_policy.is_action_authorized(
+                    repo_path, "execution", explicit_override=authorized,
+                )
+                if not exec_allowed:
+                    raise ValueError(f"进入 running 状态需要显式执行授权（{exec_reason}）")
                 bstat = agent_budget.check_budget(repo_path, project_id, task_id)
                 if not bstat["allowed"]:
                     raise ValueError(f"预算门禁阻止任务进入 running: {bstat['reason']}")
@@ -1267,8 +1309,11 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
                 if not isinstance(integration, dict) or not isinstance(integration.get("status"), str):
                     raise ValueError("integration 必须是包含 status 字符串的对象")
                 if integration["status"] == "merged":
-                    if not authorized_integration:
-                        raise ValueError("标记 integration=merged 需要显式 authorized_integration=True，禁止绕过 Git 集成门禁")
+                    int_allowed, int_reason = vl_policy.is_action_authorized(
+                        repo_path, "main_integration", explicit_override=authorized_integration,
+                    )
+                    if not int_allowed:
+                        raise ValueError(f"标记 integration=merged 需要显式主干集成授权（authorized_integration=True / {int_reason}），禁止绕过 Git 集成门禁")
                     if target_status != "completed" or (updated.get("acceptance") or {}).get("verdict") != "pass":
                         raise ValueError("仅允许对已完成且验收通过的任务登记 merged 集成状态")
                     _verify_git_integration(repo_path, project_id, task_id, task_dir, integration, workspace=ws)
@@ -1406,6 +1451,17 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
                 **({} if refresh_ok else {"error": "ancestor_refresh_unhealthy_or_stale"}),
             })
         except OSError:
+            pass
+        # 若仓库启用了能力地图（.verilantern/capabilities.yaml 或 capabilities.json），增量刷新派生能力索引
+        try:
+            from . import capability_registry
+            cap_def = storage.safe_path(repo_path, capability_registry.CAPABILITIES_DEF_REL)
+            cap_idx = storage.safe_path(repo_path, capability_registry.CAPABILITIES_INDEX_REL)
+            if cap_def.is_file() or cap_idx.is_file():
+                capability_registry.refresh_capability_index(
+                    repo_path, affected_tasks=[(project_id, task_id)], workspace=ws, write=True,
+                )
+        except (OSError, ValueError):
             pass
 
     out = {
@@ -1836,7 +1892,7 @@ def reconcile_task(repo, project_id: str, task_id: str, *,
 
 def recover_task(repo, project_id: str, task_id: str, *,
                  max_retries: int = 3,
-                 authorized: bool = False,
+                 authorized: bool | None = None,
                  force_interrupt_recovery: bool = False,
                  reconcile_only: bool = False,
                  idempotency_key: str | None = None,
@@ -1847,11 +1903,16 @@ def recover_task(repo, project_id: str, task_id: str, *,
     """支持中断恢复（含租约过期/异常残留 running 恢复）、失败重试上限、失效节点局部重跑及派生对账。"""
     if type(max_retries) is not int or max_retries < 0:
         raise ValueError("max_retries 必须是非负整数")
-    if not authorized and not reconcile_only:
-        raise ValueError("恢复任务执行需要显式授权（authorized=True）")
 
     repo_path = Path(repo).expanduser().resolve(strict=True)
     ws = Path(workspace).expanduser().resolve() if workspace else None
+    if not reconcile_only:
+        from . import policy as vl_policy
+        exec_allowed, exec_reason = vl_policy.is_action_authorized(
+            repo_path, "execution", explicit_override=authorized,
+        )
+        if not exec_allowed:
+            raise ValueError(f"恢复任务执行需要显式执行授权（{exec_reason}）")
     if reconcile_only:
         rec = reconcile_task(repo_path, project_id, task_id, workspace=ws, actor=actor, update_readme=update_readme)
         return {
@@ -2114,6 +2175,17 @@ def recover_task(repo, project_id: str, task_id: str, *,
                 **({} if refresh_ok else {"error": "ancestor_refresh_unhealthy_or_stale"}),
             })
         except OSError:
+            pass
+        # 若仓库启用了能力地图（.verilantern/capabilities.yaml 或 capabilities.json），增量刷新派生能力索引
+        try:
+            from . import capability_registry
+            cap_def = storage.safe_path(repo_path, capability_registry.CAPABILITIES_DEF_REL)
+            cap_idx = storage.safe_path(repo_path, capability_registry.CAPABILITIES_INDEX_REL)
+            if cap_def.is_file() or cap_idx.is_file():
+                capability_registry.refresh_capability_index(
+                    repo_path, affected_tasks=[(project_id, task_id)], workspace=ws, write=True,
+                )
+        except (OSError, ValueError):
             pass
 
     out = {

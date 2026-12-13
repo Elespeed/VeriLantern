@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: branch-publication
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计非强制候选分支发布协议、敏感信息与范围预检、远端冲突判定及可重试发布回执。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 core/publication.py 并接入 CLI 与交付元数据白名单。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单元测试覆盖真实本地裸远端推送、重复幂等、远端分叉冲突拦截、敏感信息拦截、受保护分支禁止与重试语义。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实现、边界条件与证据记录。

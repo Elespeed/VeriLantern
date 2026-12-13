@@ -1,0 +1,141 @@
+schema_version: 1
+capabilities:
+- id: workflow-automation/state-aggregation
+  title: 状态聚合与自动索引
+  domain: core
+  summary: 递归聚合多层级 Project/Task 四维状态，维护派生 status.json 与 README 自动区。
+  entry_points:
+  - verilantern status
+  - verilantern project sync
+  - verilantern.core.state_aggregator
+- id: workflow-automation/dependency-scheduler
+  title: 依赖管理与确定性调度
+  domain: core
+  summary: 校验 Task/Node DAG、计算版本指纹与传递失效、提供令牌化并发领取租约。
+  entry_points:
+  - verilantern project schedule
+  - verilantern.core.scheduler
+  depends_on:
+  - workflow-automation/state-aggregation
+- id: workflow-automation/context-builder
+  title: Agent 上下文自动构建
+  domain: core
+  summary: 按需收集并脱敏任务最小安全上下文，强制保护不可裁剪约束并按指纹缓存。
+  entry_points:
+  - verilantern task context
+  - verilantern.core.context_builder
+  depends_on:
+  - workflow-automation/dependency-scheduler
+- id: workflow-automation/lifecycle-automation
+  title: 生命周期自动化与受控验证
+  domain: core
+  summary: 集中式状态机、不可变快照绑定、操作日志 WAL、恢复对账与分层回归门禁。
+  entry_points:
+  - verilantern task transition
+  - verilantern task recover
+  - verilantern project verify
+  - verilantern project audit
+  - verilantern.core.lifecycle
+  - verilantern.core.verification
+  depends_on:
+  - workflow-automation/dependency-scheduler
+- id: workflow-automation/agent-budget
+  title: Agent 用量与预算管理
+  domain: core
+  summary: 与模型供应商解耦的调用/Token/耗时/费用记录与预算门禁，未知用量显式记 unknown。
+  entry_points:
+  - verilantern project budget
+  - verilantern.agents.budget
+  depends_on:
+  - workflow-automation/state-aggregation
+- id: workflow-automation/automation-acceptance
+  title: 工作流自动化自举验收
+  domain: core
+  summary: 阶段 A 双环境 L1/L2/L3 回归、自举门禁与跨会话只读恢复验收。
+  entry_points:
+  - verilantern project audit
+  depends_on:
+  - workflow-automation/lifecycle-automation
+  - workflow-automation/context-builder
+  - workflow-automation/agent-budget
+- id: delivery-orchestration/global-policy
+  title: 仓库级统一策略与授权隔离
+  domain: delivery
+  summary: 候选配置与受信任本地授权双层隔离、按仓库指纹绑定、禁止候选分支提权与 force push。
+  entry_points:
+  - verilantern policy show
+  - verilantern policy grant
+  - verilantern policy revoke
+  - verilantern.core.policy
+- id: delivery-orchestration/branch-publication
+  title: 安全候选分支发布与回执
+  domain: delivery
+  summary: 非强制候选分支推送、远端完整 SHA 与分叉冲突核验、敏感信息扫描及独立重试回执。
+  entry_points:
+  - verilantern publish branch
+  - verilantern publish retry
+  - verilantern.core.publication
+  depends_on:
+  - delivery-orchestration/global-policy
+- id: delivery-orchestration/review-protocol
+  title: 审核事件协议与跨机器证据信任等级
+  domain: delivery
+  summary: 以 review-history.jsonl 为唯一权威派生 review.json，区分本地账本/外部证明/未验证便携声明信任等级。
+  entry_points:
+  - verilantern review record
+  - verilantern review resolve
+  - verilantern review history
+  - verilantern.core.review_protocol
+  depends_on:
+  - delivery-orchestration/global-policy
+  - workflow-automation/lifecycle-automation
+- id: delivery-orchestration/delivery-receipt
+  title: 确定性结构化交付回执
+  domain: delivery
+  summary: Python 自动汇总状态、受控测试（通过与跳过分离）、审核、发布与预算客观事实生成交付协议正文。
+  entry_points:
+  - verilantern delivery receipt
+  - verilantern.core.delivery_receipt
+  depends_on:
+  - delivery-orchestration/branch-publication
+  - delivery-orchestration/review-protocol
+- id: delivery-orchestration/github-handoff
+  title: GitHub Issue 交接事务协议
+  domain: delivery
+  summary: 人工触发 Issue 创建/查找/发布、五类结构化消息解析、交接事务状态机恢复与独立发布重试。
+  entry_points:
+  - verilantern handoff issue
+  - verilantern handoff publish
+  - verilantern handoff tx
+  - verilantern.core.handoff
+  depends_on:
+  - delivery-orchestration/global-policy
+  - delivery-orchestration/branch-publication
+  - delivery-orchestration/delivery-receipt
+- id: delivery-orchestration/capability-registry
+  title: 面向 Agent 的紧凑能力地图
+  domain: core
+  summary: 复用 task.yaml 作用域与多维证据状态生成零冗余 Diff 能力地图，接入 status/doctor/lifecycle。
+  entry_points:
+  - verilantern capability list
+  - verilantern capability query
+  - verilantern capability check
+  - verilantern capability rebuild
+  - verilantern.core.capability_registry
+  depends_on:
+  - workflow-automation/dependency-scheduler
+  - delivery-orchestration/review-protocol
+- id: delivery-orchestration/delivery-acceptance
+  title: 阶段 B 真实自举验收与跨会话试点
+  domain: delivery
+  summary: 阶段 B 全能力双环境回归、最终候选版本新会话端到端闭环试点与异常边界实测。
+  entry_points:
+  - verilantern project verify
+  - verilantern project audit
+  depends_on:
+  - delivery-orchestration/global-policy
+  - delivery-orchestration/branch-publication
+  - delivery-orchestration/review-protocol
+  - delivery-orchestration/delivery-receipt
+  - delivery-orchestration/github-handoff
+  - delivery-orchestration/capability-registry

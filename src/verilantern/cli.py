@@ -88,6 +88,7 @@ def main() -> int:
                 if (candidate / ".verilantern" / "managed.yaml").is_file():
                     from .core.lifecycle import inspect_oplog
                     from .core.state_aggregator import aggregate_repository
+                    from .core import capability_registry, policy as vl_policy
                     from .task_cli import _discover_status
                     ws_env = os.environ.get("VERILANTERN_WORKSPACE")
                     status = _discover_status(candidate, ws_env)
@@ -96,6 +97,15 @@ def main() -> int:
                     stale_derived = sorted({
                         pid for root in agg["roots"] for pid in root.get("stale_derived_projects", [])
                     })
+                    policy_state = vl_policy.resolve_effective_policy(candidate)
+                    policy_violations = list(policy_state.get("violations") or [])
+                    cap_def = candidate / capability_registry.CAPABILITIES_DEF_REL
+                    cap_idx = candidate / capability_registry.CAPABILITIES_INDEX_REL
+                    capability_check = (
+                        capability_registry.check_capability_registry(candidate, workspace=ws_env)
+                        if (cap_def.is_file() or cap_idx.is_file())
+                        else None
+                    )
                     oplog_inconsistencies = []
                     for tinfo in status["tasks"]:
                         pid, tid = tinfo.get("project"), tinfo.get("task")
@@ -120,11 +130,22 @@ def main() -> int:
                         reasons.append(f"stale_derived_projects:{','.join(stale_derived)}")
                     if oplog_inconsistencies:
                         reasons.append(f"oplog_inconsistencies:{len(oplog_inconsistencies)}")
+                    if not policy_state.get("healthy", True):
+                        reasons.append(f"policy_violations:{len(policy_violations)}")
+                    if isinstance(capability_check, dict):
+                        if not capability_check.get("healthy", True):
+                            reasons.append(f"capability_issues:{len(capability_check.get('issues') or [])}")
+                        if capability_check.get("stale"):
+                            reasons.append("stale_capability_index")
                     if not status["runtime_workspace"]:
                         reasons.append("runtime_workspace_not_found; set VERILANTERN_WORKSPACE")
+                    cap_healthy = True if capability_check is None else (
+                        bool(capability_check.get("healthy", True)) and not capability_check.get("stale")
+                    )
+                    overall_healthy = bool(agg["healthy"] and policy_state.get("healthy", True) and cap_healthy)
                     is_ready = bool(
                         status["runtime_workspace"]
-                        and agg["healthy"]
+                        and overall_healthy
                         and not stale_derived
                         and not oplog_inconsistencies
                     )
@@ -133,17 +154,24 @@ def main() -> int:
                               "managed_tasks": len(status["tasks"]),
                               "unbound_tasks": sum(task["binding"] != "bound" for task in status["tasks"]),
                               "runtime_workspace": status["runtime_workspace"],
-                              "healthy": agg["healthy"],
+                              "healthy": overall_healthy,
                               "integrity_issues": agg["issues"],
                               "stale_derived_projects": stale_derived,
                               "oplog_inconsistencies": oplog_inconsistencies,
+                              "policy": {
+                                  "healthy": policy_state.get("healthy", True),
+                                  "effective_grants": policy_state.get("effective_grants"),
+                                  "escalation_attempts": policy_state.get("escalation_attempts", []),
+                                  "violations": policy_violations,
+                              },
+                              "capability_registry": capability_check,
                               "status": "ready" if is_ready else "blocked",
                               "reason": "; ".join(reasons) if reasons else None}
                 else:
                     result = _doctor(args.path)
                 print(json.dumps(result, indent=2, ensure_ascii=False))
                 return 0 if result["status"] == "ready" else 3
-        if args.command in {"workspace", "project", "task", "handoff"}:
+        if args.command in {"workspace", "project", "task", "handoff", "policy", "publish", "review", "delivery", "capability"}:
             from .task_cli import dispatch
             try:
                 return dispatch(args)

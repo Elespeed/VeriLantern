@@ -1,0 +1,25 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: delivery-acceptance
+nodes:
+- id: system-tests
+  depends_on: []
+  objective: 编写阶段 B 端到端集成验收测试，覆盖策略、发布、审核信任等级、交付回执、交接事务与能力地图闭环。
+- id: cross-env-regression
+  depends_on:
+  - system-tests
+  gate: 在冻结源码上于 Windows 与 WSL 运行 L1/L2/L3 全量回归并校验 engine_executed 回执。
+- id: fresh-session-pilot
+  depends_on:
+  - cross-env-regression
+  gate: 使用最终候选版本执行真实新会话受控小任务端到端闭环试点（含中断/重复、远端冲突、跨机器信任边界）。
+- id: docs-and-skills
+  depends_on:
+  - system-tests
+  objective: 更新 Skill、架构文档、能力地图与 README 简短索引。
+- id: independent-review
+  depends_on:
+  - cross-env-regression
+  - fresh-session-pilot
+  - docs-and-skills
+  gate: 独立审核全部实现、测试、试点证据与 project audit 门禁。

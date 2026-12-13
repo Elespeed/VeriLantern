@@ -62,6 +62,8 @@ Python 工程使用 `--domain python`，由操作者在 Workspace 的
 - `vl task context PROJECT TASK --repo . [--format json|text] [--max-chars N]`：按需构建脱敏且带上游失效校验的 Agent 上下文包。
 - `vl task transition PROJECT TASK --repo . --to STATUS` / `vl task recover PROJECT TASK --repo .`：经确定性状态机、门禁与操作日志更新任务状态或执行中断/失败/失效节点恢复，并自动刷新祖先索引。
 - `vl project budget PROJECT --repo . [--task TASK]`：查询与供应商解耦的 Agent 用量（未知项标 `unknown`）及任务/项目级预算门禁状态。
+- `vl policy show|grant|revoke --repo .` / `vl publish branch|retry --repo .` / `vl review record|resolve|history PROJECT TASK` / `vl delivery receipt PROJECT --repo .` / `vl handoff issue|tx|deliver`：仓库级策略隔离、安全非强制分支发布、单权威审核事件协议、确定性交付回执与人工触发 GitHub Issue 事务交接。
+- `vl capability list|query|check|rebuild --repo .`：面向 Agent 的紧凑能力地图（定义见 [capabilities.yaml](.verilantern/capabilities.yaml)，派生索引 `.verilantern/capabilities.json`）。
 
 安装后可用 `vl` 或 `verilantern`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。
 

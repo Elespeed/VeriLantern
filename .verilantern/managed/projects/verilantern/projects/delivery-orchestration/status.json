@@ -1,0 +1,323 @@
+{
+  "schema_version": 1,
+  "project_id": "delivery-orchestration",
+  "parent_id": "verilantern",
+  "task_states": [
+    "tasks/branch-publication/state.json",
+    "tasks/capability-registry/state.json",
+    "tasks/delivery-acceptance/state.json",
+    "tasks/delivery-receipt/state.json",
+    "tasks/github-handoff/state.json",
+    "tasks/global-policy/state.json",
+    "tasks/review-protocol/state.json"
+  ],
+  "status": "planned",
+  "healthy": true,
+  "source_fingerprint": "5cd76e48075533d4ad4e3b65055f6d37eb81fed4dfdf40a64097af97dfbe8581",
+  "summary": {
+    "total_tasks": 7,
+    "direct_tasks": 7,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "draft": 7
+    },
+    "acceptance_counts": {
+      "unknown": 7
+    },
+    "integration_counts": {
+      "unknown": 7
+    },
+    "resource_counts": {
+      "unrecorded": 7
+    },
+    "nodes": {
+      "total": 29,
+      "completed": 0,
+      "pending": 29,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [],
+    "tasks": {
+      "branch-publication": {
+        "title": "安全候选分支发布与回执",
+        "status": "draft",
+        "depends_on": [
+          "global-policy"
+        ],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "capability-registry": {
+        "title": "面向 Agent 的紧凑能力地图",
+        "status": "draft",
+        "depends_on": [
+          "review-protocol"
+        ],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "delivery-acceptance": {
+        "title": "阶段 B 真实自举验收与跨会话试点",
+        "status": "draft",
+        "depends_on": [
+          "global-policy",
+          "branch-publication",
+          "review-protocol",
+          "delivery-receipt",
+          "github-handoff",
+          "capability-registry"
+        ],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 5,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "cross-env-regression",
+            "docs-and-skills",
+            "fresh-session-pilot",
+            "independent-review",
+            "system-tests"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "delivery-receipt": {
+        "title": "确定性结构化交付回执生成",
+        "status": "draft",
+        "depends_on": [
+          "branch-publication",
+          "review-protocol"
+        ],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "github-handoff": {
+        "title": "GitHub Issue 交接事务协议与发布重试",
+        "status": "draft",
+        "depends_on": [
+          "global-policy",
+          "branch-publication",
+          "delivery-receipt"
+        ],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "global-policy": {
+        "title": "仓库级统一策略与授权隔离",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "review-protocol": {
+        "title": "审核事件协议与跨机器证据信任等级",
+        "status": "draft",
+        "depends_on": [
+          "global-policy"
+        ],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ]
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
+}
