@@ -2,28 +2,325 @@
   "schema_version": 1,
   "project_id": "workflow-automation",
   "task_id": "dependency-scheduler",
-  "collected_at": "2026-12-12T11:57:13.859552+00:00",
+  "collected_at": "2026-12-13T08:47:03.349644+00:00",
   "git": {
-    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "head_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+    "candidate_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+    "candidate_tree": "d365d17c93f7ac122c155839ea0560a898a80639",
+    "source_snapshot_sha256": "d262761b8384b64e0ec69d1b8e503bc663f72df7f77d13cf6f3656c728a3ae00",
     "branch": "feat/workflow-automation",
-    "clean": false
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/history/pre-r3-collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/history/pre-r3-review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/state.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/history/pre-r3-collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/state.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/history/pre-r3-collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/history/pre-r3-review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/state.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/history/pre-r3-collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/state.json"
+    ],
+    "status_ok": true
   },
   "tests": {
-    "source": "wsl-junit.xml",
-    "command": "pytest -v tests/unit/test_scheduler.py",
-    "total": 6,
-    "passed": 6,
+    "evidence_origin": "engine_executed",
+    "verified_execution": true,
+    "trust_boundary": "local_engine_controlled_process",
+    "run_id": "20261213T083904-14112f7148",
+    "runner_kind": "pytest",
+    "tier": "L3_full",
+    "exit_code": 0,
+    "source": "junit.xml",
+    "junit_sha256": "925973b03b21621fbb81408530a821bacae63d802ea4982d32c58c2d71060e34",
+    "stale_for_candidate_commit": false,
+    "command": "/usr/bin/python3 -B -m pytest -q -p no:cacheprovider -rs --junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/junit.xml -- tests",
+    "total": 281,
+    "passed": 276,
     "failed": 0,
     "errors": 0,
-    "skipped": 0,
-    "all_passed": true
+    "skipped": 5,
+    "all_passed": true,
+    "coverage_required_test_files": [
+      "tests/unit/test_scheduler.py"
+    ],
+    "coverage": {
+      "all_covered": true,
+      "details": {
+        "tests/unit/test_scheduler.py": {
+          "module_prefix": "tests.unit.test_scheduler",
+          "total": 40,
+          "passed": 40,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        }
+      },
+      "missing_or_failed": []
+    },
+    "execution_receipts": [
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/receipt.json",
+        "sha256": "c18380055bf0566b80781295b70e128fc1213ce13df4aacdac8b5fbcb92e51ee",
+        "run_id": "20261213T083904-14112f7148",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L3_full",
+        "candidate_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+        "source_snapshot_sha256": "d262761b8384b64e0ec69d1b8e503bc663f72df7f77d13cf6f3656c728a3ae00",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests"
+        ],
+        "command": [
+          "/usr/bin/python3",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/junit.xml",
+          "--",
+          "tests"
+        ],
+        "environment": {
+          "os_name": "posix",
+          "system": "Linux",
+          "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+          "python_version": "3.10.12",
+          "python_executable": "/usr/bin/python3",
+          "pytest_version": "9.2.0",
+          "verilator_requested": "/usr/local/bin/verilator",
+          "verilator_available": true,
+          "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "925973b03b21621fbb81408530a821bacae63d802ea4982d32c58c2d71060e34",
+          "total": 281,
+          "passed": 276,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 5,
+          "skip_reasons": [
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_smoke-counter_smoke-pass-0]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_scoreboard_error-counter_bad_expectation-fail-1]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_mixed_matrix::test_sv_then_uvm_uses_the_same_tree",
+              "reason": "Verilator and UVM_HOME are required"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_smoke-counter_smoke-0-0]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_scoreboard_error-counter_bad_expectation-1-1]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            }
+          ],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "70b1ff3146e9d63f9a50a79b30cfdd3b4793cd992a7c96557c125a4d638dfb54",
+          "junit": "925973b03b21621fbb81408530a821bacae63d802ea4982d32c58c2d71060e34"
+        }
+      },
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/receipt.json",
+        "sha256": "5d98b8cd36cbdba4fde4819a052c1fa679135a967d64654869fbf652f1114145",
+        "run_id": "20261213T084030-675e72fac3",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L3_full",
+        "candidate_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+        "source_snapshot_sha256": "d262761b8384b64e0ec69d1b8e503bc663f72df7f77d13cf6f3656c728a3ae00",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests"
+        ],
+        "command": [
+          "C:\\Python313\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\workflow-automation\\tasks\\automation-acceptance\\evidence\\runs\\20261213T084030-675e72fac3\\junit.xml",
+          "--",
+          "tests"
+        ],
+        "environment": {
+          "os_name": "nt",
+          "system": "Windows",
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python_version": "3.13.5",
+          "python_executable": "C:\\Python313\\python.exe",
+          "pytest_version": "9.1.1",
+          "verilator_requested": "verilator",
+          "verilator_available": false,
+          "verilator_version": null,
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "0e589ea6c26db76aac8d75c913e5ee119dc3c712c1ff874630f42beec783870f",
+          "total": 281,
+          "passed": 261,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 20,
+          "skip_reasons": [
+            {
+              "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[True]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[False]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_design::test_separate_role_commits_simulate_a_new_design[counter]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_design::test_separate_role_commits_simulate_a_new_design[fifo]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_counter_uses_registered_snapshot[smoke-pass]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_counter_uses_registered_snapshot[bad_expectation-fail]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_counter_uses_registered_snapshot[silent-unknown]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_matrix_resume_rechecks_hashes_and_runs_from_stage",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_matrix_incremental_reruns_only_changed_stage_and_dependents",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_recorded_seed_matches_real_argv_and_requires_check_marker",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_smoke-counter_smoke-pass-0]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_scoreboard_error-counter_bad_expectation-fail-1]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_mixed_matrix::test_sv_then_uvm_uses_the_same_tree",
+              "reason": "Verilator and UVM_HOME are required"
+            },
+            {
+              "case": "tests.integration.test_run::test_smoke_and_trace",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_lint_without_testbench",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_assertion_failure",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_compile_failure",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_smoke-counter_smoke-0-0]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_scoreboard_error-counter_bad_expectation-1-1]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.unit.test_state_aggregator::test_symlink_task_rejected_without_following",
+              "reason": "当前环境无创建目录符号链接权限"
+            }
+          ],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "1ec54adef0daddd5c78a0023f5ab4e240dee2f6ad83775378d98c4506db52e5b",
+          "junit": "0e589ea6c26db76aac8d75c913e5ee119dc3c712c1ff874630f42beec783870f"
+        }
+      }
+    ]
   },
   "files": [
     {
       "path": "report.md",
       "exists": true,
-      "bytes": 996,
-      "sha256": "9fbf92a12ec90db7ab80a6c4104a5c207baa9fd9c413f9c9ef49ec081e14cce5"
+      "bytes": 2066,
+      "sha256": "37d2e9c75afc2aeb28e46ee49ddc0f7656cc6039f15c61453503a1227ca377d6"
     },
     {
       "path": "evidence/wsl-pytest.txt",
@@ -36,6 +333,29 @@
       "exists": true,
       "bytes": 1027,
       "sha256": "6c3d5d91320b5ff1922d774f54e3ebc3185da6573686c645a2eb57676bffb272"
+    },
+    {
+      "path": "evidence/collected.json",
+      "exists": true,
+      "bytes": 1051,
+      "sha256": "b63e532f6c72b400d2e6d16ec4291c0eded840491e48b898dda8262efc0227b4"
+    },
+    {
+      "path": "evidence/review.json",
+      "exists": true,
+      "bytes": 760,
+      "sha256": "fba035bc87134e3d095cad02dbf4cd3c6b99f128a6ea3277ba436d7c43db5800"
     }
-  ]
+  ],
+  "scoped_source_sha256": {
+    "src/verilantern/core/git_manager.py": "9f112aa1167b7d6685eb714084c4bff6597a9fbff50636af4cf130ddf59f9ef4",
+    "src/verilantern/core/scheduler.py": "604ccf3b0330dd03f96c123fdce629ce14387155692ad5445e679365c337bfa7",
+    "src/verilantern/core/state_aggregator.py": "be399ca1e95402073879bf7d78c689fcec67dde205567b32c6111a35e3e189a4",
+    "src/verilantern/core/storage.py": "553a3559f277de54628d54e977f54c13d236bac01f8a062dd9dbbbd6fe036e02",
+    "src/verilantern/task_cli.py": "674fb3fda54c06caec1ceba940bde42d2f9d4cdf30a41106a68d208d94bdaa5d",
+    "tests/unit/test_scheduler.py": "dfde03d3e2949d353bbdce3e433fd79d8c4cca9bdd443dde38891744b1c7502f"
+  },
+  "junit_snapshot_history": {
+    "925973b03b21621fbb81408530a821bacae63d802ea4982d32c58c2d71060e34": "d262761b8384b64e0ec69d1b8e503bc663f72df7f77d13cf6f3656c728a3ae00"
+  }
 }

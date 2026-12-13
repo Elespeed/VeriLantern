@@ -11,14 +11,15 @@
 ## 客观状态与证据统计
 
 - 任务：`workflow-automation/lifecycle-automation` — 生命周期自动化
-- 执行状态：`completed`（修订：3）
+- 执行状态：`completed`（修订：6）
 - 验收结论：`pass`（门禁：verification, review）
 - 集成状态：`unknown`
 - 资源状态：`unrecorded`
-- 操作日志记录数：4（未提交异常：0，已按修订对账：0）
-- 独立审核回执：verdict=`approve` reviewer=`codex:gpt-6.2-sol+gpt-6-luna`
-- Git 基线：branch=`feat/workflow-automation` head=`2446c893240834015ef52c1e45c7cab82fc6966a` clean=`False`
-- 自动化测试：total=3 passed=3 failed=0 errors=0 skipped=0 all_passed=True（来源：`wsl-junit.xml`）
+- 操作日志记录数：10（未提交异常：0，已按修订对账：0）
+- 独立审核回执：verdict=`approve` reviewer=`codex:gpt-6.2-sol(medium)+gpt-6-luna(high)`
+- Git 基线：branch=`feat/workflow-automation` candidate=`15be3f82c286d80c18790949b187fcf230098e57` source_clean=`True` clean=`False` snapshot=`d262761b8384`
+- 自动化测试：total=281 passed=276 failed=0 errors=0 skipped=5 all_passed=True origin=`engine_executed` run_id=`20261213T083904-14112f7148`（来源：`junit.xml`）
+- 源码作用域映射文件数：10
 
 ### 执行节点
 
@@ -29,9 +30,6 @@
 
 ### 证据索引
 
-- `report.md`（存在）
-- `evidence/wsl-pytest.txt`（存在）
-- `evidence/wsl-junit.xml`（存在）
 - `evidence/collected.json`（存在）
 - `evidence/review.json`（存在）
 <!-- verilantern:report-auto:end -->

@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "context-builder",
+  "collected_at": "2026-12-12T11:57:14.398761+00:00",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "tests": {
+    "source": "wsl-junit.xml",
+    "command": "pytest -v tests/unit/test_context_builder.py",
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "all_passed": true
+  },
+  "files": [
+    {
+      "path": "report.md",
+      "exists": true,
+      "bytes": 962,
+      "sha256": "f392add4117f6daf8e6ccef0789b7226cea2233632691714992021c34cac8915"
+    },
+    {
+      "path": "evidence/wsl-pytest.txt",
+      "exists": true,
+      "bytes": 974,
+      "sha256": "fa53da583c1a5c3d1fb1d2522575e848282e204b4addf9986fd6f5bbf21401c5"
+    },
+    {
+      "path": "evidence/wsl-junit.xml",
+      "exists": true,
+      "bytes": 811,
+      "sha256": "f91544ce3a084b2f734a033a8d244ac1de62b287f977b1a933599c2ec72761f7"
+    }
+  ]
+}

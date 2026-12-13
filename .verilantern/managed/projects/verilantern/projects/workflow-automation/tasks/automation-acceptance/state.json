@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task_id": "automation-acceptance",
-  "revision": 3,
+  "revision": 6,
   "status": "completed",
   "nodes": {
     "system-tests": "completed",
@@ -10,25 +10,35 @@
     "docs-and-skills": "completed",
     "independent-review": "completed"
   },
-  "updated_at": "2026-12-12",
+  "updated_at": "2026-12-13",
   "remaining": [],
   "evidence": [
-    "report.md",
-    "evidence/wsl-full-pytest.txt",
-    "evidence/wsl-full-junit.xml",
-    "evidence/windows-full-pytest.txt",
-    "evidence/windows-full-junit.xml",
-    "evidence/self-hosting-pilot.json",
     "evidence/collected.json",
-    "evidence/review.json"
+    "evidence/review.json",
+    "evidence/cross-session-pilot.json",
+    "evidence/cross-session-pilot.md",
+    "evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+    "evidence/runs/20261213T083904-14112f7148/receipt.json",
+    "evidence/runs/20261213T084016-181731c6ed/receipt.json",
+    "evidence/runs/20261213T084030-675e72fac3/receipt.json"
   ],
   "started_upstream_fingerprints": {
-    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
-    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a",
-    "context-builder": "01f2320a05597553517492458a49ac8454bab0cacb373bff09816b7dfbf574b1",
-    "lifecycle-automation": "9a77259b9075427a8a88ec33a084e9a4f1d1774c552318dfd26dc869b5d19a3e",
-    "agent-budget": "6c2c890609051cd1f751deba2019f304688f2c996cced7f659aec76dc11f0d30"
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0",
+    "dependency-scheduler": "e32cac0ace66446c958be3081abb998f5ee15e652c93a1ad604b8e3aa8eb487f",
+    "context-builder": "c631ae97a3c4f62851201f07ffa08f1367e1207558a9456b2dfd139ec90f9d7b",
+    "lifecycle-automation": "666f18fe03229cd2a6468f2c82429a1dbc944319940f09e261c80be79421a683",
+    "agent-budget": "fd100b937d4387b78f9212a0f16134a3434e3c52088168a52c877ef5e736e9a2"
   },
+  "upstream_fingerprints": {
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0",
+    "dependency-scheduler": "e32cac0ace66446c958be3081abb998f5ee15e652c93a1ad604b8e3aa8eb487f",
+    "context-builder": "c631ae97a3c4f62851201f07ffa08f1367e1207558a9456b2dfd139ec90f9d7b",
+    "lifecycle-automation": "666f18fe03229cd2a6468f2c82429a1dbc944319940f09e261c80be79421a683",
+    "agent-budget": "fd100b937d4387b78f9212a0f16134a3434e3c52088168a52c877ef5e736e9a2"
+  },
+  "last_op_id": "f96bf942448c4419b4769abe6512c5c9",
+  "retry_count": 0,
+  "base_commit": "15be3f82c286d80c18790949b187fcf230098e57",
   "acceptance": {
     "verdict": "pass",
     "gate_ids": [
@@ -38,11 +48,5 @@
       "independent-review"
     ]
   },
-  "upstream_fingerprints": {
-    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
-    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a",
-    "context-builder": "01f2320a05597553517492458a49ac8454bab0cacb373bff09816b7dfbf574b1",
-    "lifecycle-automation": "9a77259b9075427a8a88ec33a084e9a4f1d1774c552318dfd26dc869b5d19a3e",
-    "agent-budget": "6c2c890609051cd1f751deba2019f304688f2c996cced7f659aec76dc11f0d30"
-  }
+  "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
 }

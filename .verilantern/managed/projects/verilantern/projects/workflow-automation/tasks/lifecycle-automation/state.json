@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task_id": "lifecycle-automation",
-  "revision": 3,
+  "revision": 6,
   "status": "completed",
   "nodes": {
     "design": "completed",
@@ -9,19 +9,23 @@
     "verification": "completed",
     "review": "completed"
   },
-  "updated_at": "2026-12-12",
+  "updated_at": "2026-12-13",
   "remaining": [],
   "evidence": [
-    "report.md",
-    "evidence/wsl-pytest.txt",
-    "evidence/wsl-junit.xml",
     "evidence/collected.json",
     "evidence/review.json"
   ],
   "started_upstream_fingerprints": {
-    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
-    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a"
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0",
+    "dependency-scheduler": "e32cac0ace66446c958be3081abb998f5ee15e652c93a1ad604b8e3aa8eb487f"
   },
+  "upstream_fingerprints": {
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0",
+    "dependency-scheduler": "e32cac0ace66446c958be3081abb998f5ee15e652c93a1ad604b8e3aa8eb487f"
+  },
+  "last_op_id": "acd292e526d9417cacee313e92ff73ff",
+  "retry_count": 0,
+  "base_commit": "15be3f82c286d80c18790949b187fcf230098e57",
   "acceptance": {
     "verdict": "pass",
     "gate_ids": [
@@ -29,8 +33,5 @@
       "review"
     ]
   },
-  "upstream_fingerprints": {
-    "state-aggregation": "f6300c78a39b92e945ec72a05c116612cd0925e534238eacc75417a2a1bd4ed6",
-    "dependency-scheduler": "a58778029d994c54eb317a7bbd453560937c4597615cd9ffe6df6befba33717a"
-  }
+  "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
 }

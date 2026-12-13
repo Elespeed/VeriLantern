@@ -12,7 +12,7 @@
   ],
   "status": "completed",
   "healthy": true,
-  "source_fingerprint": "a086ec20143eb17b3c0c819f97b8a3c647dcea85cd69e9c4cf270eb5ce65088d",
+  "source_fingerprint": "e33925b1ed58980b1d72ae0cfe2b9459d1de698548d53cf9204e89c4fcd5e813",
   "summary": {
     "total_tasks": 6,
     "direct_tasks": 6,
@@ -45,9 +45,6 @@
         "project": "workflow-automation",
         "task": "agent-budget",
         "paths": [
-          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/review.json"
         ]
@@ -56,23 +53,20 @@
         "project": "workflow-automation",
         "task": "automation-acceptance",
         "paths": [
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/self-hosting-pilot.json",
           "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json"
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.md",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/receipt.json"
         ]
       },
       {
         "project": "workflow-automation",
         "task": "context-builder",
         "paths": [
-          "projects/verilantern/projects/workflow-automation/tasks/context-builder/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/review.json"
         ]
@@ -81,9 +75,6 @@
         "project": "workflow-automation",
         "task": "dependency-scheduler",
         "paths": [
-          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/review.json"
         ]
@@ -92,9 +83,6 @@
         "project": "workflow-automation",
         "task": "lifecycle-automation",
         "paths": [
-          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/review.json"
         ]
@@ -103,13 +91,8 @@
         "project": "workflow-automation",
         "task": "state-aggregation",
         "paths": [
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review-summary.md",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json"
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review.json"
         ]
       }
     ],
@@ -123,7 +106,8 @@
         "execution": {
           "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history"
+          "binding": "unbound_history",
+          "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
         },
         "acceptance": {
           "verdict": "pass",
@@ -152,13 +136,10 @@
         "blockers": [],
         "remaining": [],
         "evidence": [
-          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/review.json"
         ],
-        "updated_at": "2026-12-12",
+        "updated_at": "2026-12-13",
         "healthy": true
       },
       "automation-acceptance": {
@@ -174,7 +155,8 @@
         "execution": {
           "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history"
+          "binding": "unbound_history",
+          "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
         },
         "acceptance": {
           "verdict": "pass",
@@ -206,16 +188,16 @@
         "blockers": [],
         "remaining": [],
         "evidence": [
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/wsl-full-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/windows-full-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/self-hosting-pilot.json",
           "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
-          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json"
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.md",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/receipt.json"
         ],
-        "updated_at": "2026-12-12",
+        "updated_at": "2026-12-13",
         "healthy": true
       },
       "context-builder": {
@@ -228,7 +210,8 @@
         "execution": {
           "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history"
+          "binding": "unbound_history",
+          "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
         },
         "acceptance": {
           "verdict": "pass",
@@ -257,13 +240,10 @@
         "blockers": [],
         "remaining": [],
         "evidence": [
-          "projects/verilantern/projects/workflow-automation/tasks/context-builder/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/review.json"
         ],
-        "updated_at": "2026-12-12",
+        "updated_at": "2026-12-13",
         "healthy": true
       },
       "dependency-scheduler": {
@@ -275,7 +255,8 @@
         "execution": {
           "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history"
+          "binding": "unbound_history",
+          "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
         },
         "acceptance": {
           "verdict": "pass",
@@ -304,13 +285,10 @@
         "blockers": [],
         "remaining": [],
         "evidence": [
-          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/review.json"
         ],
-        "updated_at": "2026-12-12",
+        "updated_at": "2026-12-13",
         "healthy": true
       },
       "lifecycle-automation": {
@@ -323,7 +301,8 @@
         "execution": {
           "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history"
+          "binding": "unbound_history",
+          "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
         },
         "acceptance": {
           "verdict": "pass",
@@ -352,13 +331,10 @@
         "blockers": [],
         "remaining": [],
         "evidence": [
-          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/wsl-junit.xml",
           "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/review.json"
         ],
-        "updated_at": "2026-12-12",
+        "updated_at": "2026-12-13",
         "healthy": true
       },
       "state-aggregation": {
@@ -368,7 +344,8 @@
         "execution": {
           "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history"
+          "binding": "unbound_history",
+          "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
         },
         "acceptance": {
           "verdict": "pass",
@@ -397,15 +374,10 @@
         "blockers": [],
         "remaining": [],
         "evidence": [
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/report.md",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/windows-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-pytest.txt",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-junit.xml",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review-summary.md",
-          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json"
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review.json"
         ],
-        "updated_at": "2026-12-12",
+        "updated_at": "2026-12-13",
         "healthy": true
       }
     },

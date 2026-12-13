@@ -1,6 +1,26 @@
 # automation-acceptance 系统级独立验收报告
 
-## 阶段 A 可靠性审计与修复验收（冻结候选源码 `5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36`）
+## 阶段 A R3 自举落地、证据真实性、分层回归与跨会话交接验收（冻结候选源码 `15be3f82c286d80c18790949b187fcf230098e57`）
+
+- **响应请求**：Issue #1 `CHANGE_REQUEST`（`comment_id=7668294117`，`delivery_id=workflow-automation-stage-a-r3`，`reply_to=7655011049`，要求 F001–F005）。
+- **冻结源码快照**：`15be3f82c286d80c18790949b187fcf230098e57`（`candidate_tree=d365d17c93f7ac122c155839ea0560a898a80639`，`source_snapshot_sha256=d262761b8384b64e0ec69d1b8e503bc663f72df7f77d13cf6f3656c728a3ae00`）。
+- **F001–F005 闭环结果**：
+  - **F001 历史自举重验收**：在保留各任务 `evidence/history/pre-r3-*.json` 历史回执的前提下，按拓扑波次（`state-aggregation` -> `dependency-scheduler` -> `context-builder` & `lifecycle-automation` -> `agent-budget` -> `automation-acceptance`）对 6 项任务全部完成受控实跑证据采集、作用域全覆盖校验、审核回执绑定与完成门禁流转，并刷新派生 `status.json` 与 `README.md`；`verilantern project audit workflow-automation --repo .` 实测 `passed=true`（`blocking_issues=[]`、`stale_downstream={}`、`source_drifted={}`）；6 项历史 `pending_acceptance` 任务相对 `main` 零改动。
+  - **F002 真实源码与实现映射**：6 份 `task.yaml` 全部登记唯一 `capability_id`、`implementation_files`、`interface_files`、`test_files` 与 `shared_dependencies`；共享严格解析入口 `scheduler.resolve_task_scope(..., strict=True)` 供验收门禁、L2 定向回归与阶段 B `capability-registry` 复用，并已在隔离副本测试验证相关源码改动使目标及下游失效而无关源码改动不触发误报。
+  - **F003 执行证据真实性边界**：新增受控执行器 `core/verification.py`（`execute_pytest_run` / `execute_verilator_run`），在独占输出目录、冻结配置环境与 detached `git worktree` 隔离快照上执行真实测试并写入本地引擎账本 `.verilantern/local/verification-runs/<run_id>.json`；统一由 `verify_execution_receipt` 与 `_verify_collected_evidence_chain` 强制区隔 `engine_executed` 与 `imported_unverified` / `custom_command_unverified`，阻断导入报告伪装、旧 XML 复用、运行时源码漂移、全跳过及越界文件清单。
+  - **F004 分层回归与双环境 L3 实跑**：落地 `verilantern project verify workflow-automation --repo . --tier l1|l2|l3 --require-clean-source` 与 `verilantern project audit`：
+    - **WSL（Ubuntu 22.04，Python 3.10.12，pytest 9.2.0，Verilator 5.048）**：
+      - L1 冒烟（`run_id=20261213T083850-c30d4fba7a`）：18 项代表性用例全部通过（0 failed）。
+      - L3 全量（`run_id=20261213T083904-14112f7148`）：**276 passed, 0 failed, 5 skipped**（5 项均因未配置 `UVM_HOME` 跳过，已显式记录于 `skip_reasons`，耗时 60.078s）。
+    - **Windows（Python 3.13.5，pytest 9.1.1）**：
+      - L1 冒烟（`run_id=20261213T084016-181731c6ed`）：全部通过（0 failed，Verilator 依赖用例显式跳过）。
+      - L3 全量（`run_id=20261213T084030-675e72fac3`）：**261 passed, 0 failed, 20 skipped**（19 项缺少 Verilator/UVM + 1 项 Windows 无目录符号链接权限，均已显式记录，耗时 347.225s）。
+  - **F005 人工触发跨会话 Issue 交接与真实独立试点**：新增 `verilantern handoff issue <N>`（无后台轮询、无 Webhook/自动唤醒、REST 重定向同源限域、可信作者与分页防截断、在线 `ls-remote` 与脏树校验、锁定按仓库+Issue 隔离的确认状态、离线模拟显式隔离，永不将 Issue 评论视为执行或 Git 授权）；已完成零共享对话历史的真实独立新会话试点（详见 `evidence/cross-session-pilot.json` 与 `evidence/cross-session-pilot.md`）。
+- **R3 多轮独立只读源码复核闭环**：
+  - 深度安全与可靠性源码复核（`codex:gpt-6.2-sol` medium）：历经 8 轮独立审查（第 1 轮 12 项 -> 第 2 轮 12 项 -> 第 3 轮 11 项 -> 第 4 轮 4 项 -> 第 5 轮 3 项 -> 第 6 轮 2 项 -> 第 7 轮 2 项 -> 第 8 轮针对冻结提交 `15be3f82c286d80c18790949b187fcf230098e57` 正式签字 **`verdict: approve`（0 findings）**）。
+  - 合规 / Python 3.10 / 文档 / 历史保护复核（`codex:gpt-6-luna` high）：针对冻结提交 `15be3f82c286d80c18790949b187fcf230098e57` 正式签字 **`verdict: approve`（0 findings）**。
+
+## 阶段 A 历史记录（R2 冻结候选源码 `5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36`）
 
 - **验收基线**：`main`（`447885cd35ac1e31500a69c172532cbd27bf17ea`），开发分支 `feat/workflow-automation`（初版候选 `a00b1ae20c68af170c736ce27545a9e45747c50b` -> 阶段 A 冻结源码候选 `5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36`）。
 - **交付跟踪 Issue**：`[VL][DELIVERY] workflow-automation`（#1，https://github.com/Elespeed/VeriLantern/issues/1）。
@@ -54,14 +74,15 @@
 ## 客观状态与证据统计
 
 - 任务：`workflow-automation/automation-acceptance` — 系统级独立验收
-- 执行状态：`completed`（修订：3）
+- 执行状态：`completed`（修订：6）
 - 验收结论：`pass`（门禁：system-tests, cross-env-regression, self-hosting-pilot, independent-review）
 - 集成状态：`unknown`
 - 资源状态：`unrecorded`
-- 操作日志记录数：4（未提交异常：0，已按修订对账：0）
+- 操作日志记录数：10（未提交异常：0，已按修订对账：0）
 - 独立审核回执：verdict=`approve` reviewer=`codex:gpt-6.2-sol(medium)+gpt-6-luna(high)`
-- Git 基线：branch=`feat/workflow-automation` candidate=`5f40d57a8fbb27bc9aa467e2bc1ed76e33e08f36` source_clean=`True` clean=`False` snapshot=`cad6e9dad4e7`
-- 自动化测试：total=274 passed=269 failed=0 errors=0 skipped=5 all_passed=True（来源：`wsl-full-junit.xml`）
+- Git 基线：branch=`feat/workflow-automation` candidate=`15be3f82c286d80c18790949b187fcf230098e57` source_clean=`True` clean=`False` snapshot=`d262761b8384`
+- 自动化测试：total=281 passed=276 failed=0 errors=0 skipped=5 all_passed=True origin=`engine_executed` run_id=`20261213T083904-14112f7148`（来源：`junit.xml`）
+- 源码作用域映射文件数：18
 
 ### 执行节点
 
@@ -73,12 +94,12 @@
 
 ### 证据索引
 
-- `report.md`（存在）
-- `evidence/wsl-full-pytest.txt`（存在）
-- `evidence/wsl-full-junit.xml`（存在）
-- `evidence/windows-full-pytest.txt`（存在）
-- `evidence/windows-full-junit.xml`（存在）
-- `evidence/self-hosting-pilot.json`（存在）
 - `evidence/collected.json`（存在）
 - `evidence/review.json`（存在）
+- `evidence/cross-session-pilot.json`（存在）
+- `evidence/cross-session-pilot.md`（存在）
+- `evidence/runs/20261213T083850-c30d4fba7a/receipt.json`（存在）
+- `evidence/runs/20261213T083904-14112f7148/receipt.json`（存在）
+- `evidence/runs/20261213T084016-181731c6ed/receipt.json`（存在）
+- `evidence/runs/20261213T084030-675e72fac3/receipt.json`（存在）
 <!-- verilantern:report-auto:end -->
