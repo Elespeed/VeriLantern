@@ -12,3 +12,16 @@ exit_criteria:
 - 多层祖先自动更新、幂等无冗余Diff、损坏显式报错、并发安全与全量重建验证通过
 plan: plan.yaml
 report: report.md
+capability_id: workflow-automation/state-aggregation
+implementation_files:
+- src/verilantern/core/state_aggregator.py
+interface_files:
+- src/verilantern/cli.py
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_state_aggregator.py
+- tests/unit/test_managed_storage.py
+- tests/unit/test_activation_cli.py
+shared_dependencies:
+- src/verilantern/core/storage.py
+- src/verilantern/core/task_status.py

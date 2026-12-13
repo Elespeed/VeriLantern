@@ -6,13 +6,14 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from verilantern.agents import budget, router
 from verilantern.cli import main
 from verilantern.core import context_builder as cb
-from verilantern.core import doc_bridge, lifecycle, scheduler, state_aggregator as agg, storage
+from verilantern.core import doc_bridge, lifecycle, scheduler, state_aggregator as agg, storage, verification
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -35,12 +36,28 @@ def _commit_all(repo: Path, msg: str) -> None:
 
 
 def _pass_evidence(repo: Path, project_id: str, task_id: str, tmp_path: Path, reviewer: str = "rev") -> list[str]:
+    del tmp_path
     pdir = storage.managed_project_dir(repo, project_id)
     tdir = pdir / "tasks" / task_id
     (tdir / "report.md").write_text(f"# {task_id}\n", encoding="utf-8")
-    junit = tmp_path / f"{project_id}-{task_id}-junit.xml"
-    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, project_id, task_id, junit_xml=junit, extra_evidence=["report.md"])
+    test_rel = f"tests/unit/test_acc_{project_id}_{task_id}.py"
+    tfile = repo / test_rel
+    if not tfile.is_file():
+        tfile.parent.mkdir(parents=True, exist_ok=True)
+        tfile.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+        _commit_all(repo, f"add-{tfile.name}")
+    exec_res = verification.execute_pytest_run(
+        repo, project_id, task_id,
+        targets=[test_rel],
+        tier="L2_targeted",
+        require_clean_source=True,
+    )
+    lifecycle.collect_evidence(
+        repo, project_id, task_id,
+        execution_receipt=exec_res["receipt_path"],
+        extra_evidence=["report.md"],
+        require_clean_source=True,
+    )
     lifecycle.record_review_receipt(
         repo, project_id, task_id, reviewer=reviewer, verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -125,7 +142,10 @@ def test_acceptance_05_06_07_08_corruption_concurrency_cycles_and_upstream_inval
     p_conc = storage.create_managed_project(repo, "conc", title="并发", parent_id="sys")
     p_dag = storage.create_managed_project(repo, "dag", title="依赖", parent_id="sys")
 
-    # 并发更新 8 个任务并刷新祖先
+    # 并发更新 8 个任务并刷新祖先（先在冻结提交内准备好共享受控测试文件，避免并发写源树）
+    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / "tests" / "unit").mkdir(parents=True, exist_ok=True)
+    (repo / "tests" / "unit" / "test_conc_shared.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
     for i in range(8):
         tdir = storage.create_managed_task(repo, "conc", f"w{i}", title=f"W{i}")
         (tdir / "report.md").write_text(f"# W{i}\n", encoding="utf-8")
@@ -134,9 +154,21 @@ def test_acceptance_05_06_07_08_corruption_concurrency_cycles_and_upstream_inval
     td = storage.create_managed_task(repo, "dag", "down", title="下游", depends_on=["up"])
     _commit_all(repo, "freeze-conc-and-dag-inputs")
 
+    shared_conc_exec = verification.execute_pytest_run(
+        repo, "conc", "w0", targets=["tests/unit/test_conc_shared.py"], tier="L2_targeted", require_clean_source=True,
+    )
+
     def finish_worker(idx):
         tid = f"w{idx}"
-        ev = _pass_evidence(repo, "conc", tid, tmp_path, reviewer="reviewer-conc")
+        lifecycle.collect_evidence(
+            repo, "conc", tid, execution_receipt=shared_conc_exec["receipt_path"], extra_evidence=["report.md"],
+            require_clean_source=True,
+        )
+        lifecycle.record_review_receipt(
+            repo, "conc", tid, reviewer="reviewer-conc", verdict="approve",
+            evidence_refs=["report.md", "evidence/collected.json"],
+        )
+        ev = ["report.md", "evidence/collected.json", "evidence/review.json"]
         lifecycle.transition_task(repo, "conc", tid, "running", authorized=True, refresh_derived=False)
         lifecycle.transition_task(
             repo, "conc", tid, "completed",
@@ -282,3 +314,208 @@ def test_acceptance_12_14_python_and_digital_ic_domain_compatibility(tmp_path):
     sched_res = scheduler.schedule_project(repo, "dual", workspace=ws, authorized=True)
     assert sched_res["ready"] == ["ic-m", "py-m"]
     assert router.resolve_profile(None, "verification")["reasoning"] == "high"
+
+
+def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tmp_path):
+    """F002 验收：在真实项目隔离副本上验证 6 个 Task 源码作用域映射精准触发失效与下游阻断，无关修改不误伤。"""
+    repo = _init_git_repo(tmp_path / "real-copy")
+    for rel_dir in (".verilantern/managed", "src/verilantern", "tests", "skills", "docs"):
+        src_d = REPO_ROOT / rel_dir
+        if src_d.is_dir():
+            shutil.copytree(
+                src_d,
+                repo / rel_dir,
+                ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".vl-*.lock"),
+            )
+    shutil.copyfile(REPO_ROOT / ".verilantern/managed.yaml", repo / ".verilantern/managed.yaml")
+    shutil.copyfile(REPO_ROOT / "README.md", repo / "README.md")
+    _commit_all(repo, "freeze-real-copy")
+
+    expected_tasks = (
+        "state-aggregation",
+        "dependency-scheduler",
+        "context-builder",
+        "lifecycle-automation",
+        "agent-budget",
+        "automation-acceptance",
+    )
+    # 1. 所有 6 个任务均具备非空且无缺失路径的作用域映射与预留给阶段 B capability-registry 的 capability_id
+    for tid in expected_tasks:
+        scope = scheduler.resolve_task_scope(repo, "workflow-automation", tid, strict=True)
+        assert scope["all_paths"], f"{tid} 源码作用域为空"
+        assert scope["missing_paths"] == []
+        assert scope["invalid_paths"] == []
+        assert scope["categories"]["test_files"], f"{tid} 缺少 test_files"
+        assert scope["capability_id"] == f"workflow-automation/{tid}"
+
+    # 2. 沿拓扑波次用真实受控 pytest（按各任务实际 test_files 精选快速用例）在隔离副本上完成 6 项验收
+    real_smoke_targets = [
+        "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+        "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+        "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+        "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+        "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+        "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+        "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+        "tests/integration/test_workflow_automation_acceptance.py::test_acceptance_f004_tiered_verification_profiles_and_self_hosting_audit",
+        "tests/unit/test_handoff.py::test_handoff_fetch_fail_closed_and_refuses_cross_origin_redirect",
+    ]
+    exec_all = verification.execute_pytest_run(
+        repo, "workflow-automation", "automation-acceptance",
+        targets=real_smoke_targets,
+        tier="L2_targeted",
+        require_clean_source=True,
+    )
+    assert exec_all["receipt"]["all_passed"] is True
+    assert exec_all["receipt"]["isolated_snapshot"] is True
+    for tid in expected_tasks:
+        pdir = storage.managed_project_dir(repo, "workflow-automation")
+        tdir = pdir / "tasks" / tid
+        plan_doc = storage.read_doc(tdir / "plan.yaml")
+        all_nodes = {n["id"]: "completed" for n in plan_doc.get("nodes", [])}
+        gate_ids = [n["id"] for n in plan_doc.get("nodes", []) if n.get("gate")]
+        lifecycle.transition_task(repo, "workflow-automation", tid, "stale", refresh_derived=False)
+        lifecycle.recover_task(repo, "workflow-automation", tid, authorized=True, refresh_derived=False)
+        col = lifecycle.collect_evidence(
+            repo, "workflow-automation", tid,
+            execution_receipt=exec_all["receipt_path"],
+            extra_evidence=["report.md"],
+            require_clean_source=True,
+        )
+        assert col["scoped_source_sha256"], f"{tid} collected.json scoped_source_sha256 为空"
+        assert col["tests"]["coverage"]["all_covered"] is True
+        lifecycle.record_review_receipt(
+            repo, "workflow-automation", tid,
+            reviewer="isolated-reviewer", verdict="approve",
+            evidence_refs=["evidence/collected.json"],
+        )
+        lifecycle.transition_task(
+            repo, "workflow-automation", tid, "completed",
+            nodes_update=all_nodes,
+            acceptance={"verdict": "pass", "gate_ids": gate_ids},
+            remaining=[],
+            evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+            refresh_derived=False,
+        )
+
+    baseline_sched = scheduler.schedule_project(repo, "workflow-automation")
+    assert set(baseline_sched["completed"]) == set(expected_tasks)
+    assert baseline_sched["stale_downstream"] == {}
+    assert baseline_sched["source_drifted"] == {}
+
+    # 3. 修改无关文件（README.md 与 src/verilantern/wave.py）-> 零漂移、零失效
+    readme = repo / "README.md"
+    orig_readme = readme.read_text(encoding="utf-8")
+    readme.write_text(orig_readme + "\n<!-- unrelated -->\n", encoding="utf-8")
+    wave_py = repo / "src/verilantern/wave.py"
+    orig_wave = wave_py.read_text(encoding="utf-8")
+    wave_py.write_text(orig_wave + "\n# unrelated edit\n", encoding="utf-8")
+    sched_unrelated = scheduler.schedule_project(repo, "workflow-automation")
+    assert sched_unrelated["source_drifted"] == {}
+    assert sched_unrelated["stale_downstream"] == {}
+    assert set(sched_unrelated["completed"]) == set(expected_tasks)
+    readme.write_text(orig_readme, encoding="utf-8")
+    wave_py.write_text(orig_wave, encoding="utf-8")
+
+    # 4. 修改 agent-budget 实现源码 -> 仅 agent-budget 与下游 automation-acceptance 失效，其余 4 项保持有效
+    budget_py = repo / "src/verilantern/agents/budget.py"
+    orig_budget = budget_py.read_text(encoding="utf-8")
+    budget_py.write_text(orig_budget + "\n# simulated change\n", encoding="utf-8")
+    sched_budget = scheduler.schedule_project(repo, "workflow-automation")
+    assert "agent-budget" in sched_budget["source_drifted"]
+    assert "agent-budget" in sched_budget["stale_downstream"]
+    assert "automation-acceptance" in sched_budget["stale_downstream"]
+    for unaffected in ("state-aggregation", "dependency-scheduler", "context-builder", "lifecycle-automation"):
+        assert unaffected in sched_budget["completed"]
+    budget_py.write_text(orig_budget, encoding="utf-8")
+
+    # 5. 修改 dependency-scheduler 实现源码 -> dependency-scheduler 及其全部下游阻断，state-aggregation 仍有效
+    sched_py = repo / "src/verilantern/core/scheduler.py"
+    orig_sched = sched_py.read_text(encoding="utf-8")
+    sched_py.write_text(orig_sched + "\n# simulated scheduler change\n", encoding="utf-8")
+    sched_dep = scheduler.schedule_project(repo, "workflow-automation")
+    assert "dependency-scheduler" in sched_dep["source_drifted"]
+    for affected in ("dependency-scheduler", "context-builder", "lifecycle-automation", "agent-budget", "automation-acceptance"):
+        assert affected in sched_dep["stale_downstream"]
+        assert affected in sched_dep["blocked"]
+    assert "state-aggregation" in sched_dep["completed"]
+    sched_py.write_text(orig_sched, encoding="utf-8")
+
+
+def test_acceptance_f004_tiered_verification_profiles_and_self_hosting_audit():
+    """F004 验收：分层回归目标解析覆盖核心既有功能且复用现有 pytest 套件。"""
+    tier_l1, l1_targets = verification.resolve_tier_targets(REPO_ROOT, "workflow-automation", tier="l1")
+    assert tier_l1 == "L1_smoke"
+    assert any("test_git_manager.py" in t for t in l1_targets)
+    assert any("test_resources.py" in t for t in l1_targets)
+    assert any("test_managed_storage.py" in t for t in l1_targets)
+    assert any("test_state_aggregator.py" in t for t in l1_targets)
+    assert any("test_scheduler.py" in t for t in l1_targets)
+    assert any("test_context_builder.py" in t for t in l1_targets)
+    assert any("test_lifecycle.py" in t for t in l1_targets)
+    assert any("test_agent_budget.py" in t for t in l1_targets)
+    assert any("test_run.py" in t for t in l1_targets)
+    assert any("test_debug_loop.py" in t for t in l1_targets)
+
+    tier_l2, l2_targets = verification.resolve_tier_targets(
+        REPO_ROOT, "workflow-automation", tier="l2", task_id="dependency-scheduler",
+    )
+    assert tier_l2 == "L2_targeted"
+    assert l2_targets == ["tests/unit/test_scheduler.py"]
+
+    tier_l3, l3_targets = verification.resolve_tier_targets(REPO_ROOT, "workflow-automation", tier="l3")
+    assert tier_l3 == "L3_full"
+    assert l3_targets == ["tests"]
+
+
+def test_acceptance_f004_cli_verify_executes_real_l2_and_audit_enforces_dual_env(tmp_path, monkeypatch, capsys):
+    """F004/R3-10/R3-11：验证 project verify --tier l2 真实执行 pytest 并产出受控回执，且自举审计核验双环境 L3。"""
+    repo = _init_git_repo(tmp_path / "repo")
+    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / "src").mkdir()
+    (repo / "src" / "m.py").write_text("X = 1\n", encoding="utf-8")
+    (repo / "tests" / "unit").mkdir(parents=True)
+    (repo / "tests" / "unit" / "test_m.py").write_text("def test_x():\n    assert 2 * 2 == 4\n", encoding="utf-8")
+    storage.create_managed_project(repo, "tierp", title="分层验证项目")
+    t1 = storage.create_managed_task(repo, "tierp", "t1", title="任务")
+    tdoc = storage.read_doc(t1 / "task.yaml")
+    tdoc["implementation_files"] = ["src/m.py"]
+    tdoc["test_files"] = ["tests/unit/test_m.py"]
+    storage.write_doc(t1 / "task.yaml", tdoc)
+    _commit_all(repo, "freeze-tierp")
+
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k nonexistent_filter_must_be_ignored")
+    monkeypatch.setattr(
+        "sys.argv",
+        ["verilantern", "project", "verify", "tierp", "--repo", str(repo), "--tier", "l2", "--task", "t1", "--require-clean-source"],
+    )
+    assert main() == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["receipt"]["runner_kind"] == "pytest"
+    assert out["receipt"]["evidence_origin"] == verification.EVIDENCE_ORIGIN_ENGINE
+    assert out["receipt"]["isolated_snapshot"] is True
+    assert out["receipt"]["all_passed"] is True
+    assert out["receipt"]["tests"]["passed"] == 1
+
+    # 单环境 L2 完成任务后，project audit（默认要求双环境 L3）必须显式指出缺少双环境 L3 回执
+    (t1 / "report.md").write_text("# R\n", encoding="utf-8")
+    lifecycle.transition_task(repo, "tierp", "t1", "running", authorized=True, refresh_derived=False)
+    lifecycle.collect_evidence(
+        repo, "tierp", "t1", execution_receipt=out["receipt_path"], extra_evidence=["report.md"], require_clean_source=True,
+    )
+    lifecycle.record_review_receipt(
+        repo, "tierp", "t1", reviewer="rev", verdict="approve", evidence_refs=["evidence/collected.json"],
+    )
+    lifecycle.transition_task(
+        repo, "tierp", "t1", "completed",
+        acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+        remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+        refresh_derived=True,
+    )
+    audit_dual = verification.audit_project_self_hosting(repo, "tierp", require_dual_env_l3=True)
+    assert audit_dual["passed"] is False
+    assert any("missing_dual_env_l3_receipts" in b for b in audit_dual["blocking_issues"])
+    audit_single = verification.audit_project_self_hosting(repo, "tierp", require_dual_env_l3=False)
+    assert audit_single["passed"] is True
+
+

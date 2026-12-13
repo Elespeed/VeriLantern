@@ -30,7 +30,8 @@ def _stop(process) -> None:
     process.wait()
 
 
-def _execute(argv: list[str], cwd: Path, log: Path, timeout: float, cancelled=None) -> dict:
+def _execute(argv: list[str], cwd: Path, log: Path, timeout: float, cancelled=None, *,
+             env: dict[str, str] | None = None) -> dict:
     started = monotonic()
     status = {"argv": argv, "cwd": str(cwd), "exit_code": None, "timed_out": False}
     if timeout <= 0:
@@ -44,6 +45,7 @@ def _execute(argv: list[str], cwd: Path, log: Path, timeout: float, cancelled=No
                 stdout=output,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
+                env=env,
                 start_new_session=os.name == "posix",
             ) as process:
                 try:

@@ -101,7 +101,7 @@ def _sync_dir(path: Path):
 
 def write_text(path: Path, contents: str):
     path = Path(path)
-    fd, name = tempfile.mkstemp(prefix=".vl-", dir=path.parent)
+    fd, name = tempfile.mkstemp(prefix=".vl-atomic-", dir=path.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
             stream.write(contents)

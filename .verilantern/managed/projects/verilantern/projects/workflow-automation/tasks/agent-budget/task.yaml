@@ -13,3 +13,14 @@ exit_criteria:
 - 无硬编码模型名与价格、未知用量标记 unknown、任务与项目级预算超限安全停止与恢复验证通过
 plan: plan.yaml
 report: report.md
+capability_id: workflow-automation/agent-budget
+implementation_files:
+- src/verilantern/agents/budget.py
+- src/verilantern/agents/router.py
+interface_files:
+- src/verilantern/task_cli.py
+- src/verilantern/domains/software.py
+test_files:
+- tests/unit/test_agent_budget.py
+shared_dependencies:
+- src/verilantern/core/storage.py

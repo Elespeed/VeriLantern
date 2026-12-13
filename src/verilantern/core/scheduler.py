@@ -27,8 +27,18 @@ from . import storage
 
 VALID_REQUIREMENTS = frozenset({"execution", "acceptance", "integration"})
 DEFAULT_REQUIREMENT = "acceptance"
-_SOURCE_KEYS = ("design_files", "implementation_files", "source_files", "interface_files",
-                "protected_files", "outputs", "contracts")
+SCOPED_SOURCE_KEYS = (
+    "design_files",
+    "implementation_files",
+    "source_files",
+    "interface_files",
+    "test_files",
+    "shared_dependencies",
+    "protected_files",
+    "outputs",
+    "contracts",
+)
+_SOURCE_KEYS = SCOPED_SOURCE_KEYS
 _ACCEPTANCE_RECEIPTS = ("evidence/collected.json", "evidence/review.json")
 _SOURCE_SKIP = frozenset({".git", "__pycache__"})
 
@@ -345,7 +355,7 @@ def _safe_doc(root: Path, rel: str) -> dict:
 
 
 def _scoped_source_paths(tdoc: dict, binding: dict, workspace: Path | None) -> set[str]:
-    paths = _declared_paths(tdoc, _SOURCE_KEYS)
+    paths = _declared_paths(tdoc, SCOPED_SOURCE_KEYS)
     runtime = binding.get("runtime")
     if workspace is None or not isinstance(runtime, dict):
         return paths
@@ -360,6 +370,82 @@ def _scoped_source_paths(tdoc: dict, binding: dict, workspace: Path | None) -> s
     except (OSError, ValueError):
         pass
     return paths
+
+
+def resolve_task_scope(repo, project_id: str, task_id: str, *, workspace=None, strict: bool = False) -> dict:
+    """解析并校验任务的源码、测试、接口与共享依赖作用域映射（供阶段 B capability-registry 直接复用，避免重复登记）。"""
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    ws = Path(workspace).expanduser().resolve() if workspace else None
+    project_dir = storage.managed_project_dir(repo_path, project_id)
+    task_dir = storage.safe_path(project_dir, f"tasks/{storage._id(task_id)}")
+    if not task_dir.is_dir():
+        raise ValueError(f"托管任务不存在: {project_id}/{task_id}")
+    tdoc = storage.read_doc(storage.safe_path(task_dir, "task.yaml"))
+    binding = _safe_doc(task_dir, "binding.json")
+
+    missing_paths: list[str] = []
+    invalid_paths: list[str] = []
+
+    def _normalize_list(raw_items: set[str]) -> list[str]:
+        normalized: list[str] = []
+        for item in sorted(raw_items):
+            try:
+                target = _source_path(repo_path, item)
+                norm = target.relative_to(repo_path).as_posix()
+            except ValueError:
+                invalid_paths.append(item)
+                continue
+            if not target.exists():
+                missing_paths.append(norm)
+            else:
+                normalized.append(norm)
+        return sorted(set(normalized))
+
+    categories = {
+        key: _normalize_list(_declared_paths(tdoc, (key,)))
+        for key in SCOPED_SOURCE_KEYS
+    }
+    runtime_paths: dict[str, list[str]] = {"implementation": [], "tests": []}
+    runtime = binding.get("runtime")
+    if ws is not None and isinstance(runtime, dict):
+        try:
+            marker = storage.safe_path(ws, ".vl-workspace-id")
+            identity = marker.read_text(encoding="utf-8").strip()
+            if identity and identity == binding.get("workspace_identity"):
+                rp = storage._id(runtime.get("project_id"))
+                rt = storage._id(runtime.get("task_id"))
+                cfg = _safe_doc(ws, f"config/python/{rp}/{rt}.json")
+                runtime_paths["implementation"] = _normalize_list(_declared_paths(cfg, ("implementation",)))
+                runtime_paths["tests"] = _normalize_list(_declared_paths(cfg, ("tests",)))
+        except (OSError, ValueError):
+            pass
+
+    missing_paths = sorted(set(missing_paths))
+    invalid_paths = sorted(set(invalid_paths))
+    if strict and (missing_paths or invalid_paths):
+        raise ValueError(
+            f"任务 {project_id}/{task_id} 源码作用域包含不存在或非法路径: "
+            f"missing={missing_paths}, invalid={invalid_paths}"
+        )
+
+    all_paths = sorted({
+        *(p for items in categories.values() for p in items),
+        *runtime_paths["implementation"],
+        *runtime_paths["tests"],
+    })
+    capability_id = tdoc.get("capability_id") if isinstance(tdoc.get("capability_id"), str) else None
+    return {
+        "schema_version": 1,
+        "project_id": project_id,
+        "task_id": task_id,
+        "capability_id": capability_id,
+        "scope_source": "task.yaml+binding.json",
+        "categories": categories,
+        "runtime_paths": runtime_paths,
+        "all_paths": all_paths,
+        "missing_paths": missing_paths,
+        "invalid_paths": invalid_paths,
+    }
 
 
 def _file_digest(root: Path, rel: str) -> str:

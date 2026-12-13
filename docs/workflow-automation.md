@@ -40,8 +40,13 @@
    - 上下文缓存与 Agent 语义摘要绑定当前任务指纹与传递上游指纹，上游变更时自动失效并重建，绝不复用过期摘要。
 4. **生命周期自动化（`src/verilantern/core/lifecycle.py`）**
    - 集中式确定性状态机（`transition_task`），强制检验完成门禁（`acceptance.verdict == "pass"`、计划门禁节点全部完成、真实证据文件存在、`remaining` 清空）、执行引擎独立受保护文件校验（`protected_files`）、不可变候选源码快照绑定（`verify_candidate_binding`）与显式集成授权门禁（`authorized_integration=True`）。
-   - 测试回执（`collect_evidence`）与独立审核回执（`record_review_receipt`）均绑定 `candidate_commit`、`candidate_tree`、`source_snapshot_sha256` 与 `source_clean`；允许冻结候选源码后仅补充明确允许的交付记录（`evidence/**`、`report.md`、`state.json`、`status.json`、`README.md`），拒绝脏工作树、审核后源码漂移、伪造版本绑定及仅凭旧提交祖先关系认定验收或集成；历史旧格式回执保持只读兼容且不伪造缺失哈希。
+   - 测试回执（`collect_evidence`）与独立审核回执（`record_review_receipt`）均绑定 `candidate_commit`、`candidate_tree`、`source_snapshot_sha256` 与 `source_clean`；区分 `engine_executed`（由 `core/verification.py` 复用 `runner._execute`/`runner.run_target` 生成，绑定起止源码快照、命令、环境、退出码、运行 ID 与原始产物哈希，本地信任边界 `local_engine_controlled_process`）与 `imported_unverified`（外部导入报告可保留但不可冒充引擎执行证据）。允许冻结候选源码后仅补充明确允许的交付记录（`evidence/**`、`report.md`、`state.json`、`status.json`、`README.md`），拒绝脏工作树、执行期间源码漂移、审核后源码漂移、伪造版本绑定及仅凭旧提交祖先关系认定验收或集成；历史旧格式回执保持只读兼容且不伪造缺失哈希。
+   - 任务源码作用域映射由 `task.yaml`（`implementation_files`、`interface_files`、`test_files`、`shared_dependencies`、`protected_files`、可选 `capability_id`）与 `binding.json` 统一声明，并经 `scheduler.resolve_task_scope` 暴露供阶段 B `capability-registry` 直接复用，避免重复登记路径。
    - 每次合法状态变更均在操作日志（`oplog`）记录 `started` / `committed` / `derived_refreshed`（或失败状态），支持 `reconcile_task`（`task recover --reconcile-only`）补齐中断的祖先刷新、`idempotency_key` 幂等防重与租约过期异常退出恢复，并由 `doctor` 统一检出日志与派生状态不一致。
+6. **分层回归、自举门禁与跨会话 Issue 交接（`src/verilantern/core/verification.py`、`src/verilantern/core/handoff.py`）**
+   - 复用既有 pytest / Verilator 运行入口提供 L1 smoke（轻量核心旧功能冒烟）、L2 targeted（单任务 `test_files` 针对性回归）与 L3 full（交付前双环境全量回归），所有层级均产出 `engine_executed` 受控执行回执，并明确记录缺失环境（如 `UVM_HOME`/Verilator）导致的跳过原因，绝不把 skip 当 pass。
+   - `project audit` 执行工程自举门禁，一次性核验真实项目全部任务的聚合健康度、调度无失效/无漂移、不可变快照与 `engine_executed` 证据链、非空源码作用域、操作日志一致性与历史 `pending_acceptance` 只读保护。
+   - `handoff issue <N>` 提供最小可行的人工触发跨会话恢复入口（无后台轮询、无 Webhook）：读取 GitHub Issue 正文与评论，核验消息来源、分支、完整候选 SHA、本地工作树与已处理评论 ID（持久化于 `.verilantern/local/handoff/`），跳过已完成且仍有效的任务并仅对首个待办任务构建最小上下文；明确声明 Issue 评论绝不自动授予任何执行或 Git 推送/合并授权。
 5. **Agent 用量与预算管理（`src/verilantern/agents/budget.py`、`src/verilantern/agents/router.py`）**
    - 完全与模型供应商解耦，源码不硬编码任何模型名称或价格；通过 `BackendCapabilities` 适配器适配不同后端能力。
    - 记录模型调用次数、Token 用量、耗时、重试次数与可选实际费用；无法获取真实用量时显式标记 `"unknown"`，混合场景标记 `"partial"`，绝不伪造精确统计。
@@ -78,6 +83,16 @@ verilantern task recover subproj task-a --repo . --max-retries 3
 # 7. 查询任务级 / 项目级 Agent 用量与预算状态
 verilantern project budget subproj --repo .
 verilantern project budget subproj --repo . --task task-a
+
+# 8. 分层回归验证（生成 engine_executed 受控执行回执）与工程自举审计
+verilantern project verify subproj --repo . --tier l1
+verilantern project verify subproj --repo . --tier l2 --task task-a --require-clean-source
+verilantern project verify subproj --repo . --tier l3 --require-clean-source
+verilantern project audit subproj --repo .
+
+# 9. 跨会话人工触发 Issue 交接恢复（无后台轮询，不将评论视作自动授权）
+verilantern handoff issue 1 --repo . --format text
+verilantern handoff issue 1 --repo . --ack --actor agent-1
 ```
 
 ## 5. 历史工程迁移方案

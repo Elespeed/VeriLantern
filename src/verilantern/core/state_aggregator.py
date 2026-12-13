@@ -88,7 +88,7 @@ def _write_bytes_atomic(path: Path, raw: bytes) -> bool:
             pass
     import tempfile
 
-    fd, name = tempfile.mkstemp(prefix=".vl-", dir=path.parent)
+    fd, name = tempfile.mkstemp(prefix=".vl-atomic-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(raw)

@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
 
 from ..agents import budget as agent_budget
-from . import doc_bridge, scheduler, state_aggregator as agg, storage
+from . import doc_bridge, scheduler, state_aggregator as agg, storage, verification
 
 
 REPORT_AUTO_START = "<!-- verilantern:report-auto:start -->"
@@ -25,17 +25,9 @@ _DELIVERY_PROJECT_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/(?:status\.
 _DELIVERY_TASK_FILE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/(?:report\.md|state\.json)$")
 _DELIVERY_EVIDENCE_RE = re.compile(rf"^{_MANAGED_PROJECT_PREFIX}/tasks/[^/]+/evidence/(?!\.git(?:/|$)).+$")
 _EPHEMERAL_ENGINE_RE = re.compile(
-    r"^\.verilantern/(?:local/.+|(?:.+/)?\.vl-[^/]+\.lock)$"
+    r"^\.verilantern/(?:local/.+|managed/(?:.+/)?\.vl-atomic-[A-Za-z0-9_-]{8}|(?:.+/)?\.vl-[^/]+\.lock)$"
 )
-_SCOPED_SOURCE_KEYS = (
-    "design_files",
-    "implementation_files",
-    "source_files",
-    "interface_files",
-    "protected_files",
-    "outputs",
-    "contracts",
-)
+_SCOPED_SOURCE_KEYS = scheduler.SCOPED_SOURCE_KEYS
 _HEX_SHA_RE = re.compile(r"^[0-9a-f]{40}$|^[0-9a-f]{64}$")
 
 ALLOWED_TRANSITIONS: dict[str, frozenset[str]] = {
@@ -264,15 +256,16 @@ def _is_ephemeral_engine_path(rel_path: str) -> bool:
     return bool(_EPHEMERAL_ENGINE_RE.match(norm))
 
 
-def _parse_porcelain_paths(repo: Path) -> tuple[bool, list[str]]:
-    """使用 git status --porcelain=v1 -z -uall 精确列出工作树全部未提交及未跟踪路径；失败时 fail-closed 返回 False。"""
+def _parse_porcelain_detailed(repo: Path) -> tuple[bool, list[str], set[str]]:
+    """使用 git status --porcelain=v1 -z -uall 精确列出工作树全部未提交路径及纯未跟踪路径集合；失败 fail-closed。"""
     rc, raw = _git_run_raw(repo, "status", "--porcelain=v1", "-z", "-uall")
     if rc != 0:
-        return False, []
+        return False, [], set()
     if not raw:
-        return True, []
+        return True, [], set()
     tokens = raw.split("\x00")
     paths: set[str] = set()
+    untracked: set[str] = set()
     idx = 0
     while idx < len(tokens):
         entry = tokens[idx]
@@ -283,12 +276,19 @@ def _parse_porcelain_paths(repo: Path) -> tuple[bool, list[str]]:
         path = entry[3:].replace("\\", "/")
         if path:
             paths.add(path)
+            if xy == "??":
+                untracked.add(path)
         if ("R" in xy or "C" in xy) and idx < len(tokens):
             orig = tokens[idx].replace("\\", "/")
             idx += 1
             if orig:
                 paths.add(orig)
-    return True, sorted(paths)
+    return True, sorted(paths), untracked
+
+
+def _parse_porcelain_paths(repo: Path) -> tuple[bool, list[str]]:
+    ok, paths, _ = _parse_porcelain_detailed(repo)
+    return ok, paths
 
 
 def _detect_hidden_index_flags(repo: Path) -> tuple[bool, list[str]]:
@@ -348,15 +348,18 @@ def _git_diff_paths(repo: Path, base_commit: str, target_commit: str) -> list[st
 def _git_info(repo: Path) -> dict:
     rc_h1, head_before = _git_run(repo, "rev-parse", "HEAD")
     rc_b, branch = _git_run(repo, "symbolic-ref", "--short", "HEAD")
-    status_ok, porcelain_paths = _parse_porcelain_paths(repo)
+    status_ok, porcelain_paths, untracked_paths = _parse_porcelain_detailed(repo)
     flags_ok, flagged_paths = _detect_hidden_index_flags(repo)
     rc_h2, head_after = _git_run(repo, "rev-parse", "HEAD")
 
     head_stable = (rc_h1 == 0 and rc_h2 == 0 and bool(head_before) and head_before == head_after)
-    dirty_paths = sorted(set(porcelain_paths) | set(flagged_paths))
+    flagged_set = set(flagged_paths)
+    dirty_paths = sorted(set(porcelain_paths) | flagged_set)
+    # 仅豁免未跟踪且无隐藏索引标记的引擎临时文件；任何已跟踪文件或 assume-unchanged/skip-worktree 文件均绝不豁免
     dirty_source_paths = [
         p for p in dirty_paths
-        if not is_allowed_delivery_record_path(p) and not _is_ephemeral_engine_path(p)
+        if not is_allowed_delivery_record_path(p)
+        and not (p in untracked_paths and p not in flagged_set and _is_ephemeral_engine_path(p))
     ]
     dirty_delivery_paths = [p for p in dirty_paths if is_allowed_delivery_record_path(p)]
     candidate_commit = head_before if head_stable else None
@@ -450,6 +453,113 @@ def _collect_scoped_source_hashes(repo_path: Path, task_dir: Path) -> dict[str, 
     return hashes
 
 
+def _verify_collected_evidence_chain(
+    repo_path: Path,
+    project_id: str,
+    task_id: str,
+    collected: dict,
+    *,
+    expected_snapshot: str | None = None,
+    expected_commit: str | None = None,
+    allow_legacy: bool = False,
+) -> dict:
+    """统一核验 collected.json 的受控执行证据链、原始产物哈希与权威任务作用域测试覆盖（供审批/完成/集成/审计共用）。"""
+    col_tests = collected.get("tests")
+    if not isinstance(col_tests, dict):
+        if allow_legacy:
+            return {
+                "valid": False,
+                "legacy": True,
+                "status": "legacy_unverified_binding",
+                "reason": "历史测试回执缺少结构化 tests 执行记录（仅作只读追溯，不可用于新验收）",
+            }
+        raise ValueError("结构化测试回执缺少有效的 tests 执行对象，禁止通过验收门禁")
+
+    if col_tests.get("stale_for_candidate_commit") is True:
+        raise ValueError("测试回执引用的 JUnit 报告早于当前候选提交生成，禁止沿用旧测试结果")
+
+    origin = col_tests.get("evidence_origin")
+    if origin is None:
+        if allow_legacy:
+            return {
+                "valid": False,
+                "legacy": True,
+                "status": "legacy_unverified_binding",
+                "reason": "历史测试回执缺少受控执行来源 evidence_origin（仅作只读追溯，需通过引擎受控执行重新验收）",
+            }
+        raise ValueError("测试回执缺少受控执行来源 evidence_origin，拒绝旧格式回执用于新验收或集成")
+
+    if origin != verification.EVIDENCE_ORIGIN_ENGINE or col_tests.get("verified_execution") is not True:
+        raise ValueError(
+            f"测试回执来源为 {origin!r}（非 {verification.EVIDENCE_ORIGIN_ENGINE}），"
+            "外部导入或未受控命令报告不可冒充引擎受控执行证据"
+        )
+
+    if (col_tests.get("all_passed") is not True
+            or type(col_tests.get("passed")) is not int or col_tests["passed"] < 1):
+        raise ValueError("结构化测试回执缺少有效测试通过结果（all_passed 须为 True 且 passed >= 1）")
+
+    exec_entries = col_tests.get("execution_receipts")
+    if not isinstance(exec_entries, list) or not exec_entries:
+        raise ValueError("引擎执行测试回执缺少 execution_receipts 证据链")
+
+    # 始终从权威 task.yaml 作用域推导任务声明的必需测试文件，不信任可被清空的 collected.json 字段
+    scope = scheduler.resolve_task_scope(repo_path, project_id, task_id, strict=False)
+    required_tests = set(scope["categories"].get("test_files", []))
+    extra_req = col_tests.get("coverage_required_test_files")
+    if isinstance(extra_req, list):
+        required_tests.update(p for p in extra_req if isinstance(p, str) and p.strip())
+
+    verified_exec_receipts: list[dict] = []
+    parsed_junits: list[dict] = []
+    for entry in exec_entries:
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not isinstance(entry.get("sha256"), str):
+            raise ValueError("execution_receipts 项格式无效")
+        v_rec = verification.verify_execution_receipt(
+            repo_path,
+            entry["path"],
+            expected_project_id=project_id,
+            expected_snapshot=expected_snapshot,
+            require_passed=True,
+            require_isolated=True,
+        )
+        if v_rec["receipt_sha256"] != entry["sha256"]:
+            raise ValueError(f"受控执行回执哈希与 collected.json 记录不符: {entry['path']}")
+        if expected_commit is not None and v_rec["candidate_commit"] != expected_commit:
+            _verify_delivery_only_commit_pair(
+                repo_path, v_rec["candidate_commit"], expected_commit, v_rec["source_snapshot_sha256"],
+            )
+        if v_rec.get("parsed_junit") is not None:
+            parsed_junits.append(v_rec["parsed_junit"])
+        verified_exec_receipts.append({
+            "path": v_rec["receipt_path"],
+            "run_id": v_rec["run_id"],
+            "runner_kind": v_rec["runner_kind"],
+            "tier": v_rec["tier"],
+            "candidate_commit": v_rec["candidate_commit"],
+            "environment": v_rec["environment"],
+            "selected_targets": v_rec.get("selected_targets", []),
+        })
+
+    coverage = None
+    if required_tests:
+        if not parsed_junits:
+            raise ValueError("任务声明了必需 test_files，但受控执行回执缺少可验证的 JUnit 产物")
+        coverage = verification.check_aggregated_coverage(parsed_junits, sorted(required_tests))
+        if not coverage["all_covered"]:
+            raise ValueError(
+                f"受控执行回执汇总覆盖未满足任务声明的全部 test_files: {coverage['missing_or_failed']}"
+            )
+
+    return {
+        "valid": True,
+        "legacy": False,
+        "evidence_origin": origin,
+        "execution_receipts": verified_exec_receipts,
+        "coverage": coverage,
+    }
+
+
 def record_review_receipt(repo, project_id: str, task_id: str, *,
                           reviewer: str,
                           verdict: str,
@@ -507,9 +617,10 @@ def record_review_receipt(repo, project_id: str, task_id: str, *,
             raise ValueError("测试回执声明的提交或源码快照与真实 Git 对象不符，禁止签署 approve")
         if col_commit != git_info["candidate_commit"]:
             _verify_delivery_only_commit_pair(repo_path, col_commit, git_info["candidate_commit"], col_snap)
-        col_tests = collected_doc.get("tests")
-        if isinstance(col_tests, dict) and col_tests.get("stale_for_candidate_commit") is True:
-            raise ValueError("测试回执 evidence/collected.json 引用了早于当前候选提交的旧 JUnit 报告，禁止签署 approve")
+        _verify_collected_evidence_chain(
+            repo_path, project_id, task_id, collected_doc,
+            expected_snapshot=col_snap, expected_commit=col_commit, allow_legacy=False,
+        )
 
     receipt = {
         "schema_version": 1,
@@ -617,6 +728,20 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
             or actual_rev["source_snapshot_sha256"] != rev_snap):
         raise ValueError("审核回执声明的候选提交、树哈希或源码快照与真实 Git 历史不符（拒绝伪造或篡改绑定）")
 
+    # 统一校验受控执行证据链（审批/完成/集成/审计共用同一契约）
+    chain_check = _verify_collected_evidence_chain(
+        repo_path, project_id, task_id, collected,
+        expected_snapshot=col_snap, expected_commit=col_commit, allow_legacy=allow_legacy,
+    )
+    if not chain_check.get("valid"):
+        return {
+            **chain_check,
+            "candidate_commit": rev_commit,
+            "source_snapshot_sha256": rev_snap,
+        }
+    verified_exec_receipts = chain_check["execution_receipts"]
+    col_tests = collected.get("tests")
+
     # 允许测试与审核之间仅存在纯交付记录提交，禁止任何非交付源码差异
     if col_commit != rev_commit:
         _verify_delivery_only_commit_pair(repo_path, col_commit, rev_commit, rev_snap)
@@ -665,6 +790,8 @@ def verify_candidate_binding(repo, project_id: str, task_id: str, *,
         "source_snapshot_sha256": rev_snap,
         "verified_target_commit": check_commit,
         "post_freeze_delivery_paths": post_freeze_delivery_paths,
+        "evidence_origin": col_tests.get("evidence_origin") if isinstance(col_tests, dict) else None,
+        "execution_receipts": verified_exec_receipts,
     }
 
 
@@ -812,6 +939,12 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
             raise ValueError("结构化测试回执缺少有效测试通过结果（all_passed 须为 True 且 passed >= 1），禁止标记 completed")
         if tests.get("stale_for_candidate_commit") is True:
             raise ValueError("测试回执引用的 JUnit 报告早于当前候选提交生成，禁止沿用旧测试结果标记 completed")
+        if (tests.get("evidence_origin") != verification.EVIDENCE_ORIGIN_ENGINE
+                or tests.get("verified_execution") is not True):
+            raise ValueError(
+                f"测试回执来源为 {tests.get('evidence_origin')!r}，非受控引擎执行证据（{verification.EVIDENCE_ORIGIN_ENGINE}），"
+                "禁止仅凭外部导入报告标记 completed"
+            )
 
         review_path = storage.safe_path(task_dir, "evidence/review.json")
         if not review_path.is_file():
@@ -838,12 +971,15 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
         # 严格校验不可变候选源码版本绑定，防止脏工作树、伪造版本绑定与审核后源码漂移
         verify_candidate_binding(repo_path, project_id, task_dir.name, target_commit=None, allow_legacy=False)
     elif collected_path.is_file():
-        # 即使通过运行时回链核验，本地已存在的 collected.json 仍须严格校验 tests 为对象且 all_passed is True 且 passed >= 1。
+        # 若同时存在本地 collected.json，须按同一受控证据链契约核验，禁止外部导入报告绕过检查
         collected = storage.read_doc(collected_path)
-        tests = collected.get("tests")
-        if (not isinstance(tests, dict) or tests.get("all_passed") is not True
-                or type(tests.get("passed")) is not int or tests["passed"] < 1):
-            raise ValueError("本地结构化测试回执缺失有效 tests 对象或存在失败/0 通过用例，禁止标记 completed")
+        col_git = collected.get("git") if isinstance(collected.get("git"), dict) else {}
+        _verify_collected_evidence_chain(
+            repo_path, project_id, task_dir.name, collected,
+            expected_snapshot=col_git.get("source_snapshot_sha256"),
+            expected_commit=col_git.get("candidate_commit"),
+            allow_legacy=False,
+        )
 
 
 def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
@@ -1250,16 +1386,23 @@ def transition_task(repo, project_id: str, task_id: str, target_status: str, *,
 
 def collect_evidence(repo, project_id: str, task_id: str, *,
                      junit_xml: Path | str | None = None,
+                     execution_receipt: Path | str | list[Path | str] | tuple[Path | str, ...] | None = None,
+                     coverage_test_files: list[str] | tuple[str, ...] | None = None,
+                     coverage_from_task_scope: bool = False,
+                     evidence_origin: str | None = None,
                      test_command: str | None = None,
                      extra_evidence: tuple[str, ...] | list[str] = (),
                      include_git: bool = True,
                      require_clean_source: bool = False) -> dict:
-    """自动收集结构化测试结果（JUnit XML）、不可变 Git 源码快照及证据文件哈希，写入 evidence/collected.json。"""
+    """自动收集结构化测试结果、受控执行回执链、不可变 Git 源码快照及证据文件哈希，写入 evidence/collected.json。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
     project_dir = storage.managed_project_dir(repo_path, project_id)
     task_dir = storage.safe_path(project_dir, f"tasks/{storage._id(task_id)}")
     if not task_dir.is_dir():
         raise ValueError(f"托管任务不存在: {project_id}/{task_id}")
+
+    if evidence_origin == verification.EVIDENCE_ORIGIN_ENGINE and execution_receipt is None:
+        raise ValueError("禁止在未提供有效受控执行回执 execution_receipt 时声明 evidence_origin='engine_executed'")
 
     git_info = _git_info(repo_path) if include_git else None
     if require_clean_source:
@@ -1286,7 +1429,115 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
             pass
 
     test_metrics = None
-    if junit_xml is not None:
+    if execution_receipt is not None:
+        receipt_list = (
+            [execution_receipt]
+            if isinstance(execution_receipt, (str, Path))
+            else list(execution_receipt)
+        )
+        if not receipt_list:
+            raise ValueError("execution_receipt 列表不能为空")
+        # 始终从权威 task.yaml 作用域推导必需 test_files，并与显式传入覆盖集合合并
+        scope = scheduler.resolve_task_scope(repo_path, project_id, task_id, strict=False)
+        req_set = set(scope["categories"].get("test_files", []))
+        if coverage_test_files is not None:
+            req_set.update(str(p).strip() for p in coverage_test_files if isinstance(p, str) and p.strip())
+        required_cov = sorted(req_set)
+
+        expected_snap = git_info.get("source_snapshot_sha256") if git_info else None
+        verified_entries: list[dict] = []
+        verified_junits: set[str] = set()
+        parsed_junits: list[dict] = []
+        for raw_rec in receipt_list:
+            v_rec = verification.verify_execution_receipt(
+                repo_path,
+                raw_rec,
+                expected_project_id=project_id,
+                expected_snapshot=expected_snap,
+                require_passed=False,
+                require_isolated=bool(require_clean_source),
+            )
+            if git_info and git_info.get("candidate_commit") and v_rec["candidate_commit"] != git_info["candidate_commit"]:
+                _verify_delivery_only_commit_pair(
+                    repo_path, v_rec["candidate_commit"], git_info["candidate_commit"], v_rec["source_snapshot_sha256"],
+                )
+            if "junit" in v_rec["artifacts"]:
+                verified_junits.add(v_rec["artifacts"]["junit"])
+            if v_rec.get("parsed_junit") is not None:
+                parsed_junits.append(v_rec["parsed_junit"])
+            verified_entries.append({
+                "path": v_rec["receipt_path"],
+                "sha256": v_rec["receipt_sha256"],
+                "run_id": v_rec["run_id"],
+                "runner_kind": v_rec["runner_kind"],
+                "isolated_snapshot": v_rec["isolated_snapshot"],
+                "tier": v_rec["tier"],
+                "candidate_commit": v_rec["candidate_commit"],
+                "source_snapshot_sha256": v_rec["source_snapshot_sha256"],
+                "exit_code": v_rec["exit_code"],
+                "timed_out": v_rec["timed_out"],
+                "passed": v_rec["passed"],
+                "selected_targets": v_rec.get("selected_targets", []),
+                "command": v_rec["command"],
+                "environment": v_rec["environment"],
+                "tests": v_rec["tests"],
+                "artifacts": v_rec["artifacts"],
+            })
+
+        if junit_xml is not None:
+            xml_path = Path(junit_xml).expanduser().resolve(strict=True)
+            xml_sha = _sha_file(xml_path)
+            if xml_sha not in verified_junits:
+                raise ValueError("提供的 junit_xml 哈希与受控执行回执记录的 JUnit 产物不一致")
+
+        agg_coverage = (
+            verification.check_aggregated_coverage(parsed_junits, required_cov)
+            if required_cov and parsed_junits
+            else ({"all_covered": False, "details": {}, "missing_or_failed": required_cov} if required_cov else None)
+        )
+        primary = verified_entries[0]
+        p_tests = primary["tests"] or {
+            "source": Path(primary["path"]).name,
+            "total": 1 if primary["passed"] else 0,
+            "passed": 1 if primary["passed"] else 0,
+            "failed": 0 if primary["passed"] else 1,
+            "errors": 0,
+            "skipped": 0,
+            "all_passed": primary["passed"],
+        }
+        cov_ok = (agg_coverage is None) or bool(agg_coverage.get("all_covered"))
+        all_receipts_passed = all(e["passed"] for e in verified_entries) and cov_ok
+        if require_clean_source and not all_receipts_passed:
+            raise ValueError(
+                f"受控执行回执未全部通过或未满足任务测试覆盖映射（missing={agg_coverage.get('missing_or_failed') if agg_coverage else []}），拒绝采集为通过验收证据"
+            )
+        cur_snap = git_info.get("source_snapshot_sha256") if git_info else None
+        p_jsha = primary["artifacts"].get("junit")
+        if isinstance(cur_snap, str) and isinstance(p_jsha, str) and p_jsha not in junit_snapshot_history:
+            junit_snapshot_history[p_jsha] = cur_snap
+        test_metrics = {
+            "evidence_origin": verification.EVIDENCE_ORIGIN_ENGINE,
+            "verified_execution": True,
+            "trust_boundary": verification.TRUST_BOUNDARY_LOCAL_ENGINE,
+            "run_id": primary["run_id"],
+            "runner_kind": primary["runner_kind"],
+            "tier": primary["tier"],
+            "exit_code": primary["exit_code"],
+            "source": p_tests.get("source") or Path(primary["path"]).name,
+            "junit_sha256": p_jsha,
+            "stale_for_candidate_commit": False,
+            "command": test_command or " ".join(primary["command"]),
+            "total": p_tests["total"],
+            "passed": p_tests["passed"],
+            "failed": p_tests["failed"],
+            "errors": p_tests["errors"],
+            "skipped": p_tests["skipped"],
+            "all_passed": bool(all_receipts_passed and p_tests["passed"] > 0 and p_tests["failed"] == 0 and p_tests["errors"] == 0),
+            "coverage_required_test_files": required_cov,
+            "coverage": agg_coverage,
+            "execution_receipts": verified_entries,
+        }
+    elif junit_xml is not None:
         xml_path = Path(junit_xml).expanduser().resolve(strict=True)
         root = ElementTree.parse(xml_path).getroot()
         cases = root.findall(".//testcase")
@@ -1312,7 +1563,11 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                 junit_snapshot_history[junit_sha] = cur_snap
         if require_clean_source and stale_for_commit:
             raise ValueError("提供的 JUnit 测试报告早于候选提交生成或与旧源码快照完全重复，请针对当前候选版本重新执行测试")
+        # 外部单独导入的 JUnit 报告明确标记为 imported_unverified，不得仅凭 mtime/hash 冒充引擎执行证据
         test_metrics = {
+            "evidence_origin": verification.EVIDENCE_ORIGIN_IMPORTED,
+            "verified_execution": False,
+            "trust_boundary": verification.TRUST_BOUNDARY_EXTERNAL_IMPORT,
             "source": str(xml_path.name),
             "junit_sha256": junit_sha,
             "junit_mtime_utc": datetime.fromtimestamp(junit_mtime, tz=timezone.utc).isoformat(),
@@ -1402,10 +1657,15 @@ def generate_report(repo, project_id: str, task_id: str, *, workspace=None) -> P
         )
     if collected and collected.get("tests"):
         t = collected["tests"]
+        origin_note = f" origin=`{t.get('evidence_origin')}`" if t.get("evidence_origin") else ""
+        run_note = f" run_id=`{t.get('run_id')}`" if t.get("run_id") else ""
         lines.append(
             f"- 自动化测试：total={t['total']} passed={t['passed']} failed={t['failed']} "
-            f"errors={t['errors']} skipped={t['skipped']} all_passed={t['all_passed']}（来源：`{t['source']}`）"
+            f"errors={t['errors']} skipped={t['skipped']} all_passed={t['all_passed']}"
+            f"{origin_note}{run_note}（来源：`{t['source']}`）"
         )
+    if collected and isinstance(collected.get("scoped_source_sha256"), dict):
+        lines.append(f"- 源码作用域映射文件数：{len(collected['scoped_source_sha256'])}")
     nodes = state_doc.get("nodes") or {}
     if isinstance(nodes, dict) and nodes:
         lines.extend(["", "### 执行节点", ""])

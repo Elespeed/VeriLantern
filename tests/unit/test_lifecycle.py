@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 
 import pytest
 
 from verilantern.cli import main
-from verilantern.core import lifecycle, storage
+from verilantern.core import lifecycle, storage, verification
 
 
 def _init_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "README.md").write_text("# Repo\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
     for argv in (
         ["init", "-q"],
         ["config", "user.name", "Test"],
@@ -41,6 +43,23 @@ def _branch(repo):
 def _commit_all(repo, msg="freeze"):
     subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True)
     subprocess.run(["git", "-C", str(repo), "commit", "-qm", msg], check=True)
+
+
+def _engine_pass_receipt(repo, project_id, task_id, *, test_rel="tests/unit/test_dummy.py", require_clean_source=True):
+    """通过真实受控 pytest 引擎（execute_pytest_run + 冻结隔离 worktree）生成 engine_executed 运行回执。"""
+    tfile = repo / test_rel
+    if not tfile.is_file():
+        tfile.parent.mkdir(parents=True, exist_ok=True)
+        tfile.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+        _commit_all(repo, f"add-{tfile.name}")
+    return verification.execute_pytest_run(
+        repo,
+        project_id,
+        task_id,
+        targets=[test_rel],
+        tier="L2_targeted",
+        require_clean_source=require_clean_source,
+    )
 
 
 def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tmp_path):
@@ -81,10 +100,13 @@ def test_lifecycle_transitions_enforce_verifiable_gates_and_refresh_ancestors(tm
             remaining=[], evidence=["report.md"],
         )
 
-    # 先收集结构化测试回执，再签署绑定了 evidence/collected.json 与不可变候选源码快照的独立审核回执
-    junit = tmp_path / "pass.xml"
-    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, "sub", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    # 先通过引擎受控执行生成运行回执，再采集测试证据并签署绑定了不可变候选源码快照的独立审核回执
+    exec_res = _engine_pass_receipt(repo, "sub", "t1")
+    lifecycle.collect_evidence(
+        repo, "sub", "t1",
+        execution_receipt=exec_res["receipt_path"],
+        extra_evidence=["report.md"],
+    )
     lifecycle.record_review_receipt(
         repo, "sub", "t1", reviewer="independent-reviewer", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -253,23 +275,32 @@ def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ance
         evidence_refs=["report.md", "evidence/collected.json"],
         require_clean_source=False,
     )
-    with pytest.raises(ValueError, match="脏源码工作树"):
+    with pytest.raises(ValueError, match="脏源码工作树|非受控引擎执行证据"):
         lifecycle.transition_task(
             repo, "bind", "t1", "completed",
             acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
             remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
         )
+    with pytest.raises(ValueError, match="脏源码工作树"):
+        lifecycle.verify_candidate_binding(repo, "bind", "t1", allow_legacy=False)
 
-    # 2. 冻结候选源码提交 C2 后，产出针对 C2 的新 JUnit 报告，仅补充交付记录（report/evidence/state/status）允许完成验收
+    # 2. 冻结候选源码提交 C2 后，通过引擎受控运行产出针对 C2 的回执，仅补充交付记录（report/evidence/state/status）允许完成验收
+    (repo / "tests" / "unit").mkdir(parents=True, exist_ok=True)
+    (repo / "tests" / "unit" / "test_c2.py").write_text("def test_c2():\n    assert True\n", encoding="utf-8")
     _commit_all(repo, "freeze-c2")
     c2 = _head(repo)
     assert c2 != c1
-    junit_c2 = tmp_path / "junit-c2.xml"
-    junit_c2.write_text('<testsuite tests="1" name="c2"><testcase name="ok_c2"/></testsuite>\n', encoding="utf-8")
-    clean_col = lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c2, extra_evidence=["report.md"])
+    exec_c2 = _engine_pass_receipt(repo, "bind", "t1", test_rel="tests/unit/test_c2.py")
+    junit_c2 = repo / exec_c2["receipt"]["artifacts"]["junit"]["path"]
+    clean_col = lifecycle.collect_evidence(
+        repo, "bind", "t1",
+        execution_receipt=exec_c2["receipt_path"],
+        extra_evidence=["report.md"],
+    )
     assert clean_col["git"]["source_clean"] is True
     assert clean_col["git"]["candidate_commit"] == c2
     assert clean_col["tests"]["all_passed"] is True
+    assert clean_col["tests"]["evidence_origin"] == verification.EVIDENCE_ORIGIN_ENGINE
     lifecycle.record_review_receipt(
         repo, "bind", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -318,10 +349,13 @@ def test_a1_evidence_binding_rejects_dirty_worktree_source_drift_forged_and_ance
             remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
         )
 
-    # 重新对 C3 运行并产出新的 JUnit 报告后再采集测试与审核，仅提交交付记录产生 C4 -> C4 与 C3 源码快照一致，允许验收与集成
-    junit_c3 = tmp_path / "junit-c3.xml"
-    junit_c3.write_text('<testsuite tests="1" name="c3"><testcase name="ok_c3"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, "bind", "t1", junit_xml=junit_c3, extra_evidence=["report.md"])
+    # 重新对 C3 运行并产出新的受控执行回执后再采集测试与审核，仅提交交付记录产生 C4 -> C4 与 C3 源码快照一致，允许验收与集成
+    exec_c3 = _engine_pass_receipt(repo, "bind", "t1", test_rel="tests/unit/test_c2.py")
+    lifecycle.collect_evidence(
+        repo, "bind", "t1",
+        execution_receipt=exec_c3["receipt_path"],
+        extra_evidence=["report.md"],
+    )
     lifecycle.record_review_receipt(
         repo, "bind", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -399,9 +433,8 @@ def test_a2_engine_independently_enforces_protected_files(tmp_path):
     (repo / "tests" / "test_locked.py").write_text("def test_ok(): assert 1 == 1 # tampered\n", encoding="utf-8")
     _commit_all(repo, "tamper protected")
     (t1 / "report.md").write_text("# Report\n", encoding="utf-8")
-    junit = tmp_path / "junit.xml"
-    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, "prot", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    exec_prot = _engine_pass_receipt(repo, "prot", "t1", test_rel="tests/test_locked.py")
+    lifecycle.collect_evidence(repo, "prot", "t1", execution_receipt=exec_prot["receipt_path"], extra_evidence=["report.md"])
     lifecycle.record_review_receipt(
         repo, "prot", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -558,9 +591,8 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
     (repo / "tests" / "test_guard.py").write_text("def test_g(): assert 1 == 1 # edited\n", encoding="utf-8")
     _commit_all(repo, "edit-protected-dir")
     (t1 / "report.md").write_text("# R\n", encoding="utf-8")
-    junit = tmp_path / "junit.xml"
-    junit.write_text('<testsuite tests="1"><testcase name="ok"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit, extra_evidence=["report.md"])
+    exec_h1 = _engine_pass_receipt(repo, "hard", "t1", test_rel="tests/test_guard.py")
+    lifecycle.collect_evidence(repo, "hard", "t1", execution_receipt=exec_h1["receipt_path"], extra_evidence=["report.md"])
     lifecycle.record_review_receipt(
         repo, "hard", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -575,9 +607,8 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
     # 恢复受保护文件后，先验证将受保护文件移出目录（rename）仍被 --no-renames 拦截，再验证 A1-06 纯交付提交一致通过
     (repo / "tests" / "test_guard.py").rename(repo / "moved_guard.py")
     _commit_all(repo, "rename-protected-out")
-    junit_rename = tmp_path / "junit-rename.xml"
-    junit_rename.write_text('<testsuite tests="1" name="rename"><testcase name="ok_r"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit_rename, extra_evidence=["report.md"])
+    exec_ren = _engine_pass_receipt(repo, "hard", "t1", test_rel="moved_guard.py")
+    lifecycle.collect_evidence(repo, "hard", "t1", execution_receipt=exec_ren["receipt_path"], extra_evidence=["report.md"])
     lifecycle.record_review_receipt(
         repo, "hard", "t1", reviewer="rev", verdict="approve",
         evidence_refs=["report.md", "evidence/collected.json"],
@@ -592,9 +623,8 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
     (repo / "moved_guard.py").unlink()
     (repo / "tests" / "test_guard.py").write_text("def test_g(): assert True\n", encoding="utf-8")
     _commit_all(repo, "restore-protected")
-    junit_clean = tmp_path / "junit-clean.xml"
-    junit_clean.write_text('<testsuite tests="1" name="clean"><testcase name="ok_c"/></testsuite>\n', encoding="utf-8")
-    lifecycle.collect_evidence(repo, "hard", "t1", junit_xml=junit_clean, extra_evidence=["report.md"])
+    exec_clean = _engine_pass_receipt(repo, "hard", "t1", test_rel="tests/test_guard.py")
+    lifecycle.collect_evidence(repo, "hard", "t1", execution_receipt=exec_clean["receipt_path"], extra_evidence=["report.md"])
     _commit_all(repo, "delivery-only-after-collect")
     lifecycle.record_review_receipt(
         repo, "hard", "t1", reviewer="rev", verdict="approve",
@@ -618,5 +648,167 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
     olog = lifecycle.inspect_oplog(repo, "hard", "t1")
     assert any(op["op_id"] == "crashed-op-a" for op in olog["uncommitted"])
     assert not any(op["op_id"] == "crashed-op-a" for op in olog["reconciled"])
+
+
+def test_f003_distinguishes_engine_executed_from_imported_and_blocks_drift_fail_all_skip(tmp_path):
+    """F003 回归：外部导入与通用命令不可冒充引擎执行；隔离快照、覆盖汇总、执行期间漂移、失败、全跳过与篡改产物均被阻断。"""
+    repo = _init_repo(tmp_path)
+    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / "src").mkdir()
+    (repo / "src" / "mod.py").write_text("VAL = 1\n", encoding="utf-8")
+    (repo / "tests" / "unit").mkdir(parents=True)
+    (repo / "tests" / "unit" / "test_mod.py").write_text("def test_ok():\n    assert 1 + 1 == 2\n", encoding="utf-8")
+    (repo / "tests" / "unit" / "test_mod_b.py").write_text("def test_b():\n    assert True\n", encoding="utf-8")
+    (repo / "tests" / "unit" / "test_other.py").write_text("def test_other():\n    assert True\n", encoding="utf-8")
+    (repo / "tests" / "unit" / "test_fail.py").write_text("def test_boom():\n    assert False\n", encoding="utf-8")
+    (repo / "tests" / "unit" / "test_skip.py").write_text(
+        "import pytest\n@pytest.mark.skip(reason='missing env')\ndef test_s():\n    assert True\n",
+        encoding="utf-8",
+    )
+    (repo / "tests" / "unit" / "test_mutate.py").write_text(
+        "from pathlib import Path\ndef test_m():\n    Path('src/mod.py').write_text('VAL = 999\\n', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    storage.create_managed_project(repo, "ver", title="执行证据链测试")
+    t1 = storage.create_managed_task(repo, "ver", "t1", title="任务一")
+    tdoc = storage.read_doc(t1 / "task.yaml")
+    tdoc["implementation_files"] = ["src/mod.py"]
+    tdoc["test_files"] = ["tests/unit/test_mod.py", "tests/unit/test_mod_b.py"]
+    storage.write_doc(t1 / "task.yaml", tdoc)
+    _commit_all(repo, "freeze-f003")
+
+    lifecycle.transition_task(repo, "ver", "t1", "running", authorized=True)
+    (t1 / "report.md").write_text("# Report\n", encoding="utf-8")
+
+    # 1. 首次导入旧/外部 JUnit（即使 mtime 更新且哈希首次出现）：保留报告但标记为 imported_unverified，拒绝 approve 与 completed
+    ext_junit = tmp_path / "external_old.xml"
+    ext_junit.write_text(
+        '<testsuite tests="2"><testcase classname="tests.unit.test_mod" name="a"/><testcase classname="tests.unit.test_mod_b" name="b"/></testsuite>\n',
+        encoding="utf-8",
+    )
+    imported = lifecycle.collect_evidence(repo, "ver", "t1", junit_xml=ext_junit, extra_evidence=["report.md"])
+    assert imported["tests"]["evidence_origin"] == verification.EVIDENCE_ORIGIN_IMPORTED
+    assert imported["tests"]["verified_execution"] is False
+    assert imported["tests"]["trust_boundary"] == verification.TRUST_BOUNDARY_EXTERNAL_IMPORT
+    assert imported["scoped_source_sha256"]["src/mod.py"]
+
+    with pytest.raises(ValueError, match="未提供有效受控执行回执"):
+        lifecycle.collect_evidence(
+            repo, "ver", "t1", junit_xml=ext_junit, evidence_origin=verification.EVIDENCE_ORIGIN_ENGINE,
+        )
+    with pytest.raises(ValueError, match="外部导入或未受控命令报告不可冒充"):
+        lifecycle.record_review_receipt(
+            repo, "ver", "t1", reviewer="rev", verdict="approve",
+            evidence_refs=["report.md", "evidence/collected.json"],
+        )
+
+    # 2. 通用命令 execute_test_run 标记为 custom_command_unverified，不得冒充 engine_executed
+    custom_run = verification.execute_test_run(
+        repo, "ver", "t1",
+        argv=[sys.executable, "-c", "print('fake pass')"],
+        tier="custom",
+    )
+    assert custom_run["receipt"]["evidence_origin"] == verification.EVIDENCE_ORIGIN_CUSTOM
+    with pytest.raises(ValueError, match="拒绝作为引擎受控执行证据"):
+        verification.verify_execution_receipt(repo, custom_run["receipt_path"])
+
+    # 3. 隔离快照执行期间修改源码 -> isolated_worktree_mutated 检出漂移并判失败
+    drift_run = verification.execute_pytest_run(
+        repo, "ver", "t1", targets=["tests/unit/test_mutate.py"], tier="L2_targeted", require_clean_source=True,
+    )
+    assert drift_run["receipt"]["isolated_snapshot"] is True
+    assert drift_run["receipt"]["source_drifted_during_run"] is True
+    assert drift_run["receipt"]["all_passed"] is False
+    with pytest.raises(ValueError, match="执行期间发生源码漂移"):
+        verification.verify_execution_receipt(repo, drift_run["receipt_path"])
+
+    # 4. 真实失败（exit_code != 0）与全部跳过（passed == 0, skipped > 0）均不可通过
+    fail_run = verification.execute_pytest_run(
+        repo, "ver", "t1", targets=["tests/unit/test_fail.py"], tier="L2_targeted", require_clean_source=True,
+    )
+    assert fail_run["receipt"]["exit_code"] != 0
+    assert fail_run["receipt"]["all_passed"] is False
+    with pytest.raises(ValueError, match="未通过验收条件"):
+        verification.verify_execution_receipt(repo, fail_run["receipt_path"])
+
+    skip_run = verification.execute_pytest_run(
+        repo, "ver", "t1", targets=["tests/unit/test_skip.py"], tier="L2_targeted", require_clean_source=True,
+    )
+    assert skip_run["receipt"]["tests"]["passed"] == 0
+    assert skip_run["receipt"]["tests"]["skipped"] == 1
+    assert skip_run["receipt"]["all_passed"] is False
+    with pytest.raises(ValueError, match="未通过验收条件"):
+        verification.verify_execution_receipt(repo, skip_run["receipt_path"])
+
+    # 5. 无关测试文件的成功回执不能通过任务覆盖门禁（即使不显式传 coverage_from_task_scope）
+    other_run = verification.execute_pytest_run(
+        repo, "ver", "t1", targets=["tests/unit/test_other.py"], tier="L2_targeted", require_clean_source=True,
+    )
+    assert other_run["receipt"]["all_passed"] is True
+    with pytest.raises(ValueError, match="未满足任务测试覆盖映射"):
+        lifecycle.collect_evidence(
+            repo, "ver", "t1",
+            execution_receipt=other_run["receipt_path"],
+            extra_evidence=["report.md"],
+            require_clean_source=True,
+        )
+
+    # 6. 复用已存在的输出文件路径被拒绝，防止误采旧报告
+    with pytest.raises(ValueError, match="禁止复用旧文件路径"):
+        verification.execute_pytest_run(
+            repo, "ver", "t1",
+            targets=["tests/unit/test_mod.py"],
+            junit_xml=other_run["receipt"]["artifacts"]["junit"]["path"],
+            require_clean_source=True,
+        )
+
+    # 7. 多份真实受控回执汇总覆盖 task.yaml 声明的 2 个 test_files -> 审批、绑定与完成均通过；篡改产物立即识破
+    run_a = verification.execute_pytest_run(
+        repo, "ver", "t1", targets=["tests/unit/test_mod.py"], tier="L2_targeted", require_clean_source=True,
+    )
+    run_b = verification.execute_pytest_run(
+        repo, "ver", "t1", targets=["tests/unit/test_mod_b.py"], tier="L2_targeted", require_clean_source=True,
+    )
+    col_ok = lifecycle.collect_evidence(
+        repo, "ver", "t1",
+        execution_receipt=[run_a["receipt_path"], run_b["receipt_path"]],
+        extra_evidence=["report.md"],
+        require_clean_source=True,
+    )
+    assert col_ok["tests"]["evidence_origin"] == verification.EVIDENCE_ORIGIN_ENGINE
+    assert col_ok["tests"]["coverage"]["all_covered"] is True
+
+    # 篡改原始 log 产物 -> record_review_receipt 同样在审批前统一拦下（R3-05）
+    log_abs = repo / run_a["receipt"]["artifacts"]["log"]["path"]
+    orig_log = log_abs.read_bytes()
+    log_abs.write_text("tampered\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="原始产物哈希被篡改或变化"):
+        lifecycle.record_review_receipt(
+            repo, "ver", "t1", reviewer="rev", verdict="approve",
+            evidence_refs=["report.md", "evidence/collected.json"],
+        )
+    log_abs.write_bytes(orig_log)
+
+    lifecycle.record_review_receipt(
+        repo, "ver", "t1", reviewer="rev", verdict="approve",
+        evidence_refs=["report.md", "evidence/collected.json"],
+    )
+    done = lifecycle.transition_task(
+        repo, "ver", "t1", "completed",
+        acceptance={"verdict": "pass", "gate_ids": ["pytest"]},
+        remaining=[], evidence=["report.md", "evidence/collected.json", "evidence/review.json"],
+    )
+    assert done["status"] == "completed"
+
+    # 8. R3-04：已跟踪的 .vl-atomic-* 文件绝不豁免脏树检查
+    tracked_tmp = repo / ".verilantern/managed/projects/ver/.vl-atomic-12345678"
+    tracked_tmp.write_text("v1\n", encoding="utf-8")
+    _commit_all(repo, "track-atomic-name")
+    tracked_tmp.write_text("v2-dirty\n", encoding="utf-8")
+    info_dirty = lifecycle._git_info(repo)
+    assert info_dirty["source_clean"] is False
+    assert ".verilantern/managed/projects/ver/.vl-atomic-12345678" in info_dirty["dirty_source_paths"]
+
+
 
 

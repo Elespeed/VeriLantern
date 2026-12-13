@@ -11,7 +11,9 @@ from pathlib import Path
 def add_commands(commands):
     for group, actions in {
         "workspace": ("init", "status", "doctor"),
-        "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan"),
+        "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan",
+                    "verify", "audit"),
+        "handoff": ("issue",),
         "task": ("create", "edit", "plan", "run", "status", "report", "evaluate",
                  "design", "verify", "resume", "start", "sync", "bind", "debug", "cancel", "review", "integrate",
                  "resources", "context", "transition", "recover"),
@@ -21,6 +23,19 @@ def add_commands(commands):
             command = sub.add_parser(action)
             if group == "workspace":
                 command.add_argument("path", type=Path)
+                continue
+            if group == "handoff":
+                command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                command.add_argument("--workspace", type=Path)
+                command.add_argument("--github-repo", dest="github_repo", help="GitHub 仓库（owner/repo，默认从 origin 推断）")
+                command.add_argument("--allowed-author", action="append", default=[],
+                                     help="允许信任的 Issue 评论作者（默认仅信任仓库 owner）")
+                command.add_argument("--issue-json", type=Path, help="本地 Issue JSON 快照路径（仅离线/测试）")
+                command.add_argument("--max-chars", type=int, default=8000, help="下一待办任务最小上下文字符预算")
+                command.add_argument("--format", choices=("json", "text"), default="text", help="输出格式")
+                command.add_argument("--ack", action="store_true", help="持久化登记最新评论 ID 已处理")
+                command.add_argument("--actor", default="agent", help="交接确认操作者标识")
                 continue
             command.add_argument("project")
             command.add_argument("--workspace", type=Path, required=action == "migrate-target")
@@ -60,6 +75,22 @@ def add_commands(commands):
                 elif action == "budget":
                     command.add_argument("--repo", type=Path, help="托管文档所在仓库")
                     command.add_argument("--task", dest="budget_task", help="按指定任务查询预算状态")
+                elif action == "verify":
+                    command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                    command.add_argument("--tier", choices=("l1", "l2", "l3", "L1_smoke", "L2_targeted", "L3_full"),
+                                         required=True, help="分层回归级别：l1（冒烟）/l2（针对性）/l3（全量）")
+                    command.add_argument("--task", dest="verify_task", help="关联任务 ID（L2 必填或用于归档回执）")
+                    command.add_argument("--target", action="append", default=[], help="额外 pytest 目标路径")
+                    command.add_argument("--timeout", type=float, default=600.0, help="执行超时时间（秒）")
+                    command.add_argument("--require-clean-source", action="store_true",
+                                         help="要求执行前后工作树源码干净且绑定不可变提交")
+                    command.add_argument("--log-out", type=Path, help="日志输出路径（仓库相对或仓内路径）")
+                    command.add_argument("--junit-out", type=Path, help="JUnit XML 输出路径")
+                    command.add_argument("--receipt-out", type=Path, help="受控运行回执输出路径")
+                    command.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
+                elif action == "audit":
+                    command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                    command.add_argument("--target-commit", help="待核验的候选/交付提交 SHA")
                 continue
             command.add_argument("task")
             if action == "resources":
@@ -340,6 +371,27 @@ def dispatch(args):
     from .core import storage
 
     code = 0
+    if args.command == "handoff" and args.action == "issue":
+        handoff_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
+        if handoff_repo is None:
+            raise ValueError("handoff issue 需要在托管仓库内执行或显式指定 --repo")
+        from .core.handoff import recover_from_issue, render_handoff_text
+        report = recover_from_issue(
+            handoff_repo,
+            args.issue_number,
+            github_repo=args.github_repo,
+            allowed_authors=args.allowed_author or None,
+            issue_json=args.issue_json,
+            workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+            max_context_chars=args.max_chars,
+            ack=args.ack,
+            actor=args.actor,
+        )
+        if args.format == "text":
+            print(render_handoff_text(report), end="")
+        else:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if report.get("status") != "blocked" else 3
     if args.command == "workspace":
         if args.action == "init":
             result = {"workspace": str(storage.init_workspace(args.path))}
@@ -417,6 +469,44 @@ def dispatch(args):
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0 if result["allowed"] else 3
+        if args.command == "project" and args.action == "verify":
+            project_repo = getattr(args, "repo", None)
+            if project_repo is None and args.workspace is None:
+                project_repo = _managed_repo_from(Path.cwd())
+            if project_repo is None:
+                raise ValueError("project verify 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+            from .core.verification import run_tiered_verification
+            result = run_tiered_verification(
+                project_repo,
+                args.project,
+                tier=args.tier,
+                task_id=args.verify_task,
+                extra_targets=args.target,
+                timeout=args.timeout,
+                require_clean_source=args.require_clean_source,
+                log_path=args.log_out,
+                junit_xml=args.junit_out,
+                receipt_path=args.receipt_out,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                verilator=args.verilator,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["receipt"].get("all_passed") else 1
+        if args.command == "project" and args.action == "audit":
+            project_repo = getattr(args, "repo", None)
+            if project_repo is None and args.workspace is None:
+                project_repo = _managed_repo_from(Path.cwd())
+            if project_repo is None:
+                raise ValueError("project audit 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+            from .core.verification import audit_project_self_hosting
+            result = audit_project_self_hosting(
+                project_repo,
+                args.project,
+                workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+                target_commit=args.target_commit,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["passed"] else 3
         if managed_repo is not None and args.action in ("create", "edit"):
             if args.action == "create":
                 directory = storage.create_managed_task(

@@ -143,7 +143,7 @@ def main() -> int:
                     result = _doctor(args.path)
                 print(json.dumps(result, indent=2, ensure_ascii=False))
                 return 0 if result["status"] == "ready" else 3
-        if args.command in {"workspace", "project", "task"}:
+        if args.command in {"workspace", "project", "task", "handoff"}:
             from .task_cli import dispatch
             try:
                 return dispatch(args)

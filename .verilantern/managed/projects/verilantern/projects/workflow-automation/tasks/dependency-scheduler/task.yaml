@@ -13,3 +13,14 @@ exit_criteria:
 - 环/缺失/非法引用检测、Ready/Blocked/Running 计算、上游变更下游失效与并发领取验证通过
 plan: plan.yaml
 report: report.md
+capability_id: workflow-automation/dependency-scheduler
+implementation_files:
+- src/verilantern/core/scheduler.py
+interface_files:
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_scheduler.py
+shared_dependencies:
+- src/verilantern/core/storage.py
+- src/verilantern/core/git_manager.py
+- src/verilantern/core/state_aggregator.py
