@@ -1,0 +1,128 @@
+{
+  "schema_version": 1,
+  "kind": "verification_run",
+  "runner_kind": "pytest",
+  "evidence_origin": "engine_executed",
+  "trust_boundary": "local_engine_controlled_process",
+  "isolated_snapshot": true,
+  "run_id": "20261214T085250-47bfb54d48",
+  "tier": "L2_targeted",
+  "project_id": "workflow-efficiency",
+  "task_id": "model-policy",
+  "selected_targets": [
+    "tests/unit/test_agent_budget.py",
+    "tests/unit/test_codex_backend.py",
+    "tests/unit/test_model_policy.py"
+  ],
+  "started_at": "2026-12-14T08:52:50.728048+00:00",
+  "finished_at": "2026-12-14T08:52:57.413684+00:00",
+  "command": [
+    "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-rs",
+    "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\workflow-efficiency\\tasks\\model-policy\\evidence\\runs\\20261214T085250-47bfb54d48\\junit.xml",
+    "--",
+    "tests/unit/test_agent_budget.py",
+    "tests/unit/test_codex_backend.py",
+    "tests/unit/test_model_policy.py"
+  ],
+  "cwd": ".",
+  "environment": {
+    "os_name": "nt",
+    "system": "Windows",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.13.3",
+    "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+    "pytest_version": "9.2.0",
+    "verilator_requested": "verilator",
+    "verilator_available": false,
+    "verilator_version": null,
+    "uvm_home_configured": false
+  },
+  "start_git": {
+    "head_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+    "candidate_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+    "candidate_tree": "3dd0ead5e1d469399bc461f816367acb7c025e52",
+    "source_snapshot_sha256": "a7c34e1051d890e86c116ae5cee588017b019e61c85f18b4ab6a923cc1615972",
+    "branch": "feat/workflow-efficiency",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/receipt.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/receipt.json"
+    ],
+    "status_ok": true
+  },
+  "end_git": {
+    "head_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+    "candidate_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+    "candidate_tree": "3dd0ead5e1d469399bc461f816367acb7c025e52",
+    "source_snapshot_sha256": "a7c34e1051d890e86c116ae5cee588017b019e61c85f18b4ab6a923cc1615972",
+    "branch": "feat/workflow-efficiency",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/receipt.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/runs/20261214T085207-36a9a91b67/receipt.json"
+    ],
+    "status_ok": true
+  },
+  "source_drifted_during_run": false,
+  "drift_reasons": [],
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 4.799,
+  "launch_error": null,
+  "junit_parse_error": null,
+  "tests": {
+    "source": "junit.xml",
+    "junit_sha256": "01b9cfc3396dd8b33dc69863f1ecb7266a1117512cac700dcfa7d691013020c2",
+    "total": 27,
+    "passed": 27,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "skip_reasons": [],
+    "all_passed": true
+  },
+  "artifacts": {
+    "log": {
+      "path": ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/pytest.txt",
+      "exists": true,
+      "bytes": 101,
+      "sha256": "0ae7bcad77c5afcd879fc06ef678fc1c76ff4790db65e10114d056865f6a7d93"
+    },
+    "junit": {
+      "path": ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/runs/20261214T085250-47bfb54d48/junit.xml",
+      "exists": true,
+      "bytes": 3485,
+      "sha256": "01b9cfc3396dd8b33dc69863f1ecb7266a1117512cac700dcfa7d691013020c2"
+    }
+  },
+  "all_passed": true
+}

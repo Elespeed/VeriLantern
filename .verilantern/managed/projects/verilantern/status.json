@@ -5,35 +5,36 @@
     "projects/delivery-orchestration/status.json",
     "projects/self-hosting/status.json",
     "projects/v1/status.json",
-    "projects/workflow-automation/status.json"
+    "projects/workflow-automation/status.json",
+    "projects/workflow-efficiency/status.json"
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "50877c8389028cf21a8e509238646a7b6656c9e805d391971d561126b916e5de",
+  "source_fingerprint": "e054056fe7087db96c87b0a2ab7fd66aa29c4f92edf076d4e150b3b20c47daee",
   "summary": {
-    "total_tasks": 30,
+    "total_tasks": 33,
     "direct_tasks": 0,
-    "descendant_projects": 4,
+    "descendant_projects": 5,
     "execution_counts": {
-      "completed": 24,
+      "completed": 27,
       "pending_acceptance": 6
     },
     "acceptance_counts": {
-      "pass": 14,
+      "pass": 17,
       "pending": 6,
       "recorded_completed": 10
     },
     "integration_counts": {
       "merged": 1,
-      "unknown": 29
+      "unknown": 32
     },
     "resource_counts": {
       "preview_complete": 1,
-      "unrecorded": 29
+      "unrecorded": 32
     },
     "nodes": {
-      "total": 107,
-      "completed": 63,
+      "total": 119,
+      "completed": 75,
       "pending": 44,
       "running": 0,
       "blocked": 0,
@@ -364,6 +365,33 @@
           "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json",
           "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review.json"
         ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "model-policy",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "verification-efficiency",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "verification-policy",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review-history.jsonl"
+        ]
       }
     ],
     "tasks": {},
@@ -476,6 +504,33 @@
         "nodes": {
           "total": 25,
           "completed": 25,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "workflow-efficiency": {
+        "title": "Workflow Efficiency — 简化模型委派、按需回归与证据复用",
+        "status": "completed",
+        "healthy": true,
+        "total_tasks": 3,
+        "execution_counts": {
+          "completed": 3
+        },
+        "acceptance_counts": {
+          "pass": 3
+        },
+        "integration_counts": {
+          "unknown": 3
+        },
+        "resource_counts": {
+          "unrecorded": 3
+        },
+        "nodes": {
+          "total": 12,
+          "completed": 12,
           "pending": 0,
           "running": 0,
           "blocked": 0,

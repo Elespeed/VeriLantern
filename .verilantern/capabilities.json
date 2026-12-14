@@ -19,13 +19,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -45,7 +45,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/context_builder.py",
         "src/verilantern/core/policy.py",
@@ -81,13 +81,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "core",
       "entry_points": [
@@ -111,7 +111,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/review_protocol.py",
         "src/verilantern/core/scheduler.py",
@@ -153,13 +153,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "approve_with_limitations",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -180,7 +180,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/capability_registry.py",
         "src/verilantern/core/delivery_receipt.py",
@@ -220,13 +220,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -244,7 +244,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/agents/budget.py",
         "src/verilantern/core/publication.py",
@@ -283,13 +283,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -310,7 +310,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/delivery_receipt.py",
         "src/verilantern/core/policy.py",
@@ -344,13 +344,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "approve_with_limitations",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -373,7 +373,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/storage.py"
       ],
@@ -407,13 +407,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "approve_with_limitations",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -435,7 +435,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/policy.py",
         "src/verilantern/core/storage.py"
@@ -824,25 +824,221 @@
         "tests/unit/test_state_aggregator.py"
       ],
       "title": "状态聚合与自动索引"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/github-handoff",
+        "workflow-automation/agent-budget"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-efficiency/model-policy: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "core",
+      "entry_points": [
+        "AGENTS.md",
+        "verilantern.agents.budget",
+        "verilantern.agents.router"
+      ],
+      "id": "workflow-efficiency/model-policy",
+      "implementation_files": [
+        "AGENTS.md",
+        "skills/verilantern/SKILL.md",
+        "src/verilantern/agents/budget.py",
+        "src/verilantern/agents/router.py"
+      ],
+      "interface_files": [
+        "src/verilantern/core/context_builder.py",
+        "src/verilantern/core/handoff.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "以 AGENTS.md 为唯一子 Agent 默认模型与思考等级入口规范，修正 router 旧默认冲突并在 budget 中如实记录委派与不可观测字段。",
+      "tasks": [
+        "workflow-efficiency/model-policy"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_budget.py",
+        "tests/unit/test_codex_backend.py",
+        "tests/unit/test_model_policy.py"
+      ],
+      "title": "简化模型选择与委派记录规范"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/branch-publication",
+        "delivery-orchestration/delivery-receipt",
+        "delivery-orchestration/review-protocol",
+        "workflow-efficiency/verification-policy"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-efficiency/verification-efficiency: receipt.json 跳过 3 项",
+            "workflow-efficiency/verification-efficiency: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project preflight",
+        "verilantern.core.lifecycle",
+        "verilantern.core.publication",
+        "verilantern.core.verification"
+      ],
+      "id": "workflow-efficiency/verification-efficiency",
+      "implementation_files": [
+        "src/verilantern/core/delivery_receipt.py",
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/publication.py",
+        "src/verilantern/core/review_protocol.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "interface_files": [
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/capability_registry.py",
+        "src/verilantern/core/scheduler.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "提供廉价预检流水线、分层超时默认值、可验证的作用域级证据继承溯源与批量收口派生刷新简化。",
+      "tasks": [
+        "workflow-efficiency/verification-efficiency"
+      ],
+      "test_files": [
+        "tests/unit/test_verification_efficiency.py"
+      ],
+      "title": "廉价预检前置、证据复用与收口简化"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/global-policy",
+        "workflow-automation/lifecycle-automation"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [
+            "workflow-efficiency/verification-policy: receipt.json 跳过 5 项"
+          ],
+          "uvm_home_configured": false,
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
+          "verilator_verified": false
+        },
+        "freshness": "fresh",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "pass",
+        "source": "present",
+        "test_coverage": "verified_dual_env",
+        "version_binding": "bound"
+      },
+      "domain": "core",
+      "entry_points": [
+        "verilantern project audit --mode",
+        "verilantern.core.policy",
+        "verilantern.core.verification"
+      ],
+      "id": "workflow-efficiency/verification-policy",
+      "implementation_files": [
+        "skills/verilantern-engineering/SKILL.md",
+        "src/verilantern/core/policy.py",
+        "src/verilantern/core/verification.py"
+      ],
+      "interface_files": [
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "verified",
+      "shared_dependencies": [
+        "src/verilantern/core/lifecycle.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "统一 Fast/Balanced/Strict 验证强度规则并解除非 Strict 模式对双环境 L3 的无条件硬门禁，不设重型测试或审核轮次硬上限。",
+      "tasks": [
+        "workflow-efficiency/verification-policy"
+      ],
+      "test_files": [
+        "tests/unit/test_verification_policy.py"
+      ],
+      "title": "分级验证强度策略与门禁一致性"
     }
   ],
-  "definition_fingerprint": "25ef148cb76e8e6f66b9f4afc23902e39ad86ffd6a5f81fbdbd452fe48829d4d",
+  "definition_fingerprint": "2d1e75983042620688d85b8b27acfdbf310573607f6f99218aa374adeaf0c6f7",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "1004614eb5881dbfff6ae20a3d3fcf85f4ba816dda5f9ac0ff70c8ec71ef8942",
+  "source_fingerprint": "ed4da848098d09c050c9d5c76d7cfd9efb88fadc161a40b9713251236f6ee87c",
   "task_fingerprints": {
-    "delivery-orchestration/branch-publication": "8c7d5706f9b5e81fdc1eae21809cf457297f7a804d4521aa23f910bf5f68acfe",
-    "delivery-orchestration/capability-registry": "2d40d0571d1cf701c934c296c90695eb359690d44d7f215f6d71aae0d24744f0",
-    "delivery-orchestration/delivery-acceptance": "472e9a732b40ebfda50b1e637f0c1335968545a6a0414c7653c9fedf9dd2e8c5",
-    "delivery-orchestration/delivery-receipt": "75f7ec55b248d07e0db47c575976ce5e66e5cc208a90d579cb763d5b95b38702",
-    "delivery-orchestration/github-handoff": "9d53b0a0c7824c728ec6d49067c044c90313a5586f8b909c6d491e6edd4827df",
-    "delivery-orchestration/global-policy": "7f4b6879229d9ce6fcba741e514a7078b13b3c6f67ba36f37e316528c1fef1ae",
-    "delivery-orchestration/review-protocol": "5566a04bf58baeb63c47cd1fcd183f0c1f4c0b68a6932d9fb00aea191d3e4cb3",
-    "workflow-automation/agent-budget": "1b1c5031352831be672fc29d5d51b152057a15ed1f8fcc1b39da38cea8304e3f",
-    "workflow-automation/automation-acceptance": "c08b87d33605ca3ef1e646878ae6f090919de94ec49c50deb8d9cf2cac2b96d1",
-    "workflow-automation/context-builder": "0015743a41ce94320a416d83021f840a7a56fdd3fe77b19290d96c37f3815496",
-    "workflow-automation/dependency-scheduler": "5e55f611f80452866192b13bf8b7204ef60ac13211b2d04b28d1d41f78d6d409",
-    "workflow-automation/lifecycle-automation": "1b8d25e8ea42df14b253e8095d8f84c6af88943a7b477ef9aaab39ce071bdbee",
-    "workflow-automation/state-aggregation": "8acd46af9c20ec73e827df5298b8dfb00f78916066dd8bf2170af7b7124bd9a4"
+    "delivery-orchestration/branch-publication": "f48a1cdc1c63779472b13cf112b0814ee1b171ae5e1f35686e7e14e0601c1096",
+    "delivery-orchestration/capability-registry": "4f402ce8fbace2ff2b940a24cc92dc4a6b01437e3e4f32af8eb239e5b7a270dd",
+    "delivery-orchestration/delivery-acceptance": "4f22fe4de8c28bed1644f667c3ad5d3da3aabf76002d9e994a623677b121acea",
+    "delivery-orchestration/delivery-receipt": "0f70fefebe1dd82327c639c10b02b018590df6d51dd05693c757701115a466d5",
+    "delivery-orchestration/github-handoff": "08f188348b475f39e1ebfee8b8d2bfb737f98a5ec40f71f779eedd7c12a200a5",
+    "delivery-orchestration/global-policy": "07bc20d69b9913e2cf05c6c474ed0fbfd8946bd62831b6f4005de7cd3ba001d5",
+    "delivery-orchestration/review-protocol": "69af4188aca22fe1d287f6e065b70896f277faf3251df1fe041f91185ad1dda5",
+    "workflow-automation/agent-budget": "d1dd5559872642f4c0828157040dbd970a9eb9215653483ce73a538bef923bb4",
+    "workflow-automation/automation-acceptance": "39fd21636bf2654c79ca38155a05b9c0e3d29521f131376113ba5dc4e440cf9f",
+    "workflow-automation/context-builder": "d07771d9b4107125b725e58a2c8c8595ce458dc79db52aa5d06edb74e8fda193",
+    "workflow-automation/dependency-scheduler": "28f7b1c9c2d3389bd23b50884b45ccee8e09d6cdfadb67b50ffce6e87680eb0f",
+    "workflow-automation/lifecycle-automation": "0619d506c65b2fe42089249cb0600c8532d12bcce91eab4157c58e3556845e7c",
+    "workflow-automation/state-aggregation": "4c2839b59eacb01f631278ade5c69b0d2148cbc3386eeac847016bcbbf17ad39",
+    "workflow-efficiency/model-policy": "92daafc3dd4d1f8e671d0dc2e1e4567485a2bec4a3d17f991240fbce13eaaf1c",
+    "workflow-efficiency/verification-efficiency": "4b816af42bbd8bdabfe6aac4890b6d85c60fc3cd95fcbadd3166d35663cca398",
+    "workflow-efficiency/verification-policy": "20fc158ed1939e4651a914a45c24206819ee797772930b22e658e7a29b96ab5c"
   }
 }

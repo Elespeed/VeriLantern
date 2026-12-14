@@ -1,7 +1,35 @@
 {
   "schema_version": 1,
   "task_id": "verification-policy",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 3,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "review_protocol": "review_history_v1",
+  "last_op_id": "158cb8427cf5495ca8d570143bab3828",
+  "updated_at": "2026-12-14",
+  "base_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+  "started_upstream_fingerprints": {},
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review",
+      "balanced-l1-l2-wsl-l3",
+      "independent-review-r4"
+    ],
+    "reviewer": "codex/gpt-6.2-sol (medium)",
+    "reviewed_at": "2026-12-14",
+    "summary": "gpt-6.2-sol (Medium) 独立审核通过：Fast/Balanced/Strict 分级策略与工程 Skill、policy.yaml、project audit --mode（含 VL4-07 默认模式继承）一致且无硬上限。"
+  },
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {}
 }

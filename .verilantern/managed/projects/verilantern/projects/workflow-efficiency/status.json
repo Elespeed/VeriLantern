@@ -1,0 +1,211 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-efficiency",
+  "parent_id": "verilantern",
+  "task_states": [
+    "tasks/model-policy/state.json",
+    "tasks/verification-efficiency/state.json",
+    "tasks/verification-policy/state.json"
+  ],
+  "status": "completed",
+  "healthy": true,
+  "source_fingerprint": "e674a3e7ca7a24d3e58b91c7eabf52f9d9548bfe1a72d3a9f26c1c1a81c2995d",
+  "summary": {
+    "total_tasks": 3,
+    "direct_tasks": 3,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "completed": 3
+    },
+    "acceptance_counts": {
+      "pass": 3
+    },
+    "integration_counts": {
+      "unknown": 3
+    },
+    "resource_counts": {
+      "unrecorded": 3
+    },
+    "nodes": {
+      "total": 12,
+      "completed": 12,
+      "pending": 0,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [
+      {
+        "project": "workflow-efficiency",
+        "task": "model-policy",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "verification-efficiency",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "verification-policy",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review-history.jsonl"
+        ]
+      }
+    ],
+    "tasks": {
+      "model-policy": {
+        "title": "简化模型选择规范",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review",
+            "balanced-l1-l2-wsl-l3",
+            "independent-review-r4"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "verification-efficiency": {
+        "title": "减少重复测试、扫描与归档",
+        "status": "completed",
+        "depends_on": [
+          "verification-policy"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review",
+            "balanced-l1-l2-wsl-l3",
+            "independent-review-r4"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "verification-policy": {
+        "title": "明确测试触发时机",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review",
+            "balanced-l1-l2-wsl-l3",
+            "independent-review-r4"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
+}

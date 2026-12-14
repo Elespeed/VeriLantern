@@ -1,7 +1,35 @@
 {
   "schema_version": 1,
   "task_id": "model-policy",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 3,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "review_protocol": "review_history_v1",
+  "last_op_id": "e14d09e3392e400a9d928f2158cb5b24",
+  "updated_at": "2026-12-14",
+  "base_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+  "started_upstream_fingerprints": {},
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review",
+      "balanced-l1-l2-wsl-l3",
+      "independent-review-r4"
+    ],
+    "reviewer": "codex/gpt-6.2-sol (medium)",
+    "reviewed_at": "2026-12-14",
+    "summary": "gpt-6.2-sol (Medium) 独立审核通过：AGENTS.md 唯一入口规范、router 默认修正（含 VL4-08 复杂开发 medium）、budget 请求/实际/unknown 字段隔离与交接加载均已核验。"
+  },
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {}
 }

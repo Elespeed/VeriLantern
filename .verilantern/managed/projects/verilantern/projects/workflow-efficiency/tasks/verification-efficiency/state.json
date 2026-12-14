@@ -1,7 +1,39 @@
 {
   "schema_version": 1,
   "task_id": "verification-efficiency",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 3,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "review_protocol": "review_history_v1",
+  "last_op_id": "dc481ee66a37441cb0a5b1de6bee73b0",
+  "updated_at": "2026-12-14",
+  "base_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+  "started_upstream_fingerprints": {
+    "verification-policy": "18ed71eba7a67d56dd103e57ba236f1512e5a6e2e176a0cd13df7abf3fc31a74"
+  },
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review",
+      "balanced-l1-l2-wsl-l3",
+      "independent-review-r4"
+    ],
+    "reviewer": "codex/gpt-6.2-sol (medium)",
+    "reviewed_at": "2026-12-14",
+    "summary": "gpt-6.2-sol (Medium) 4 轮独立对抗式审核最终通过：廉价预检、分层超时、不可变提交树作用域继承（VL4-01）、批处理校验（VL4-02）、逐回执 provenance（VL4-03）、跨轮审核兼容（VL4-04/05）及未提交产物脱敏扫描（VL4-06）全部关闭。"
+  },
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {
+    "verification-policy": "18ed71eba7a67d56dd103e57ba236f1512e5a6e2e176a0cd13df7abf3fc31a74"
+  }
 }
