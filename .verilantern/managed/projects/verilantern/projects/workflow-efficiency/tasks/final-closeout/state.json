@@ -1,7 +1,44 @@
 {
   "schema_version": 1,
   "task_id": "final-closeout",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 6,
+  "status": "completed",
+  "nodes": {
+    "f1-agents-doc": "completed",
+    "f2-trim-agents": "completed",
+    "f3-policy-and-inheritance": "completed",
+    "f4-verify-and-review": "completed"
+  },
+  "review_protocol": "review_history_v1",
+  "last_op_id": "71066600e8c84722b4b96e1d194b817d",
+  "updated_at": "2026-12-14",
+  "base_commit": "4cb04255821e1c3097734f021812cc79b570e6b4",
+  "started_upstream_fingerprints": {
+    "model-policy": "395bc6af2ffb38b3d52a6213d35a7caf72d913056484c7c7610306376f9b1025",
+    "verification-policy": "cf5bf3f0cb6e7ce34a0fd82515dd4e4b979c33951072b580c3a613d99f555d7a",
+    "verification-efficiency": "371142168892134f7006c70ba47831440c8f88041333a69ab821353e85d5e5a2"
+  },
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json"
+  ],
+  "upstream_fingerprints": {
+    "model-policy": "395bc6af2ffb38b3d52a6213d35a7caf72d913056484c7c7610306376f9b1025",
+    "verification-policy": "cf5bf3f0cb6e7ce34a0fd82515dd4e4b979c33951072b580c3a613d99f555d7a",
+    "verification-efficiency": "371142168892134f7006c70ba47831440c8f88041333a69ab821353e85d5e5a2"
+  },
+  "retry_count": 0,
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "win-l1-smoke",
+      "win-l2-targeted",
+      "wsl-l3-full",
+      "independent-review-r4"
+    ],
+    "reviewer": "codex/gpt-6.2-sol-medium",
+    "reviewed_at": "2026-12-14",
+    "summary": "F1-F4 completed and verified on frozen commit c11c33710dda9167865732cb9d92b7b801b9c536"
+  },
+  "reason": "Re-accepted on frozen commit c11c337 after Balanced verification and R3 review pass"
 }

@@ -1,0 +1,5 @@
+..........................sss                                            [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\integration\test_run.py:38: Verilator is unavailable
+SKIPPED [2] tests\integration\test_debug_loop.py:15: Verilator is unavailable
+26 passed, 3 skipped in 43.88s

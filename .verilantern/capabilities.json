@@ -839,8 +839,7 @@
           ],
           "uvm_home_configured": false,
           "verified_os": [
-            "posix",
-            "windows"
+            "posix"
           ],
           "verilator_verified": false
         },
@@ -849,7 +848,7 @@
         "interface": "declared",
         "review": "pass",
         "source": "present",
-        "test_coverage": "verified_dual_env",
+        "test_coverage": "verified_single_env",
         "version_binding": "bound"
       },
       "domain": "core",
@@ -901,13 +900,11 @@
       "dimensions": {
         "environment": {
           "skipped_notes": [
-            "workflow-efficiency/verification-efficiency: receipt.json 跳过 3 项",
             "workflow-efficiency/verification-efficiency: receipt.json 跳过 5 项"
           ],
           "uvm_home_configured": false,
           "verified_os": [
-            "posix",
-            "windows"
+            "posix"
           ],
           "verilator_verified": false
         },
@@ -916,7 +913,7 @@
         "interface": "declared",
         "review": "pass",
         "source": "present",
-        "test_coverage": "verified_dual_env",
+        "test_coverage": "verified_single_env",
         "version_binding": "bound"
       },
       "domain": "core",
@@ -971,8 +968,7 @@
           ],
           "uvm_home_configured": false,
           "verified_os": [
-            "posix",
-            "windows"
+            "posix"
           ],
           "verilator_verified": false
         },
@@ -981,7 +977,7 @@
         "interface": "declared",
         "review": "pass",
         "source": "present",
-        "test_coverage": "verified_dual_env",
+        "test_coverage": "verified_single_env",
         "version_binding": "bound"
       },
       "domain": "core",
@@ -1022,23 +1018,23 @@
   "definition_fingerprint": "2d1e75983042620688d85b8b27acfdbf310573607f6f99218aa374adeaf0c6f7",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "ed4da848098d09c050c9d5c76d7cfd9efb88fadc161a40b9713251236f6ee87c",
+  "source_fingerprint": "82b2a47568f9d9d0c6ee4cc2ce79950d7d914538e7065eee754fd7e217815e97",
   "task_fingerprints": {
-    "delivery-orchestration/branch-publication": "f48a1cdc1c63779472b13cf112b0814ee1b171ae5e1f35686e7e14e0601c1096",
-    "delivery-orchestration/capability-registry": "4f402ce8fbace2ff2b940a24cc92dc4a6b01437e3e4f32af8eb239e5b7a270dd",
-    "delivery-orchestration/delivery-acceptance": "4f22fe4de8c28bed1644f667c3ad5d3da3aabf76002d9e994a623677b121acea",
-    "delivery-orchestration/delivery-receipt": "0f70fefebe1dd82327c639c10b02b018590df6d51dd05693c757701115a466d5",
-    "delivery-orchestration/github-handoff": "08f188348b475f39e1ebfee8b8d2bfb737f98a5ec40f71f779eedd7c12a200a5",
-    "delivery-orchestration/global-policy": "07bc20d69b9913e2cf05c6c474ed0fbfd8946bd62831b6f4005de7cd3ba001d5",
-    "delivery-orchestration/review-protocol": "69af4188aca22fe1d287f6e065b70896f277faf3251df1fe041f91185ad1dda5",
-    "workflow-automation/agent-budget": "d1dd5559872642f4c0828157040dbd970a9eb9215653483ce73a538bef923bb4",
-    "workflow-automation/automation-acceptance": "39fd21636bf2654c79ca38155a05b9c0e3d29521f131376113ba5dc4e440cf9f",
-    "workflow-automation/context-builder": "d07771d9b4107125b725e58a2c8c8595ce458dc79db52aa5d06edb74e8fda193",
-    "workflow-automation/dependency-scheduler": "28f7b1c9c2d3389bd23b50884b45ccee8e09d6cdfadb67b50ffce6e87680eb0f",
-    "workflow-automation/lifecycle-automation": "0619d506c65b2fe42089249cb0600c8532d12bcce91eab4157c58e3556845e7c",
-    "workflow-automation/state-aggregation": "4c2839b59eacb01f631278ade5c69b0d2148cbc3386eeac847016bcbbf17ad39",
-    "workflow-efficiency/model-policy": "92daafc3dd4d1f8e671d0dc2e1e4567485a2bec4a3d17f991240fbce13eaaf1c",
-    "workflow-efficiency/verification-efficiency": "4b816af42bbd8bdabfe6aac4890b6d85c60fc3cd95fcbadd3166d35663cca398",
-    "workflow-efficiency/verification-policy": "20fc158ed1939e4651a914a45c24206819ee797772930b22e658e7a29b96ab5c"
+    "delivery-orchestration/branch-publication": "883dac20bc5501ca8f6f1389b386eed4a407281a90a796632ac0236454908001",
+    "delivery-orchestration/capability-registry": "1a6b8de655faa89406978c030f93c0eea7456e2d8a3e125e3a07020e40a1f52e",
+    "delivery-orchestration/delivery-acceptance": "f1c863b41c7b6005891daa4e92f5811542d828875e68c5fdc740e924af58a312",
+    "delivery-orchestration/delivery-receipt": "7a5ada651378ccf302c46d2dd1d63c0c0cd5993d21391dff64288dcd558964d2",
+    "delivery-orchestration/github-handoff": "418be40f0ccecfa353bac332691928baa521ae6fdd6bfae9d2a49fdbea03dd90",
+    "delivery-orchestration/global-policy": "d08bde1b47eba0f09bb402c98500fe3d43b287e226a07b96bfa606a9362c7131",
+    "delivery-orchestration/review-protocol": "fe679882eaccc4f828a0d3e9e6eb26dfedcac863277445d83d4051e757320932",
+    "workflow-automation/agent-budget": "82837f2dd4f9a703b4c7eaa50698090d2e9ab1a792a194796dd5dcf9deedb168",
+    "workflow-automation/automation-acceptance": "a01d861114f50f5bb5209bbd0d71146f8a92931ed7946c94ddacd9b8121bce1a",
+    "workflow-automation/context-builder": "7f41b20081564ca34eeb056775eef8a35953d8ee178ba2f4d81a546e62c11830",
+    "workflow-automation/dependency-scheduler": "300dd112754b27582ebb09a0c77551f5172c7318150f3d5727a11ef2e7b159f7",
+    "workflow-automation/lifecycle-automation": "84744309f4db9e6627f10bff268505a8470db0a7c469ca6b4eb58cb6bbdb5d2f",
+    "workflow-automation/state-aggregation": "d72fc246d6ef15ef63ec4fe31474f6f7ab2371afc3891d0c12c0b8499fc913e2",
+    "workflow-efficiency/model-policy": "9b41654a63b95dd3de5f4c492aa637eea60c15acf55fd752dbcda0bd8b9f8a2f",
+    "workflow-efficiency/verification-efficiency": "785b0f67b9712617784b1a9f2c1a6e3de953bc5b5351934ca6fa8e3d42a93675",
+    "workflow-efficiency/verification-policy": "0e30c7b3e31677f959e480bdf543c714494bad47404c7fde3c5c0b68fdada1a4"
   }
 }

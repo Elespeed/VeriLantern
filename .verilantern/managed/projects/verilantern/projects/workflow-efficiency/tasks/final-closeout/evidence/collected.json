@@ -1,0 +1,474 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-efficiency",
+  "task_id": "final-closeout",
+  "collected_at": "2026-12-14T12:56:14.023486+00:00",
+  "git": {
+    "head_commit": "c11c33710dda9167865732cb9d92b7b801b9c536",
+    "candidate_commit": "c11c33710dda9167865732cb9d92b7b801b9c536",
+    "candidate_tree": "93e0f5f0dc720090911642b9e446f82bb776f0d5",
+    "source_snapshot_sha256": "06e75405eb6a3675b8e582004957fd5d72a258d9b4d1181cb6a67a0b405ff6b7",
+    "branch": "feat/workflow-efficiency",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/status.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123116-868e67681b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123116-868e67681b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123116-868e67681b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123212-1384662088/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123212-1384662088/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123212-1384662088/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123329-da596d512b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123329-da596d512b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123329-da596d512b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/state.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/report.md",
+      ".verilantern/managed/projects/verilantern/status.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/status.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123116-868e67681b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123116-868e67681b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123116-868e67681b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123212-1384662088/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123212-1384662088/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123212-1384662088/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123329-da596d512b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123329-da596d512b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T123329-da596d512b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/state.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/model-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/report.md",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/report.md",
+      ".verilantern/managed/projects/verilantern/status.json"
+    ],
+    "status_ok": true
+  },
+  "tests": {
+    "evidence_origin": "engine_executed",
+    "evidence_mode": "current_executed",
+    "verified_execution": true,
+    "trust_boundary": "local_engine_controlled_process",
+    "run_id": "20261214T125155-1e77aeae2f",
+    "runner_kind": "pytest",
+    "tier": "L1_smoke",
+    "exit_code": 0,
+    "source": "junit.xml",
+    "junit_sha256": "bd633ea53a3908e1f93fc60146ddbe21fcdb783a92d536311cb83d63a8841d06",
+    "stale_for_candidate_commit": false,
+    "command": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe -B -m pytest -q -p no:cacheprovider -rs --junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\workflow-efficiency\\tasks\\final-closeout\\evidence\\runs\\20261214T125155-1e77aeae2f\\junit.xml -- tests/unit/test_git_manager.py::test_create_isolated_and_idempotent tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat tests/unit/test_resources.py::test_measure_shared_links tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget tests/unit/test_wave.py::test_window_and_truncation tests/unit/test_runner_control.py::test_cancel_active_managed_process tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection tests/unit/test_publication.py::test_protected_branch tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication tests/unit/test_github_handoff.py::test_message_protocol tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full tests/integration/test_run.py::test_smoke_and_trace tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression",
+    "total": 29,
+    "passed": 26,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 3,
+    "all_passed": true,
+    "coverage_required_test_files": [
+      "tests/unit/test_agent_budget.py",
+      "tests/unit/test_codex_backend.py",
+      "tests/unit/test_model_policy.py",
+      "tests/unit/test_verification_efficiency.py",
+      "tests/unit/test_verification_policy.py"
+    ],
+    "coverage": {
+      "all_covered": true,
+      "details": {
+        "tests/unit/test_agent_budget.py": {
+          "module_prefix": "tests.unit.test_agent_budget",
+          "total": 9,
+          "passed": 9,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        },
+        "tests/unit/test_codex_backend.py": {
+          "module_prefix": "tests.unit.test_codex_backend",
+          "total": 30,
+          "passed": 30,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        },
+        "tests/unit/test_model_policy.py": {
+          "module_prefix": "tests.unit.test_model_policy",
+          "total": 16,
+          "passed": 16,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        },
+        "tests/unit/test_verification_efficiency.py": {
+          "module_prefix": "tests.unit.test_verification_efficiency",
+          "total": 12,
+          "passed": 12,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        },
+        "tests/unit/test_verification_policy.py": {
+          "module_prefix": "tests.unit.test_verification_policy",
+          "total": 8,
+          "passed": 8,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        }
+      },
+      "missing_or_failed": []
+    },
+    "execution_receipts": [
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125155-1e77aeae2f/receipt.json",
+        "sha256": "2819ad115d65361f854d801fe07203526b62ca156c605d8939c3b23779c6b1e0",
+        "run_id": "20261214T125155-1e77aeae2f",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L1_smoke",
+        "evidence_mode": "current_executed",
+        "candidate_commit": "c11c33710dda9167865732cb9d92b7b801b9c536",
+        "source_snapshot_sha256": "06e75405eb6a3675b8e582004957fd5d72a258d9b4d1181cb6a67a0b405ff6b7",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests/unit/test_git_manager.py::test_create_isolated_and_idempotent",
+          "tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat",
+          "tests/unit/test_resources.py::test_measure_shared_links",
+          "tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies",
+          "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+          "tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration",
+          "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+          "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+          "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+          "tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively",
+          "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+          "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+          "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+          "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
+          "tests/unit/test_wave.py::test_window_and_truncation",
+          "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+          "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+          "tests/unit/test_publication.py::test_protected_branch",
+          "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+          "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+          "tests/unit/test_github_handoff.py::test_message_protocol",
+          "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
+          "tests/integration/test_run.py::test_smoke_and_trace",
+          "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression"
+        ],
+        "command": [
+          "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\workflow-efficiency\\tasks\\final-closeout\\evidence\\runs\\20261214T125155-1e77aeae2f\\junit.xml",
+          "--",
+          "tests/unit/test_git_manager.py::test_create_isolated_and_idempotent",
+          "tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat",
+          "tests/unit/test_resources.py::test_measure_shared_links",
+          "tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies",
+          "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+          "tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration",
+          "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+          "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+          "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+          "tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively",
+          "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+          "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+          "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+          "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
+          "tests/unit/test_wave.py::test_window_and_truncation",
+          "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+          "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+          "tests/unit/test_publication.py::test_protected_branch",
+          "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+          "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+          "tests/unit/test_github_handoff.py::test_message_protocol",
+          "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
+          "tests/integration/test_run.py::test_smoke_and_trace",
+          "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression"
+        ],
+        "environment": {
+          "os_name": "nt",
+          "system": "Windows",
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python_version": "3.13.3",
+          "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+          "pytest_version": "9.2.0",
+          "verilator_requested": "verilator",
+          "verilator_available": false,
+          "verilator_version": null,
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "bd633ea53a3908e1f93fc60146ddbe21fcdb783a92d536311cb83d63a8841d06",
+          "total": 29,
+          "passed": 26,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 3,
+          "skip_reasons": [
+            {
+              "case": "tests.integration.test_run::test_smoke_and_trace",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[True]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[False]",
+              "reason": "Verilator is unavailable"
+            }
+          ],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "cbf6fe42d59938995b7ac7340aa5705232d32b6022ae2bc6c09d23dc5ab11ee8",
+          "junit": "bd633ea53a3908e1f93fc60146ddbe21fcdb783a92d536311cb83d63a8841d06"
+        }
+      },
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125243-558390fc5a/receipt.json",
+        "sha256": "ef0421bcddb37016bf74287e4f29978c0fa37e726cb17604e8ff6ceca998c230",
+        "run_id": "20261214T125243-558390fc5a",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L2_targeted",
+        "evidence_mode": "current_executed",
+        "candidate_commit": "c11c33710dda9167865732cb9d92b7b801b9c536",
+        "source_snapshot_sha256": "06e75405eb6a3675b8e582004957fd5d72a258d9b4d1181cb6a67a0b405ff6b7",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests/unit/test_agent_budget.py",
+          "tests/unit/test_codex_backend.py",
+          "tests/unit/test_model_policy.py",
+          "tests/unit/test_verification_efficiency.py",
+          "tests/unit/test_verification_policy.py"
+        ],
+        "command": [
+          "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\workflow-efficiency\\tasks\\final-closeout\\evidence\\runs\\20261214T125243-558390fc5a\\junit.xml",
+          "--",
+          "tests/unit/test_agent_budget.py",
+          "tests/unit/test_codex_backend.py",
+          "tests/unit/test_model_policy.py",
+          "tests/unit/test_verification_efficiency.py",
+          "tests/unit/test_verification_policy.py"
+        ],
+        "environment": {
+          "os_name": "nt",
+          "system": "Windows",
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python_version": "3.13.3",
+          "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+          "pytest_version": "9.2.0",
+          "verilator_requested": "verilator",
+          "verilator_available": false,
+          "verilator_version": null,
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "a20c7dc90fca00a7760545b87505a22e1621c4a8ff1b5a99f5afbba72a40da39",
+          "total": 37,
+          "passed": 37,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "skip_reasons": [],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "73386ba96af9c2903dcab9e42c7920abea60d94d3e19f11449c05393ec3c3c8f",
+          "junit": "a20c7dc90fca00a7760545b87505a22e1621c4a8ff1b5a99f5afbba72a40da39"
+        }
+      },
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/receipt.json",
+        "sha256": "3611d0ef59cb50da3ba143f89d92c25e0fd365ba1be90aa5eea5ae719d0714d2",
+        "run_id": "20261214T125419-8f8e56efe9",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L3_full",
+        "evidence_mode": "current_executed",
+        "candidate_commit": "c11c33710dda9167865732cb9d92b7b801b9c536",
+        "source_snapshot_sha256": "06e75405eb6a3675b8e582004957fd5d72a258d9b4d1181cb6a67a0b405ff6b7",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests"
+        ],
+        "command": [
+          "/usr/bin/python3",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/runs/20261214T125419-8f8e56efe9/junit.xml",
+          "--",
+          "tests"
+        ],
+        "environment": {
+          "os_name": "posix",
+          "system": "Linux",
+          "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+          "python_version": "3.10.12",
+          "python_executable": "/usr/bin/python3",
+          "pytest_version": "9.2.0",
+          "verilator_requested": "/usr/local/bin/verilator",
+          "verilator_available": true,
+          "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "d4482dff69ad7d8a87e5937c7f9a89b4eb5349f88331c58d80d29024caaed142",
+          "total": 438,
+          "passed": 433,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 5,
+          "skip_reasons": [
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_smoke-counter_smoke-pass-0]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_scoreboard_error-counter_bad_expectation-fail-1]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_mixed_matrix::test_sv_then_uvm_uses_the_same_tree",
+              "reason": "Verilator and UVM_HOME are required"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_smoke-counter_smoke-0-0]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_scoreboard_error-counter_bad_expectation-1-1]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            }
+          ],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "588c026d8475edac1a6ebd7ffc2f926ed263857427e38b974d2b769d4c0e27d0",
+          "junit": "d4482dff69ad7d8a87e5937c7f9a89b4eb5349f88331c58d80d29024caaed142"
+        }
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "evidence/collected.json",
+      "exists": true,
+      "bytes": 21336,
+      "sha256": "5f85edeccdb70fdf1ed508921fddae5cf675b3d50d1a829cfd4ed9cb62782207"
+    },
+    {
+      "path": "evidence/review.json",
+      "exists": true,
+      "bytes": 9984,
+      "sha256": "6d20b42446dd03e8690515d6c542eb535a105ff3a0832fd97764c01d72c358ce"
+    }
+  ],
+  "scoped_source_sha256": {
+    "AGENTS.md": "2c918e7bdbce24045ee506714a97615795c7788101b5d33f4c988bf4eb225bb4",
+    "skills/verilantern-engineering/SKILL.md": "c070f6d831defd6cc7b3e8d2ec2ad4114dffbcf74804c234ff76310262253e6a",
+    "src/verilantern/agents/budget.py": "84a81cd0cb6a7399ae9224ee2b4f92f559c1561222f09fcacdd6c008c431a756",
+    "src/verilantern/agents/codex.py": "a2f3cf7c1a0d21290a19c85e37987fd88397ec641125f7128bedda814821dab2",
+    "src/verilantern/agents/review.py": "37f1c3e1e5c09bc6ebc7168cb9e8ee611c3bb7bf3f5ab7ce6c921de283726e15",
+    "src/verilantern/agents/router.py": "8179db44e5126759f18626daa6f4b62eeb4ebb5ae7efb4a291671a00fec8f237",
+    "src/verilantern/core/delivery_receipt.py": "72aea08a83b1ee8c6fd471303f6f90d0645ef6241668bdd53f5f0482aab7fc43",
+    "src/verilantern/core/lifecycle.py": "25aff87b0b8edb52f0c5a60d72d6e59a3250d0aa3ad7096a8fea5a0a340f18b0",
+    "src/verilantern/core/policy.py": "84d412feab6aaed08e742c28166b16d3fc0d6320d98c2e60146cd0708f3bf026",
+    "src/verilantern/core/scheduler.py": "c1d1a06d57e26792520fe34ac4888a8c70742b187c944c239f5756b86d12fadc",
+    "src/verilantern/core/storage.py": "553a3559f277de54628d54e977f54c13d236bac01f8a062dd9dbbbd6fe036e02",
+    "src/verilantern/core/verification.py": "d633b1e3469d64b41eff01a3ab3eef636b3e1de520d506bc9ba820d7a8f5177d",
+    "src/verilantern/task_cli.py": "78e209ff33959dcdcfe1f167306cce72df5b420e405dca37d5bc6c6e6b4f1005",
+    "tests/unit/test_agent_budget.py": "e2de685c1930f5a2475bc5d335ab34db20517031a89ef57eedfd26bc23f20bc0",
+    "tests/unit/test_codex_backend.py": "ac4a44934698d01a7d429616697f7b85ed6de83c26d5e8d237282401956118d3",
+    "tests/unit/test_model_policy.py": "06eb4b6a3c70de964234eb505fb7038b0c96d88f96286a711b1c8aaaa02b2897",
+    "tests/unit/test_verification_efficiency.py": "f706fe5233334c88bf32f81f5d7190f50d46e930fa5b79b9338f7de09f637d9b",
+    "tests/unit/test_verification_policy.py": "ccb97a4f562eaa0a6dd85123f990115c68a6fb8a71fc2ddebf9b76d37f14f114"
+  },
+  "junit_snapshot_history": {
+    "0eb608f53bdbbdc83f3c88245c90360131e379ec8ad4d801116ac4b8f769298c": "9fce8c966f21b44f550b5603a75c0a9d884daa8578f434220d380ad9f65e98e0",
+    "bd633ea53a3908e1f93fc60146ddbe21fcdb783a92d536311cb83d63a8841d06": "06e75405eb6a3675b8e582004957fd5d72a258d9b4d1181cb6a67a0b405ff6b7"
+  }
+}
