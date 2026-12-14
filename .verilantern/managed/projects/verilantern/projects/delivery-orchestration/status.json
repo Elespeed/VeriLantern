@@ -13,7 +13,7 @@
   ],
   "status": "completed",
   "healthy": true,
-  "source_fingerprint": "d6849cfc0c2aed4aad78a17e911b2be7d75440ef368616772a07411fbea9a3c5",
+  "source_fingerprint": "f739ec6b1ad8a1b59effcf95acc3ab117611ac1965993f4e40654f154eb81657",
   "summary": {
     "total_tasks": 7,
     "direct_tasks": 7,
@@ -159,7 +159,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       },
       "capability-registry": {
@@ -205,7 +205,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       },
       "delivery-acceptance": {
@@ -260,7 +260,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       },
       "delivery-receipt": {
@@ -307,7 +307,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review-history.jsonl"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       },
       "github-handoff": {
@@ -355,7 +355,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review-history.jsonl"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       },
       "global-policy": {
@@ -399,7 +399,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       },
       "review-protocol": {
@@ -445,7 +445,7 @@
           "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
           "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl"
         ],
-        "updated_at": "2026-12-13",
+        "updated_at": "2026-12-14",
         "healthy": true
       }
     },

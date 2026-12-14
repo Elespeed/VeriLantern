@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task_id": "global-policy",
-  "revision": 2,
+  "revision": 5,
   "status": "completed",
   "nodes": {
     "design": "completed",
@@ -9,8 +9,8 @@
     "verification": "completed",
     "review": "completed"
   },
-  "last_op_id": "3ad19a4544a54539bf87b8569896d4b2",
-  "updated_at": "2026-12-13",
+  "last_op_id": "916b04850af3462bb892117611b183bc",
+  "updated_at": "2026-12-14",
   "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
   "started_upstream_fingerprints": {},
   "review_protocol": "review_history_v1",

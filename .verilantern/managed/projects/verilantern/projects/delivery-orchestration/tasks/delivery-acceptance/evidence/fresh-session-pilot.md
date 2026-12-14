@@ -2,7 +2,7 @@
 
 - **试点状态**：`completed`
 - **独立会话模型**：`gpt-6.2-sol (medium)`（零旧聊天历史注入，仅提供隔离仓库路径、Issue #42 快照与显式会话授权）
-- **引擎源码基线**：`0cb715bffda0431c4d09d38e6c9fa3f37aea21c4`（试点期间由 `1633024` 推进至 `0cb715b`；最终冻结源码 `6ea13d8585c600f7e8865a0001ecdfde6d46a883` 仅额外修复 `test_review_protocol.py` 与 `test_publication.py` 测试用例，零 `src/` 改动）
+- **引擎源码基线**：`0cb715bffda0431c4d09d38e6c9fa3f37aea21c4`（试点期间由 `1633024` 推进至 `0cb715b`；最终冻结源码 `3e43151ebc7ad226e647f1635c5995178efbb104` 仅追加了测试 `ids` 清理与 `delivery_receipt.py` 同项目 `L3_full` 回执复用修复及单测）
 - **沙盒仓库 / 裸远端**：隔离临时目录（离线 Issue 快照 + 本地裸远端 `origin.git`；未向真实 GitHub 仓库发测试评论）
 
 ## 闭环实测结果

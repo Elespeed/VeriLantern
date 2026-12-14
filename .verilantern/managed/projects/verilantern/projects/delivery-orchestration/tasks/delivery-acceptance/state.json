@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task_id": "delivery-acceptance",
-  "revision": 2,
+  "revision": 5,
   "status": "completed",
   "nodes": {
     "system-tests": "completed",
@@ -10,16 +10,16 @@
     "fresh-session-pilot": "completed",
     "independent-review": "completed"
   },
-  "last_op_id": "894776921e0d40bf8edf51ad86a30118",
-  "updated_at": "2026-12-13",
+  "last_op_id": "89cb6cd2f1c149f1923d5d51924b7cc6",
+  "updated_at": "2026-12-14",
   "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
   "started_upstream_fingerprints": {
-    "global-policy": "3060641fcd994f398df1599c9afe40116c53c8aa16b8a5d09b676cc2667232f7",
-    "branch-publication": "9a30a9bb2b00171a493760e867db6ebb55708b512b2e375d46af9b67cd4602d4",
-    "review-protocol": "f9ccc045ce075ede6927f9ea365caeb6d68d7ba45855ea49e40a63bd9b1db4ff",
-    "delivery-receipt": "bfa118a58e3f24b0a3368abae6b163b3d603c16be77a9a850e2b9ded77db8554",
-    "github-handoff": "eacf097d1f2c5104d344f1732feb410fccd68c739db29e3efa46380f48973328",
-    "capability-registry": "ec1f1ff90ed80bb7ff0d13fad59fab60a7b447e6983c5778bebee809ba8d0922"
+    "global-policy": "b7869dd3e8358ef6dd848c127c0d9f586b5378671ca4cfd8c43bc8a144c26a4e",
+    "branch-publication": "f0ca45408b4117237a2b201697d3c6525e66b12a36e45b31a3041521cc682fac",
+    "review-protocol": "160570a31a37211cf652c5f90ba9b366545eaa965a04ff27a2f253a1b2dfedcf",
+    "delivery-receipt": "34cc474cd53a7acdcf00ee46acdccee16a48433228c71967c0e088ce7269ce2f",
+    "github-handoff": "1acc9c979f0f80388faa43e036118dcdb3f07c40b557689e8576c4100b39e48e",
+    "capability-registry": "c4c63fa4829e814ed46d6306e9128cfc5cafb2e9c9006431b3fe5fbf3729614d"
   },
   "review_protocol": "review_history_v1",
   "acceptance": {
@@ -40,11 +40,11 @@
     "evidence/fresh-session-pilot.md"
   ],
   "upstream_fingerprints": {
-    "global-policy": "3060641fcd994f398df1599c9afe40116c53c8aa16b8a5d09b676cc2667232f7",
-    "branch-publication": "9a30a9bb2b00171a493760e867db6ebb55708b512b2e375d46af9b67cd4602d4",
-    "review-protocol": "f9ccc045ce075ede6927f9ea365caeb6d68d7ba45855ea49e40a63bd9b1db4ff",
-    "delivery-receipt": "bfa118a58e3f24b0a3368abae6b163b3d603c16be77a9a850e2b9ded77db8554",
-    "github-handoff": "eacf097d1f2c5104d344f1732feb410fccd68c739db29e3efa46380f48973328",
-    "capability-registry": "ec1f1ff90ed80bb7ff0d13fad59fab60a7b447e6983c5778bebee809ba8d0922"
+    "global-policy": "b7869dd3e8358ef6dd848c127c0d9f586b5378671ca4cfd8c43bc8a144c26a4e",
+    "branch-publication": "f0ca45408b4117237a2b201697d3c6525e66b12a36e45b31a3041521cc682fac",
+    "review-protocol": "160570a31a37211cf652c5f90ba9b366545eaa965a04ff27a2f253a1b2dfedcf",
+    "delivery-receipt": "34cc474cd53a7acdcf00ee46acdccee16a48433228c71967c0e088ce7269ce2f",
+    "github-handoff": "1acc9c979f0f80388faa43e036118dcdb3f07c40b557689e8576c4100b39e48e",
+    "capability-registry": "c4c63fa4829e814ed46d6306e9128cfc5cafb2e9c9006431b3fe5fbf3729614d"
   }
 }

@@ -2,18 +2,17 @@
   "schema_version": 1,
   "project_id": "delivery-orchestration",
   "task_id": "capability-registry",
-  "collected_at": "2026-12-13T15:30:26.585124+00:00",
+  "collected_at": "2026-12-14T02:33:34.934069+00:00",
   "git": {
-    "head_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
-    "candidate_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
-    "candidate_tree": "601db0308ac8f84a515653324194242af26ce795",
-    "source_snapshot_sha256": "55edc87f458d5b64787efd6c0401ade4e64514a67ce45642c9cd768e6e5dba6a",
+    "head_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_tree": "954f13068ba342886e83fd6694fc9160b796117f",
+    "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
     "branch": "feat/delivery-orchestration",
     "clean": false,
     "source_clean": true,
     "dirty_paths": [
       ".verilantern/capabilities.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/README.md",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/status.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl",
@@ -23,17 +22,16 @@
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/state.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151042-e7dbdd4b02/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151042-e7dbdd4b02/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151042-e7dbdd4b02/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
@@ -49,7 +47,6 @@
     "dirty_source_paths": [],
     "dirty_delivery_paths": [
       ".verilantern/capabilities.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/README.md",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/status.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl",
@@ -59,17 +56,16 @@
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/state.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151042-e7dbdd4b02/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151042-e7dbdd4b02/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151042-e7dbdd4b02/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl",
       ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
@@ -88,16 +84,16 @@
     "evidence_origin": "engine_executed",
     "verified_execution": true,
     "trust_boundary": "local_engine_controlled_process",
-    "run_id": "20261213T151144-00316e8204",
+    "run_id": "20261213T154140-48262f335b",
     "runner_kind": "pytest",
     "tier": "L3_full",
     "exit_code": 0,
     "source": "junit.xml",
-    "junit_sha256": "fc64934e6cf2a72f23696e523ca2024a1da4b8c5a1df34db2e22435f9dd5d57b",
+    "junit_sha256": "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94",
     "stale_for_candidate_commit": false,
-    "command": "/usr/bin/python3 -B -m pytest -q -p no:cacheprovider -rs --junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/junit.xml -- tests",
-    "total": 419,
-    "passed": 414,
+    "command": "/usr/bin/python3 -B -m pytest -q -p no:cacheprovider -rs --junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml -- tests",
+    "total": 420,
+    "passed": 415,
     "failed": 0,
     "errors": 0,
     "skipped": 5,
@@ -122,14 +118,14 @@
     },
     "execution_receipts": [
       {
-        "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/receipt.json",
-        "sha256": "70215a0e51e46565587903c1cba49e58bddb6a1d7fdfc33c5048c3f80bebda51",
-        "run_id": "20261213T151144-00316e8204",
+        "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+        "sha256": "44a35e5508e7c1538fc84b9aef00dcfe0fa52ed714ed268b30528743ebcb47ef",
+        "run_id": "20261213T154140-48262f335b",
         "runner_kind": "pytest",
         "isolated_snapshot": true,
         "tier": "L3_full",
-        "candidate_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
-        "source_snapshot_sha256": "55edc87f458d5b64787efd6c0401ade4e64514a67ce45642c9cd768e6e5dba6a",
+        "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+        "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
         "exit_code": 0,
         "timed_out": false,
         "passed": true,
@@ -145,7 +141,7 @@
           "-p",
           "no:cacheprovider",
           "-rs",
-          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151144-00316e8204/junit.xml",
+          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
           "--",
           "tests"
         ],
@@ -163,9 +159,9 @@
         },
         "tests": {
           "source": "junit.xml",
-          "junit_sha256": "fc64934e6cf2a72f23696e523ca2024a1da4b8c5a1df34db2e22435f9dd5d57b",
-          "total": 419,
-          "passed": 414,
+          "junit_sha256": "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94",
+          "total": 420,
+          "passed": 415,
           "failed": 0,
           "errors": 0,
           "skipped": 5,
@@ -194,19 +190,19 @@
           "all_passed": true
         },
         "artifacts": {
-          "log": "f0a0e175cdd4cab06597e71f93fac32eda4889676f08d429421db38778ba1174",
-          "junit": "fc64934e6cf2a72f23696e523ca2024a1da4b8c5a1df34db2e22435f9dd5d57b"
+          "log": "ccb39e1477dbc7159874426453fdad819bc08705547b2c97655e4f38f4df7b65",
+          "junit": "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94"
         }
       },
       {
-        "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T151415-3043232c4e/receipt.json",
-        "sha256": "f752f3829bcc9de49efd6d8619edd9ac87a02d8877e0489d3764f98afd508c0d",
-        "run_id": "20261213T151415-3043232c4e",
+        "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+        "sha256": "164f444c9311501c327951143b7a6fb8ff52dcd7069405d2f0eabe80c81e368d",
+        "run_id": "20261214T022002-4c38f74ce4",
         "runner_kind": "pytest",
         "isolated_snapshot": true,
         "tier": "L3_full",
-        "candidate_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
-        "source_snapshot_sha256": "55edc87f458d5b64787efd6c0401ade4e64514a67ce45642c9cd768e6e5dba6a",
+        "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+        "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
         "exit_code": 0,
         "timed_out": false,
         "passed": true,
@@ -222,7 +218,7 @@
           "-p",
           "no:cacheprovider",
           "-rs",
-          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\delivery-orchestration\\tasks\\delivery-acceptance\\evidence\\runs\\20261213T151415-3043232c4e\\junit.xml",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\delivery-orchestration\\tasks\\delivery-acceptance\\evidence\\runs\\20261214T022002-4c38f74ce4\\junit.xml",
           "--",
           "tests"
         ],
@@ -240,9 +236,9 @@
         },
         "tests": {
           "source": "junit.xml",
-          "junit_sha256": "45a966641c774324881adc966a244654fdb98f372caebad8a715f3bc17eae321",
-          "total": 419,
-          "passed": 399,
+          "junit_sha256": "43ae77ea2314b749a545c6a198aad87592c4ea67bdaa1176fdbd6408e45fd41c",
+          "total": 420,
+          "passed": 400,
           "failed": 0,
           "errors": 0,
           "skipped": 20,
@@ -331,8 +327,8 @@
           "all_passed": true
         },
         "artifacts": {
-          "log": "0092f167924add2fb26c89814a97276a5b1b7d08b77dbf7572e6f3dfdfa866c2",
-          "junit": "45a966641c774324881adc966a244654fdb98f372caebad8a715f3bc17eae321"
+          "log": "d77bb0032ae8fa108c06a748cb4ff222712e6ee0d13d94e7677d5b6441135c0e",
+          "junit": "43ae77ea2314b749a545c6a198aad87592c4ea67bdaa1176fdbd6408e45fd41c"
         }
       }
     ]
@@ -341,8 +337,26 @@
     {
       "path": "report.md",
       "exists": true,
-      "bytes": 1417,
-      "sha256": "682247ef80187216c0c11e76de2c66aacb6d264fc1ebf1e18bc4d4c446aaa104"
+      "bytes": 1810,
+      "sha256": "473466082db839db12c708a585ecbe5a5b187fc261c28f227feb8a67a672a303"
+    },
+    {
+      "path": "evidence/collected.json",
+      "exists": true,
+      "bytes": 21141,
+      "sha256": "4f1a7e4c2b199b0a3e20a4b8fbfc11b1956765f596543700f511951cac7efdfd"
+    },
+    {
+      "path": "evidence/review.json",
+      "exists": true,
+      "bytes": 12765,
+      "sha256": "e4a7fb2470de2305bf009f929a8f628a84699c8a482a82020d5014c4809910dd"
+    },
+    {
+      "path": "evidence/review-history.jsonl",
+      "exists": true,
+      "bytes": 39496,
+      "sha256": "403ab926d80706ccf2ca76d1ce611fb3845f6897f1cd409eaaaf75d514fc6279"
     }
   ],
   "scoped_source_sha256": {
@@ -358,6 +372,7 @@
     "tests/unit/test_capability_registry.py": "6af3052c2dc282c9f2e19ff8e1e452be324b34ed42d4e0de2ae462d110f49b95"
   },
   "junit_snapshot_history": {
-    "fc64934e6cf2a72f23696e523ca2024a1da4b8c5a1df34db2e22435f9dd5d57b": "55edc87f458d5b64787efd6c0401ade4e64514a67ce45642c9cd768e6e5dba6a"
+    "fc64934e6cf2a72f23696e523ca2024a1da4b8c5a1df34db2e22435f9dd5d57b": "55edc87f458d5b64787efd6c0401ade4e64514a67ce45642c9cd768e6e5dba6a",
+    "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70"
   }
 }
