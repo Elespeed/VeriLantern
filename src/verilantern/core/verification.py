@@ -1563,6 +1563,8 @@ def _scope_paths_digest_at_commit(repo_path: Path, commit_sha: str, paths: list[
             raise ValueError(f"提交 {commit_sha[:12]} 中缺少作用域路径: {norm}")
         entries = sorted(e for e in out.split("\x00") if e)
         for entry in entries:
+            if entry.startswith(("120000 ", "160000 ")):
+                raise ValueError(f"提交 {commit_sha[:12]} 中作用域包含符号链接或子模块条目: {entry}")
             hasher.update(f"{entry}\n".encode("utf-8"))
     return hasher.hexdigest()
 
@@ -1595,14 +1597,10 @@ def _scope_paths_from_commit(repo_path: Path, commit_sha: str, task_yaml_rel: st
     doc = storage.parse_doc_bytes(body.encode("utf-8"), ".yaml", f"{commit_sha}:{task_yaml_rel}")
     paths: set[str] = set()
     for field in scheduler.SCOPED_SOURCE_KEYS:
-        raw = doc.get(field)
-        if raw is None:
-            continue
-        if not isinstance(raw, list):
-            raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 不是列表")
-        for item in raw:
-            if not isinstance(item, str) or not item.strip():
-                raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 含无效路径")
+        valid_items, invalid_items = scheduler._raw_declared_entries(doc, field)
+        if invalid_items:
+            raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 声明无效: {invalid_items[0]}")
+        for item in valid_items:
             norm = PurePosixPath(item.replace("\\", "/")).as_posix()
             if norm.startswith("/") or ".." in PurePosixPath(norm).parts:
                 raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 含越界路径: {item}")
@@ -1795,6 +1793,10 @@ def evaluate_scope_inheritance(
     })
     scope_set = set(all_paths)
     global_set = {p.replace("\\", "/").lower() for p in global_config_paths}
+    nested_test_configs = {
+        "conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml",
+        "pyproject.toml", "tox.ini", "setup.cfg",
+    }
     affected: list[str] = []
     for rel in changed_files:
         rel_low = rel.lower()
@@ -1804,7 +1806,7 @@ def evaluate_scope_inheritance(
             or rel in watched_yamls
             or rel in ancestor_inits
             or rel_low in global_set
-            or base_name == "conftest.py"
+            or base_name in nested_test_configs
             or (base_name.startswith("requirements") and base_name.endswith(".txt"))
             or any(rel.startswith(f"{sp.rstrip('/')}/") for sp in scope_set)
         ):

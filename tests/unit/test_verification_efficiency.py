@@ -448,3 +448,119 @@ def test_scope_inheritance_respects_upstream_deps_package_init_and_environment(t
     )
     assert inh_invalid_env_type["eligible"] is False
     assert inh_invalid_env_type["reason"] == "invalid_required_environment"
+
+
+def test_scope_inheritance_nested_pytest_config_null_symlink_and_env_chain(tmp_path, monkeypatch):
+    repo = _setup_two_task_repo(tmp_path)
+    base_commit = _git(repo, "rev-parse", "HEAD")
+
+    # 1. 嵌套目录下的 .pytest.toml 变更必须使任务继承失效
+    nested_toml = repo / "tests" / "unit" / ".pytest.toml"
+    nested_toml.parent.mkdir(parents=True, exist_ok=True)
+    nested_toml.write_text("[pytest]\naddopts = '-q'\n", encoding="utf-8")
+    _git(repo, "add", "tests/unit/.pytest.toml")
+    _git(repo, "commit", "-m", "add nested .pytest.toml")
+    nested_toml_commit = _git(repo, "rev-parse", "HEAD")
+    inh_nested = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=base_commit, target_commit=nested_toml_commit,
+    )
+    assert inh_nested["eligible"] is False
+    assert inh_nested["reason"] == "scope_affected_by_changes"
+    assert "tests/unit/.pytest.toml" in inh_nested["affected_paths"]
+
+    # 2. 显式 null 与调度器一致必须被保守拒绝；单字符串路径与调度器一致可正常解析
+    t1_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t1" / "task.yaml"
+    t1_doc = storage.read_doc(t1_yaml)
+    t1_doc["shared_dependencies"] = None
+    storage.write_doc(t1_yaml, t1_doc)
+    _git(repo, "add", str(t1_yaml.relative_to(repo)))
+    _git(repo, "commit", "-m", "explicit null shared_dependencies")
+    null_commit = _git(repo, "rev-parse", "HEAD")
+    inh_null = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=null_commit, target_commit=null_commit,
+    )
+    assert inh_null["eligible"] is False
+    assert inh_null["reason"].startswith("invalid_or_unknown_scope:")
+
+    t1_doc.pop("shared_dependencies", None)
+    t1_doc["implementation_files"] = " src/alpha.py "
+    storage.write_doc(t1_yaml, t1_doc)
+    _git(repo, "add", str(t1_yaml.relative_to(repo)))
+    _git(repo, "commit", "-m", "single string scope path")
+    str_commit = _git(repo, "rev-parse", "HEAD")
+    inh_str = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=str_commit, target_commit=str_commit,
+    )
+    assert inh_str["eligible"] is True
+
+    # 3. Git 树包含 120000 符号链接条目时必须拒绝继承
+    orig_git_run_raw = lifecycle._git_run_raw
+
+    def _fake_symlink_ls_tree(repo_p, *args):
+        if args and args[0] == "ls-tree":
+            return 0, "120000 blob 1111111111111111111111111111111111111111\tsrc/alpha.py\x00"
+        return orig_git_run_raw(repo_p, *args)
+
+    monkeypatch.setattr(lifecycle, "_git_run_raw", _fake_symlink_ls_tree)
+    inh_symlink = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=str_commit, target_commit=str_commit,
+    )
+    assert inh_symlink["eligible"] is False
+    assert inh_symlink["reason"].startswith("scope_hash_failed:")
+    monkeypatch.setattr(lifecycle, "_git_run_raw", orig_git_run_raw)
+
+    # 4. 正式证据链（collect_evidence -> verify -> delivery_receipt）贯通 required_environment 校验
+    t2_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
+    assert t2_yaml.is_file()
+    l2_res = verification.run_tiered_verification(
+        repo, "eff", tier="l2", task_id="t2", require_clean_source=True,
+    )
+    receipt_path = Path(l2_res["receipt_path"])
+    actual_os = l2_res["receipt"]["environment"]["os_name"]
+    actual_pytest_ver = l2_res["receipt"]["environment"]["pytest_version"]
+    wrong_os = "posix" if actual_os != "posix" else "nt"
+
+    (repo / "docs" / "chain.md").write_text("unrelated doc\n", encoding="utf-8")
+    _git(repo, "add", "docs/chain.md")
+    _git(repo, "commit", "-m", "doc change after t2 receipt")
+    doc_commit = _git(repo, "rev-parse", "HEAD")
+
+    # 省略 required_environment 时，collect + _verify_collected_evidence_chain + delivery_receipt 均正常通过
+    col_default = lifecycle.collect_evidence(
+        repo, "eff", "t2",
+        execution_receipt=receipt_path,
+        allow_scope_inheritance=True,
+    )
+    lifecycle._verify_collected_evidence_chain(repo, "eff", "t2", col_default, expected_commit=doc_commit)
+
+    with pytest.raises(ValueError, match="不允许作用域级证据继承"):
+        lifecycle.collect_evidence(
+            repo, "eff", "t2",
+            execution_receipt=receipt_path,
+            allow_scope_inheritance=True,
+            required_environment={"os_name": wrong_os},
+        )
+
+    col_env = lifecycle.collect_evidence(
+        repo, "eff", "t2",
+        execution_receipt=receipt_path,
+        allow_scope_inheritance=True,
+        required_environment={"os_name": actual_os, "pytest_version": actual_pytest_ver},
+    )
+    lifecycle._verify_collected_evidence_chain(repo, "eff", "t2", col_env, expected_commit=doc_commit)
+    dr_ok = delivery_receipt.build_delivery_receipt(repo, "eff")
+    t2_ok_entry = next(t for t in dr_ok["objective_facts"]["tasks"] if t["task_id"] == "t2")
+    t2_runs = [r for r in t2_ok_entry["verification_runs"] if r.get("evidence_mode") == "scope_inherited"]
+    assert t2_runs and all(r.get("scope_inheritance_valid") is True for r in t2_runs)
+
+    # 篡改已收集的 required_environment 为不兼容环境：lifecycle 复核与 delivery_receipt 均拒绝
+    col_path = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "evidence" / "collected.json"
+    col_doc = storage.read_doc(col_path)
+    col_doc["tests"]["execution_receipts"][0]["required_environment"] = {"os_name": wrong_os}
+    storage.write_doc(col_path, col_doc)
+    with pytest.raises(ValueError, match="作用域级证据继承已失效"):
+        lifecycle._verify_collected_evidence_chain(repo, "eff", "t2", col_doc, expected_commit=doc_commit)
+    dr_bad = delivery_receipt.build_delivery_receipt(repo, "eff")
+    t2_bad_entry = next(t for t in dr_bad["objective_facts"]["tasks"] if t["task_id"] == "t2")
+    t2_bad_runs = [r for r in t2_bad_entry["verification_runs"] if r.get("evidence_mode") == "scope_inherited"]
+    assert t2_bad_runs and all(r.get("scope_inheritance_valid") is False for r in t2_bad_runs)

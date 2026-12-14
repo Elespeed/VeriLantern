@@ -557,12 +557,19 @@ def _verify_collected_evidence_chain(
                 _verify_delivery_only_commit_pair(
                     repo_path, v_rec["candidate_commit"], entry_inh_commit, v_rec["source_snapshot_sha256"],
                 )
+            entry_req_env = (
+                entry["required_environment"]
+                if "required_environment" in entry
+                else col_tests.get("required_environment")
+            )
             inh = verification.evaluate_scope_inheritance(
                 repo_path,
                 project_id,
                 task_id,
                 base_commit=entry_inh_commit,
                 target_commit=expected_commit,
+                receipt_environment=v_rec.get("environment"),
+                required_environment=entry_req_env,
             )
             if not inh.get("eligible"):
                 raise ValueError(
@@ -1533,7 +1540,8 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                      require_clean_source: bool = False,
                      allow_scope_inheritance: bool = False,
                      git_info_override: dict | None = None,
-                     verified_receipt_cache: dict[str, dict] | None = None) -> dict:
+                     verified_receipt_cache: dict[str, dict] | None = None,
+                     required_environment: dict | None = None) -> dict:
     """自动收集结构化测试结果、受控执行回执链、不可变 Git 源码快照及证据文件哈希，写入 evidence/collected.json。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
     project_dir = storage.managed_project_dir(repo_path, project_id)
@@ -1643,6 +1651,8 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                     task_id,
                     base_commit=v_rec["candidate_commit"],
                     target_commit=git_info["candidate_commit"],
+                    receipt_environment=v_rec.get("environment"),
+                    required_environment=required_environment,
                 )
                 if not inh.get("eligible"):
                     raise ValueError(
@@ -1674,6 +1684,7 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                     "inherited_from_commit": entry_inh_commit,
                     "inherited_from_snapshot": entry_inh_snap,
                     "unchanged_scope_sha256": entry_scope_sha,
+                    **({"required_environment": required_environment} if required_environment is not None else {}),
                 } if entry_mode == "scope_inherited" else {}),
                 "candidate_commit": v_rec["candidate_commit"],
                 "source_snapshot_sha256": v_rec["source_snapshot_sha256"],

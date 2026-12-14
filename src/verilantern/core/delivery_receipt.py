@@ -83,7 +83,8 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
             trust = {"trust_level": review_protocol.TRUST_TAMPERED, "trusted_as_engine_executed": False}
     if trust["trust_level"] == review_protocol.TRUST_TAMPERED:
         verified = {}
-    environment = _fields(verified.get("environment") or {}, _ENVIRONMENT)
+    verified_env = verified.get("environment") if isinstance(verified.get("environment"), dict) else None
+    environment = _fields(verified_env or {}, _ENVIRONMENT)
     counts = _fields(verified.get("tests") or {}, _COUNTS)
     return {
         "receipt_path": rel,
@@ -95,7 +96,7 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
             repo, verified.get("candidate_commit"), verified.get("source_snapshot_sha256"), git,
         ),
         "uvm_skipped_warning": environment["uvm_home_configured"] is False and (counts["skipped"] or 0) > 0,
-    }
+    }, verified_env
 
 
 def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, git: dict) -> tuple[list, list, str | None]:
@@ -130,7 +131,9 @@ def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, gi
         refs.setdefault(path.relative_to(repo).as_posix(), set()).add(digest if isinstance(digest, str) else None)
     run_dir = storage.safe_path(task_dir, "evidence/runs")
     paths = refs.keys() | {path.relative_to(repo).as_posix() for path in run_dir.glob("*/receipt.json")}
-    runs = [_run(repo, project_id, task_id, rel, refs.get(rel, set()), git) for rel in sorted(paths)]
+    run_pairs = [_run(repo, project_id, task_id, rel, refs.get(rel, set()), git) for rel in sorted(paths)]
+    runs = [item[0] for item in run_pairs]
+    verified_env_by_path = {item[0]["receipt_path"]: item[1] for item in run_pairs}
     entry_by_path: dict[str, dict] = {}
     for entry in entries:
         if isinstance(entry, dict) and isinstance(entry.get("path"), str):
@@ -173,10 +176,14 @@ def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, gi
                 run["scope_inheritance_valid"] = False
                 limitations.append("作用域级继承声明的基准提交与受控回执实际提交不一致")
                 continue
+            run_env = verified_env_by_path.get(run["receipt_path"])
+            req_env = ent["required_environment"] if "required_environment" in ent else tests.get("required_environment")
             inh = verification.evaluate_scope_inheritance(
                 repo, project_id, task_id,
                 base_commit=inh_commit,
                 target_commit=git.get("candidate_commit"),
+                receipt_environment=run_env,
+                required_environment=req_env,
             )
             run["scope_inheritance_valid"] = bool(inh.get("eligible"))
             if not inh.get("eligible"):
