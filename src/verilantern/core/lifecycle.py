@@ -517,23 +517,60 @@ def _verify_collected_evidence_chain(
     if isinstance(extra_req, list):
         required_tests.update(p for p in extra_req if isinstance(p, str) and p.strip())
 
+    top_mode = col_tests["evidence_mode"] if "evidence_mode" in col_tests else "current_executed"
+    if not isinstance(top_mode, str) or top_mode not in ("current_executed", "scope_inherited"):
+        raise ValueError(f"不支持的证据模式: {top_mode!r}")
+
     verified_exec_receipts: list[dict] = []
     parsed_junits: list[dict] = []
     for entry in exec_entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("path"), str) or not isinstance(entry.get("sha256"), str):
             raise ValueError("execution_receipts 项格式无效")
+        entry_mode = entry["evidence_mode"] if "evidence_mode" in entry else top_mode
+        if not isinstance(entry_mode, str) or entry_mode not in ("current_executed", "scope_inherited"):
+            raise ValueError(f"execution_receipts 项包含不支持的 evidence_mode: {entry_mode!r}")
         v_rec = verification.verify_execution_receipt(
             repo_path,
             entry["path"],
             expected_project_id=project_id,
-            expected_snapshot=expected_snapshot,
+            expected_snapshot=None if entry_mode == "scope_inherited" else expected_snapshot,
             require_passed=True,
             require_isolated=True,
             require_local_ledger=require_local_ledger,
         )
         if v_rec["receipt_sha256"] != entry["sha256"]:
             raise ValueError(f"受控执行回执哈希与 collected.json 记录不符: {entry['path']}")
-        if expected_commit is not None and v_rec["candidate_commit"] != expected_commit:
+        entry_inh_commit = None
+        if entry_mode == "scope_inherited":
+            entry_inh_commit = entry["inherited_from_commit"] if "inherited_from_commit" in entry else col_tests.get("inherited_from_commit")
+            entry_inh_snap = entry["inherited_from_snapshot"] if "inherited_from_snapshot" in entry else col_tests.get("inherited_from_snapshot")
+            entry_scope_sha = entry["unchanged_scope_sha256"] if "unchanged_scope_sha256" in entry else col_tests.get("unchanged_scope_sha256")
+            if not isinstance(entry_inh_commit, str) or not entry_inh_commit.strip():
+                raise ValueError("作用域级继承证据缺少 inherited_from_commit")
+            if not isinstance(entry_inh_snap, str) or not entry_inh_snap.strip():
+                raise ValueError("作用域级继承证据缺少 inherited_from_snapshot")
+            if not isinstance(entry_scope_sha, str) or not entry_scope_sha.strip():
+                raise ValueError("作用域级继承证据缺少 unchanged_scope_sha256")
+            if entry_inh_snap != v_rec["source_snapshot_sha256"]:
+                raise ValueError("作用域级继承证据记录的快照哈希与受控回执不符")
+            if v_rec["candidate_commit"] != entry_inh_commit:
+                _verify_delivery_only_commit_pair(
+                    repo_path, v_rec["candidate_commit"], entry_inh_commit, v_rec["source_snapshot_sha256"],
+                )
+            inh = verification.evaluate_scope_inheritance(
+                repo_path,
+                project_id,
+                task_id,
+                base_commit=entry_inh_commit,
+                target_commit=expected_commit,
+            )
+            if not inh.get("eligible"):
+                raise ValueError(
+                    f"作用域级证据继承已失效: {inh.get('reason')} (affected={inh.get('affected_paths')})"
+                )
+            if inh.get("unchanged_scope_sha256") != entry_scope_sha:
+                raise ValueError("作用域级证据继承摘要不匹配，任务作用域文件已变化")
+        elif expected_commit is not None and v_rec["candidate_commit"] != expected_commit:
             _verify_delivery_only_commit_pair(
                 repo_path, v_rec["candidate_commit"], expected_commit, v_rec["source_snapshot_sha256"],
             )
@@ -547,6 +584,8 @@ def _verify_collected_evidence_chain(
             "candidate_commit": v_rec["candidate_commit"],
             "environment": v_rec["environment"],
             "selected_targets": v_rec.get("selected_targets", []),
+            "evidence_mode": entry_mode,
+            **({"inherited_from_commit": entry_inh_commit} if entry_mode == "scope_inherited" else {}),
         })
 
     coverage = None
@@ -1491,7 +1530,10 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                      test_command: str | None = None,
                      extra_evidence: tuple[str, ...] | list[str] = (),
                      include_git: bool = True,
-                     require_clean_source: bool = False) -> dict:
+                     require_clean_source: bool = False,
+                     allow_scope_inheritance: bool = False,
+                     git_info_override: dict | None = None,
+                     verified_receipt_cache: dict[str, dict] | None = None) -> dict:
     """自动收集结构化测试结果、受控执行回执链、不可变 Git 源码快照及证据文件哈希，写入 evidence/collected.json。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
     project_dir = storage.managed_project_dir(repo_path, project_id)
@@ -1502,7 +1544,7 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
     if evidence_origin == verification.EVIDENCE_ORIGIN_ENGINE and execution_receipt is None:
         raise ValueError("禁止在未提供有效受控执行回执 execution_receipt 时声明 evidence_origin='engine_executed'")
 
-    git_info = _git_info(repo_path) if include_git else None
+    git_info = git_info_override if git_info_override is not None else (_git_info(repo_path) if include_git else None)
     if require_clean_source:
         if not git_info or not git_info.get("candidate_commit") or not git_info.get("source_clean"):
             raise ValueError(
@@ -1546,20 +1588,76 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
         verified_entries: list[dict] = []
         verified_junits: set[str] = set()
         parsed_junits: list[dict] = []
+        evidence_mode = "current_executed"
+        inherited_from_commit: str | None = None
+        inherited_from_snapshot: str | None = None
+        unchanged_scope_sha256: str | None = None
         for raw_rec in receipt_list:
-            v_rec = verification.verify_execution_receipt(
-                repo_path,
-                raw_rec,
-                expected_project_id=project_id,
-                expected_snapshot=expected_snap,
-                require_passed=False,
-                require_isolated=bool(require_clean_source),
-                require_local_ledger=True,
+            rec_path = Path(raw_rec)
+            abs_rec = (repo_path / rec_path).resolve() if not rec_path.is_absolute() else rec_path.resolve()
+            actual_sha = _sha_file(abs_rec) if abs_rec.is_file() else None
+            cache_key = (
+                str(abs_rec),
+                actual_sha,
+                project_id,
+                None if allow_scope_inheritance else expected_snap,
+                bool(require_clean_source),
+                True,
             )
-            if git_info and git_info.get("candidate_commit") and v_rec["candidate_commit"] != git_info["candidate_commit"]:
-                _verify_delivery_only_commit_pair(
-                    repo_path, v_rec["candidate_commit"], git_info["candidate_commit"], v_rec["source_snapshot_sha256"],
+            v_rec = verified_receipt_cache.get(cache_key) if verified_receipt_cache is not None else None
+            if v_rec is None:
+                v_rec = verification.verify_execution_receipt(
+                    repo_path,
+                    raw_rec,
+                    expected_project_id=project_id,
+                    expected_snapshot=None if allow_scope_inheritance else expected_snap,
+                    require_passed=False,
+                    require_isolated=bool(require_clean_source),
+                    require_local_ledger=True,
                 )
+                if verified_receipt_cache is not None:
+                    verified_receipt_cache[cache_key] = v_rec
+            elif not allow_scope_inheritance and expected_snap is not None and v_rec["source_snapshot_sha256"] != expected_snap:
+                raise ValueError(
+                    f"受控执行回执源码快照与当前候选快照不一致: {v_rec['source_snapshot_sha256']} != {expected_snap}"
+                )
+
+            same_snapshot = expected_snap is None or v_rec["source_snapshot_sha256"] == expected_snap
+            entry_mode = "current_executed"
+            entry_inh_commit: str | None = None
+            entry_inh_snap: str | None = None
+            entry_scope_sha: str | None = None
+            if same_snapshot:
+                if git_info and git_info.get("candidate_commit") and v_rec["candidate_commit"] != git_info["candidate_commit"]:
+                    _verify_delivery_only_commit_pair(
+                        repo_path, v_rec["candidate_commit"], git_info["candidate_commit"], v_rec["source_snapshot_sha256"],
+                    )
+            else:
+                if not allow_scope_inheritance or not git_info or not git_info.get("candidate_commit"):
+                    raise ValueError(
+                        f"受控执行回执源码快照与当前候选快照不一致: {v_rec['source_snapshot_sha256']} != {expected_snap}"
+                    )
+                inh = verification.evaluate_scope_inheritance(
+                    repo_path,
+                    project_id,
+                    task_id,
+                    base_commit=v_rec["candidate_commit"],
+                    target_commit=git_info["candidate_commit"],
+                )
+                if not inh.get("eligible"):
+                    raise ValueError(
+                        f"不允许作用域级证据继承: {inh.get('reason')} (affected={inh.get('affected_paths')})"
+                    )
+                if inherited_from_commit is not None and inherited_from_commit != v_rec["candidate_commit"]:
+                    raise ValueError("单次作用域级继承的多个回执必须来自同一基准提交")
+                entry_mode = "scope_inherited"
+                entry_inh_commit = v_rec["candidate_commit"]
+                entry_inh_snap = v_rec["source_snapshot_sha256"]
+                entry_scope_sha = inh["unchanged_scope_sha256"]
+                evidence_mode = "scope_inherited"
+                inherited_from_commit = entry_inh_commit
+                inherited_from_snapshot = entry_inh_snap
+                unchanged_scope_sha256 = entry_scope_sha
             if "junit" in v_rec["artifacts"]:
                 verified_junits.add(v_rec["artifacts"]["junit"])
             if v_rec.get("parsed_junit") is not None:
@@ -1571,6 +1669,12 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
                 "runner_kind": v_rec["runner_kind"],
                 "isolated_snapshot": v_rec["isolated_snapshot"],
                 "tier": v_rec["tier"],
+                "evidence_mode": entry_mode,
+                **({
+                    "inherited_from_commit": entry_inh_commit,
+                    "inherited_from_snapshot": entry_inh_snap,
+                    "unchanged_scope_sha256": entry_scope_sha,
+                } if entry_mode == "scope_inherited" else {}),
                 "candidate_commit": v_rec["candidate_commit"],
                 "source_snapshot_sha256": v_rec["source_snapshot_sha256"],
                 "exit_code": v_rec["exit_code"],
@@ -1616,6 +1720,12 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
             junit_snapshot_history[p_jsha] = cur_snap
         test_metrics = {
             "evidence_origin": verification.EVIDENCE_ORIGIN_ENGINE,
+            "evidence_mode": evidence_mode,
+            **({
+                "inherited_from_commit": inherited_from_commit,
+                "inherited_from_snapshot": inherited_from_snapshot,
+                "unchanged_scope_sha256": unchanged_scope_sha256,
+            } if evidence_mode == "scope_inherited" else {}),
             "verified_execution": True,
             "trust_boundary": verification.TRUST_BOUNDARY_LOCAL_ENGINE,
             "run_id": primary["run_id"],
@@ -1715,6 +1825,51 @@ def collect_evidence(repo, project_id: str, task_id: str, *,
     out_path = storage.safe_path(ev_dir, "collected.json")
     storage.write_doc(out_path, receipt)
     return receipt
+
+
+def batch_collect_and_report(
+    repo,
+    project_id: str,
+    task_ids: list[str] | tuple[str, ...],
+    *,
+    execution_receipt: Path | str | list[Path | str] | tuple[Path | str, ...],
+    allow_scope_inheritance: bool = False,
+    require_clean_source: bool = True,
+    extra_evidence: tuple[str, ...] | list[str] = (),
+    workspace=None,
+) -> dict:
+    """批量收集同项目多任务证据并生成报告：共享一次 Git 快照探测与回执核验缓存，减少收口重复 IO/哈希。"""
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    shared_git = _git_info(repo_path)
+    receipt_cache: dict[tuple, dict] = {}
+    collected_map: dict[str, dict] = {}
+    reports_map: dict[str, str] = {}
+    for tid in task_ids:
+        rc_head, current_head = _git_run(repo_path, "rev-parse", "--verify", "HEAD^{commit}")
+        if rc_head != 0 or current_head != shared_git.get("candidate_commit"):
+            raise ValueError("批量收口期间仓库 HEAD 发生变化，拒绝复用旧 Git 快照")
+        collected_map[tid] = collect_evidence(
+            repo_path,
+            project_id,
+            tid,
+            execution_receipt=execution_receipt,
+            coverage_from_task_scope=True,
+            evidence_origin=verification.EVIDENCE_ORIGIN_ENGINE,
+            extra_evidence=extra_evidence,
+            require_clean_source=require_clean_source,
+            allow_scope_inheritance=allow_scope_inheritance,
+            git_info_override=shared_git,
+            verified_receipt_cache=receipt_cache,
+        )
+        reports_map[tid] = str(generate_report(repo_path, project_id, tid, workspace=workspace))
+    return {
+        "project_id": project_id,
+        "tasks": list(task_ids),
+        "shared_git_commit": shared_git.get("candidate_commit"),
+        "cached_receipts_count": len(receipt_cache),
+        "collected": collected_map,
+        "reports": reports_map,
+    }
 
 
 def generate_report(repo, project_id: str, task_id: str, *, workspace=None) -> Path:

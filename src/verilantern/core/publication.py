@@ -155,6 +155,87 @@ def _scan(repo: Path, head: str, base: str | None, limit: int | None) -> dict:
     return dict(result, status="ok", reason=None)
 
 
+def scan_working_artifacts(repo, paths: list[Path | str] | tuple[Path | str, ...] | None = None) -> dict:
+    """预检工作树中未提交的证据/JUnit 等产物文件，复用同一敏感信息规则且不放宽真实密钥拦截（不可读时 fail-closed）。"""
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    env_secrets = tuple(value for name in SENSITIVE_ENV_NAMES if len(value := os.getenv(name, "")) >= 6)
+    targets: list[Path] = []
+    unreadable: list[str] = []
+    if paths is not None:
+        for item in paths:
+            p = Path(item)
+            resolved = (repo_path / p).resolve() if not p.is_absolute() else p.resolve()
+            if not resolved.is_file():
+                raw_item = str(item)
+                if _secret_line(raw_item, source_code=False, env_secrets=env_secrets):
+                    unreadable.append("[REDACTED]")
+                else:
+                    unreadable.append(_redact(raw_item))
+            else:
+                targets.append(resolved)
+    else:
+        status_ok, changed, _ = _parse_porcelain_detailed(repo_path)
+        if not status_ok:
+            return {"status": "blocked", "reason": "git_status_failed", "scanned_files": 0, "sensitive_findings": []}
+        for rel in changed:
+            norm = rel.replace("\\", "/")
+            lower = norm.lower()
+            if (
+                lower.startswith("evidence/")
+                or "/evidence/" in lower
+                or lower.endswith((".xml", ".json", ".log", ".txt"))
+            ):
+                candidate = repo_path / norm
+                if candidate.is_file():
+                    targets.append(candidate)
+
+    findings: set[tuple[str, int]] = set()
+    scanned_count = 0
+    for target in sorted(set(targets)):
+        try:
+            rel = target.relative_to(repo_path).as_posix()
+        except ValueError:
+            rel = target.name
+        if _secret_line(rel, source_code=False, env_secrets=env_secrets):
+            findings.add(("[REDACTED]", 0))
+            safe_name = "[REDACTED]"
+        else:
+            safe_name = _redact(rel)
+        source_code = target.suffix.lower() in _CODE_EXTENSIONS
+        try:
+            raw = target.read_bytes()
+        except OSError:
+            unreadable.append(safe_name)
+            continue
+        scanned_count += 1
+        encoding = "utf-16" if raw.startswith((b"\xff\xfe", b"\xfe\xff")) else "utf-8"
+        for number, line in enumerate(raw.decode(encoding, errors="replace").splitlines(), 1):
+            if _secret_line(line, source_code=source_code, env_secrets=env_secrets):
+                findings.add((safe_name, number))
+
+    if unreadable:
+        return {
+            "status": "blocked",
+            "reason": "artifact_read_failed",
+            "scanned_files": scanned_count,
+            "unreadable_files": sorted(set(unreadable)),
+            "sensitive_findings": [{"path": path, "line": line} for path, line in sorted(findings)],
+        }
+    if findings:
+        return {
+            "status": "blocked",
+            "reason": "sensitive_content_detected",
+            "scanned_files": scanned_count,
+            "sensitive_findings": [{"path": path, "line": line} for path, line in sorted(findings)],
+        }
+    return {
+        "status": "ok",
+        "reason": None,
+        "scanned_files": scanned_count,
+        "sensitive_findings": [],
+    }
+
+
 def scan_publication_range(repo, *, branch=None, base_sha=None) -> dict:
     """检查分支的待发布历史，不修改仓库或访问远端。"""
     repo = Path(repo).resolve()

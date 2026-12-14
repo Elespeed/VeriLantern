@@ -334,7 +334,7 @@ def _json_len(obj: dict) -> int:
 
 
 _MANDATORY_SECTIONS = (
-    "schema_version", "cache_key", "cache_hit", "project.id",
+    "schema_version", "cache_key", "cache_hit", "model_policy_source", "project.id",
     "task.id", "task.status", "task.exit_criteria", "task.required_gates",
     "current_execution.node_id", "current_execution.role", "files.protected_files",
     "allowed_actions", "forbidden_actions", "budget",
@@ -620,7 +620,8 @@ def build_context(repo, project_id: str, task_id: str, *,
     def _mandatory_intact(doc: dict) -> bool:
         try:
             return (
-                doc.get("allowed_actions") == allowed_actions
+                doc.get("model_policy_source") == "AGENTS.md"
+                and doc.get("allowed_actions") == allowed_actions
                 and doc.get("forbidden_actions") == forbidden_actions
                 and doc.get("files", {}).get("protected_files") == protected_files
                 and doc.get("task", {}).get("exit_criteria") == exit_criteria
@@ -701,6 +702,7 @@ def build_context(repo, project_id: str, task_id: str, *,
 
     bundle = {
         "schema_version": 1,
+        "model_policy_source": "AGENTS.md",
         "cache_key": cache_key,
         "cache_hit": False,
         "project": {
@@ -768,6 +770,7 @@ def render_compact_text(bundle: dict) -> str:
     lines = [
         f"# Context: {p['id']}/{t['id']} ({t.get('title', t['id'])})",
         f"Status: {t['status']} | Role: {ce['role']} | Node: {ce['node_id'] or 'none'}",
+        f"Model and delegation policy: {bundle.get('model_policy_source', 'AGENTS.md')}",
     ]
     if git_b:
         lines.append(f"Git: branch={git_b.get('branch')} head={git_b.get('head_commit') or 'unknown'} clean={git_b.get('clean')}")

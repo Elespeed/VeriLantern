@@ -470,6 +470,11 @@ def record_usage(repo, project_id: str, task_id: str, *,
                  role: str,
                  backend: str,
                  model: str | None = None,
+                 requested_model: str | None = None,
+                 actual_model: str | None = None,
+                 reasoning_effort: str | None = None,
+                 actual_reasoning_effort: str | None = None,
+                 task_scope: str | None = None,
                  raw_usage: dict | None = None,
                  elapsed_seconds: float = 0.0,
                  retry_index: int = 0,
@@ -498,6 +503,9 @@ def record_usage(repo, project_id: str, task_id: str, *,
     if not capabilities.supports_cost_reporting and (not raw_usage or "cost_usd" not in raw_usage):
         parsed["cost_usd"] = UNKNOWN
 
+    def observed(value: str | None, fallback: str = UNKNOWN) -> str:
+        return value if isinstance(value, str) and value.strip() else fallback
+
     tid = storage._id(task_id)
     entry = {
         "call_id": uuid.uuid4().hex,
@@ -506,7 +514,12 @@ def record_usage(repo, project_id: str, task_id: str, *,
         "task_id": tid,
         "role": role,
         "backend": capabilities.backend,
-        "model": model if (isinstance(model, str) and model.strip()) else UNKNOWN,
+        "model": observed(model),
+        "requested_model": observed(requested_model, observed(model)),
+        "actual_model": observed(actual_model),
+        "reasoning_effort": observed(reasoning_effort),
+        "actual_reasoning_effort": observed(actual_reasoning_effort),
+        "task_scope": observed(task_scope),
         "prompt_tokens": parsed["prompt_tokens"],
         "completion_tokens": parsed["completion_tokens"],
         "total_tokens": parsed["total_tokens"],

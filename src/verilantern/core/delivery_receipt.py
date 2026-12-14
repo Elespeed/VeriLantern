@@ -87,7 +87,7 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
     counts = _fields(verified.get("tests") or {}, _COUNTS)
     return {
         "receipt_path": rel,
-        **_fields(verified, ("run_id", "tier", "runner_kind", "candidate_commit", "exit_code", "timed_out")),
+        **_fields(verified, ("run_id", "tier", "runner_kind", "candidate_commit", "source_snapshot_sha256", "exit_code", "timed_out")),
         **environment, **counts,
         **_fields(trust, ("trust_level", "trusted_as_engine_executed")),
         "verification_passed": verified.get("passed"),
@@ -131,7 +131,64 @@ def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, gi
     run_dir = storage.safe_path(task_dir, "evidence/runs")
     paths = refs.keys() | {path.relative_to(repo).as_posix() for path in run_dir.glob("*/receipt.json")}
     runs = [_run(repo, project_id, task_id, rel, refs.get(rel, set()), git) for rel in sorted(paths)]
+    entry_by_path: dict[str, dict] = {}
+    for entry in entries:
+        if isinstance(entry, dict) and isinstance(entry.get("path"), str):
+            try:
+                norm_rel = storage.safe_path(repo, entry["path"]).relative_to(repo).as_posix()
+                entry_by_path[norm_rel] = entry
+            except ValueError:
+                continue
+    top_mode = tests["evidence_mode"] if "evidence_mode" in tests else "current_executed"
+    top_mode_valid = isinstance(top_mode, str) and top_mode in ("current_executed", "scope_inherited")
     limitations = ["采集证据无法核验"] if invalid_collected else []
+    if not top_mode_valid:
+        limitations.append(f"采集证据顶层声明了未知的 evidence_mode: {top_mode!r}")
+    inherited_commits_seen: set[str] = set()
+    for run in runs:
+        if run["receipt_path"] not in refs:
+            continue
+        ent = entry_by_path.get(run["receipt_path"], {})
+        mode = ent["evidence_mode"] if "evidence_mode" in ent else top_mode
+        if not top_mode_valid or not isinstance(mode, str) or mode not in ("current_executed", "scope_inherited"):
+            run["evidence_mode"] = "invalid"
+            run["scope_inheritance_valid"] = False
+            if top_mode_valid:
+                limitations.append(f"运行回执声明了未知的 evidence_mode: {mode!r}")
+            continue
+        run["evidence_mode"] = mode
+        if mode == "scope_inherited":
+            inh_commit = ent["inherited_from_commit"] if "inherited_from_commit" in ent else tests.get("inherited_from_commit")
+            inh_snap = ent["inherited_from_snapshot"] if "inherited_from_snapshot" in ent else tests.get("inherited_from_snapshot")
+            run["inherited_from_commit"] = inh_commit
+            if not isinstance(inh_commit, str) or not inh_commit.strip() or not run.get("trusted_as_engine_executed"):
+                run["scope_inheritance_valid"] = False
+                limitations.append("作用域级继承证据缺少有效基准提交或受控执行回执不可信")
+                continue
+            if not isinstance(inh_snap, str) or not inh_snap.strip() or inh_snap != run.get("source_snapshot_sha256"):
+                run["scope_inheritance_valid"] = False
+                limitations.append("作用域级继承声明的快照哈希缺失或与受控回执不一致")
+                continue
+            if run.get("candidate_commit") != inh_commit:
+                run["scope_inheritance_valid"] = False
+                limitations.append("作用域级继承声明的基准提交与受控回执实际提交不一致")
+                continue
+            inh = verification.evaluate_scope_inheritance(
+                repo, project_id, task_id,
+                base_commit=inh_commit,
+                target_commit=git.get("candidate_commit"),
+            )
+            run["scope_inheritance_valid"] = bool(inh.get("eligible"))
+            if not inh.get("eligible"):
+                limitations.append(
+                    f"作用域级继承证据已失效或无法验证: {inh.get('reason')} ({inh.get('affected_paths')})"
+                )
+            else:
+                inherited_commits_seen.add(inh_commit)
+    for inh_commit in sorted(inherited_commits_seen):
+        limitations.append(
+            f"测试证据为作用域级继承（来自提交 {inh_commit}），非当前提交完整重跑"
+        )
     if tests.get("evidence_origin") == review_protocol.TRUST_IMPORTED_UNVERIFIED:
         runs.append({
             "receipt_path": collected_path.relative_to(repo).as_posix(),

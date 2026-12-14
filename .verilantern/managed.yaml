@@ -4,3 +4,4 @@ projects:
   v1: projects/verilantern/projects/v1/project.yaml
   workflow-automation: projects/verilantern/projects/workflow-automation/project.yaml
   delivery-orchestration: projects/verilantern/projects/delivery-orchestration/project.yaml
+  workflow-efficiency: projects/verilantern/projects/workflow-efficiency/project.yaml

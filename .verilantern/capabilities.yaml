@@ -139,3 +139,39 @@ capabilities:
   - delivery-orchestration/delivery-receipt
   - delivery-orchestration/github-handoff
   - delivery-orchestration/capability-registry
+- id: workflow-efficiency/model-policy
+  title: 简化模型选择与委派记录规范
+  domain: core
+  summary: 以 AGENTS.md 为唯一子 Agent 默认模型与思考等级入口规范，修正 router 旧默认冲突并在 budget 中如实记录委派与不可观测字段。
+  entry_points:
+  - AGENTS.md
+  - verilantern.agents.router
+  - verilantern.agents.budget
+  depends_on:
+  - workflow-automation/agent-budget
+  - delivery-orchestration/github-handoff
+- id: workflow-efficiency/verification-policy
+  title: 分级验证强度策略与门禁一致性
+  domain: core
+  summary: 统一 Fast/Balanced/Strict 验证强度规则并解除非 Strict 模式对双环境 L3 的无条件硬门禁，不设重型测试或审核轮次硬上限。
+  entry_points:
+  - verilantern project audit --mode
+  - verilantern.core.policy
+  - verilantern.core.verification
+  depends_on:
+  - workflow-automation/lifecycle-automation
+  - delivery-orchestration/global-policy
+- id: workflow-efficiency/verification-efficiency
+  title: 廉价预检前置、证据复用与收口简化
+  domain: core
+  summary: 提供廉价预检流水线、分层超时默认值、可验证的作用域级证据继承溯源与批量收口派生刷新简化。
+  entry_points:
+  - verilantern project preflight
+  - verilantern.core.verification
+  - verilantern.core.publication
+  - verilantern.core.lifecycle
+  depends_on:
+  - workflow-efficiency/verification-policy
+  - delivery-orchestration/branch-publication
+  - delivery-orchestration/review-protocol
+  - delivery-orchestration/delivery-receipt

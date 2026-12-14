@@ -1,0 +1,11 @@
+schema_version: 1
+kind: documentation-project
+id: workflow-efficiency
+title: Workflow Efficiency — 简化模型委派、按需回归与证据复用
+parent_id: verilantern
+scope: 'GitHub Issue #4：简化模型选择规范、明确 Fast/Balanced/Strict 测试触发时机、减少重复测试扫描与归档开销（基于已核验
+  Stage B 候选 fc707e8，独立分支 feat/workflow-efficiency，不构成 #2 验收或 main 集成授权）'
+tasks:
+- tasks/model-policy/task.yaml
+- tasks/verification-policy/task.yaml
+- tasks/verification-efficiency/task.yaml

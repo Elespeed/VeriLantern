@@ -362,6 +362,7 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
                 b_repo, b_proj, b_task = budget_context
                 agent_budget.record_usage(
                     b_repo, b_proj, b_task, role=role, backend="codex", model=model_name,
+                    reasoning_effort=prof["reasoning"], task_scope=f"{b_proj}/{b_task}/{role}",
                     raw_usage=_extract_codex_usage(directory),
                     elapsed_seconds=round(monotonic() - started, 3),
                     retry_index=attempt_idx,

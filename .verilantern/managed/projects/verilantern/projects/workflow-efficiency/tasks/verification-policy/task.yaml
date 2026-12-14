@@ -1,0 +1,26 @@
+schema_version: 1
+kind: documentation-task
+id: verification-policy
+project_id: workflow-efficiency
+title: 明确测试触发时机
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives:
+- 统一 Fast/Balanced/Strict 验证强度规则并与模型思考等级及 L1/L2/L3 分离，核对并修正 audit/lifecycle/publication/delivery 中默认无条件要求双环境 L3 的冲突门禁，不设重型测试或审核轮次硬上限。
+exit_criteria:
+- Fast 不强制 L3、Balanced 按需回归、Strict 保留严格双环境能力、硬门禁与 Skill 一致、针对性测试通过。
+plan: plan.yaml
+report: report.md
+capability_id: workflow-efficiency/verification-policy
+implementation_files:
+- skills/verilantern-engineering/SKILL.md
+- src/verilantern/core/policy.py
+- src/verilantern/core/verification.py
+interface_files:
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_verification_policy.py
+shared_dependencies:
+- src/verilantern/core/storage.py
+- src/verilantern/core/lifecycle.py

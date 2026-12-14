@@ -5,6 +5,9 @@ description: 启动、继续、执行、同步和查看 VeriLantern 工程任务
 
 # VeriLantern
 
+默认模型选择与委派策略统一查阅仓库根目录的 [AGENTS.md](../../AGENTS.md)。
+宿主原生委派若无法强制拦截或观测，须如实说明，并将不可观测字段记为 `unknown`。
+
 从当前目录让 `verilantern status` 发现仓库、工程和任务；需要诊断时运行
 `verilantern doctor`。有明确 Workspace 时使用 CLI 的 `--workspace` 参数。
 核对目标 Project、Task 和当前状态。只在目标有多个匹配且无法从上下文确认时询问。

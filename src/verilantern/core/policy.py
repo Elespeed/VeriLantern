@@ -18,11 +18,13 @@ POLICY_ACTIONS = (
 )
 FORBIDDEN_ACTIONS = frozenset({"force_push"})
 BUILTIN_PROTECTED_BRANCHES = frozenset({"main", "master"})
+VERIFICATION_MODES = ("fast", "balanced", "strict")
 
 _LOCK_REL = ".verilantern/local/policy.lock"
 _DEFAULTS = {
     "default_remote": "origin",
     "default_verification_tier": "l2",
+    "default_verification_mode": "fast",
     "issue_title_prefix": "[VL][DELIVERY]",
     "require_clean_source_on_verify": True,
     "max_publish_files": None,
@@ -140,6 +142,7 @@ def load_candidate_policy(repo: Path | str) -> dict:
             "default_remote": lambda value: _nonempty_string(value) and not value.startswith("-")
             and not any(char.isspace() for char in value),
             "default_verification_tier": lambda value: value in ("l1", "l2", "l3"),
+            "default_verification_mode": lambda value: value in VERIFICATION_MODES,
             "issue_title_prefix": lambda value: isinstance(value, str),
             "require_clean_source_on_verify": lambda value: type(value) is bool,
             "max_publish_files": lambda value: value is None or (type(value) is int and value > 0),

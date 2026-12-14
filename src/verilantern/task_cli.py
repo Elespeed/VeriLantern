@@ -12,7 +12,7 @@ def add_commands(commands):
     for group, actions in {
         "workspace": ("init", "status", "doctor"),
         "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan",
-                    "verify", "audit"),
+                    "verify", "audit", "preflight"),
         "handoff": ("issue", "tx", "find-or-create", "publish", "retry-publish", "deliver"),
         "policy": ("show", "grant", "revoke"),
         "publish": ("branch", "retry", "scan", "status"),
@@ -236,7 +236,8 @@ def add_commands(commands):
                                          required=True, help="分层回归级别：l1（冒烟）/l2（针对性）/l3（全量）")
                     command.add_argument("--task", dest="verify_task", help="关联任务 ID（L2 必填或用于归档回执）")
                     command.add_argument("--target", action="append", default=[], help="额外 pytest 目标路径")
-                    command.add_argument("--timeout", type=float, default=600.0, help="执行超时时间（秒）")
+                    command.add_argument("--timeout", type=float, default=None,
+                                         help="执行超时时间（秒，默认按分层 L1=180s/L2=600s/L3=1800s 自动设置）")
                     command.add_argument("--require-clean-source", action="store_true",
                                          help="要求执行前后工作树源码干净且绑定不可变提交")
                     command.add_argument("--log-out", type=Path, help="日志输出路径（仓库相对或仓内路径）")
@@ -246,6 +247,14 @@ def add_commands(commands):
                 elif action == "audit":
                     command.add_argument("--repo", type=Path, help="托管文档所在仓库")
                     command.add_argument("--target-commit", help="待核验的候选/交付提交 SHA")
+                    command.add_argument("--mode", choices=("fast", "balanced", "strict"), default=None,
+                                         help="验证强度模式：fast/balanced/strict（省略时遵循仓库 policy 默认模式）")
+                elif action == "preflight":
+                    command.add_argument("--repo", type=Path, help="托管文档所在仓库")
+                    command.add_argument("--branch", help="待扫描分支（默认当前分支）")
+                    command.add_argument("--base-sha", dest="base_sha", help="待扫描基准提交 SHA")
+                    command.add_argument("--check-delivery-receipt", action="store_true",
+                                         help="同时执行交付回执预检")
                 continue
             command.add_argument("task")
             if action == "resources":
@@ -950,12 +959,35 @@ def dispatch(args):
                 project_repo = _managed_repo_from(Path.cwd())
             if project_repo is None:
                 raise ValueError("project audit 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+            from .core import policy as vl_policy
             from .core.verification import audit_project_self_hosting
+            eff_mode = getattr(args, "mode", None)
+            if eff_mode is None:
+                eff_mode = vl_policy.resolve_effective_policy(project_repo)["defaults"].get(
+                    "default_verification_mode", "balanced"
+                )
             result = audit_project_self_hosting(
                 project_repo,
                 args.project,
                 workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
                 target_commit=args.target_commit,
+                verification_mode=eff_mode,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0 if result["passed"] else 3
+        if args.command == "project" and args.action == "preflight":
+            project_repo = getattr(args, "repo", None)
+            if project_repo is None and args.workspace is None:
+                project_repo = _managed_repo_from(Path.cwd())
+            if project_repo is None:
+                raise ValueError("project preflight 仅适用于托管项目，请指定 --repo 或在托管仓库内执行")
+            from .core.verification import run_preflight_checks
+            result = run_preflight_checks(
+                project_repo,
+                args.project,
+                branch=getattr(args, "branch", None),
+                base_sha=getattr(args, "base_sha", None),
+                check_delivery_receipt=bool(getattr(args, "check_delivery_receipt", False)),
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0 if result["passed"] else 3

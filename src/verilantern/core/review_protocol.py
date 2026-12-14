@@ -182,10 +182,22 @@ def derive_review_summary(events: list[dict], *, project_id: str, task_id: str) 
     findings = list(tracked.values())
     open_findings = [item for item in findings if item["status"] == "open"]
     hashes = dict(latest_round["evidence_sha256"])
-    for finding_hashes in resolution_hashes.values():
-        for rel, sha in finding_hashes.items():
-            if hashes.setdefault(rel, sha) != sha:
-                raise ValueError(f"同一证据路径绑定了不同内容: {rel}")
+    # 同一轮次内冲突仍严格拒绝；历史轮次的可变证据路径仅在各自轮次内校验一致性，
+    # 不回填至最新轮次的 evidence_sha256，既避免跨轮哈希冲突，也防止旧轮次证据冒充最新轮次显式绑定，
+    # 并保持既有 review.json 派生格式 100% 向后兼容。
+    historical_rounds: dict[int, dict[str, str]] = {}
+    for event in events:
+        ev_round = event["review_round"]
+        ev_map = event["evidence_sha256"]
+        if ev_round == latest_round["review_round"]:
+            for rel, sha in ev_map.items():
+                if hashes.setdefault(rel, sha) != sha:
+                    raise ValueError(f"同一证据路径绑定了不同内容: {rel}")
+        else:
+            bucket = historical_rounds.setdefault(ev_round, {})
+            for rel, sha in ev_map.items():
+                if bucket.setdefault(rel, sha) != sha:
+                    raise ValueError(f"同一证据路径绑定了不同内容: {rel}")
     return {
         "schema_version": 1, "project_id": project_id, "task_id": task_id,
         "protocol": REVIEW_HISTORY_PROTOCOL,

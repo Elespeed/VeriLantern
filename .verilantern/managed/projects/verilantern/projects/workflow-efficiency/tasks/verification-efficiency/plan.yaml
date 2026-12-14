@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: verification-efficiency
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计廉价预检流水线、分层超时默认值、作用域级证据继承溯源以及批量收口刷新优化。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 verification.py、publication.py、lifecycle.py、review_protocol.py、delivery_receipt.py 与 task_cli.py 的轻量增量改进。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 针对性单测验证廉价预检前置、真实密钥拦截有效、超时默认合理、证据共享/继承/失效与未知范围保守处理、收口去重。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核证据可信链、安全边界与收口一致性。

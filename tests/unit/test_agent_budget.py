@@ -216,4 +216,4 @@ def test_provider_agnostic_role_routing_and_custom_backend_adapter():
 
     # 旧版 v1 codex 路由保持 100% 兼容
     legacy = router.resolve_profile(None, "review")
-    assert legacy == {"model": "inherit", "reasoning": "high"}
+    assert legacy == {"model": "gpt-6.2-sol", "reasoning": "medium"}

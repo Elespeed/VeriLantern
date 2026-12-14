@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: verification-policy
+nodes:
+- id: design
+  depends_on: []
+  objective: 定义 Fast/Balanced/Strict 验证强度策略及其与 project audit / policy 门禁的映射。
+- id: implementation
+  depends_on:
+  - design
+  objective: 更新工程 Skill、core/policy.py、core/verification.py 与 task_cli.py，消除默认无条件双环境 L3 冲突门禁。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 针对性单测验证 Fast 不强制 L3、Balanced 按需回归、Strict 保留双环境 L3 门禁且无硬上限。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核门禁一致性与安全边界。

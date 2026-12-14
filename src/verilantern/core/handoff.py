@@ -1071,6 +1071,7 @@ def render_handoff_text(report: dict) -> str:
     lines = [
         f"# VeriLantern Issue Handoff{sim_tag}: {report.get('github_repo')}#{report.get('issue_number')} ({report.get('issue_title') or ''})",
         f"Status: {report.get('status')} | Fetch: {report.get('fetch_source')} | Project: {report.get('project_id')}",
+        "Model and delegation policy: AGENTS.md",
         f"Latest Message: type={latest.get('message_type')} delivery_id={latest.get('delivery_id')} "
         f"comment_id={latest.get('comment_id')} status={latest.get('status')} author={latest.get('author')} "
         f"trusted={sec.get('author_trusted')} ({sec.get('trust_mode')})",

@@ -42,6 +42,7 @@ def test_default_policy(repo):
     assert resolved["defaults"] == {
         "default_remote": "origin",
         "default_verification_tier": "l2",
+        "default_verification_mode": "fast",
         "issue_title_prefix": "[VL][DELIVERY]",
         "require_clean_source_on_verify": True,
         "max_publish_files": None,
@@ -105,6 +106,7 @@ extra:
     resolved = policy.resolve_effective_policy(repo)
     assert resolved["defaults"] == {
         "default_remote": "upstream", "default_verification_tier": "l3",
+        "default_verification_mode": "fast",
         "issue_title_prefix": "[验证]", "require_clean_source_on_verify": False,
         "max_publish_files": 9,
     }

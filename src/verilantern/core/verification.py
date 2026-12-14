@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import os
 import platform
@@ -40,6 +41,39 @@ EVIDENCE_ORIGIN_CUSTOM = "custom_command_unverified"
 TRUST_BOUNDARY_LOCAL_ENGINE = "local_engine_controlled_process"
 TRUST_BOUNDARY_EXTERNAL_IMPORT = "external_unverified_import"
 TRUSTED_RUNNER_KINDS = frozenset({"pytest", "verilator"})
+
+# 按分层回归规模设置默认超时：避免 L3_full 在 Windows 等环境下因沿用 600s 导致无效超时
+DEFAULT_TIER_TIMEOUTS: dict[str, float] = {
+    "L1_smoke": 180.0,
+    "L2_targeted": 600.0,
+    "L3_full": 1800.0,
+}
+
+# 影响全仓测试行为的全局配置文件：变更时禁止任务作用域级证据继承，保守触发重测
+GLOBAL_INHERITANCE_SENSITIVE_PATHS: tuple[str, ...] = (
+    "pyproject.toml",
+    "setup.py",
+    "setup.cfg",
+    "pytest.ini",
+    "tox.ini",
+    "requirements.txt",
+    "uv.lock",
+    "poetry.lock",
+    ".verilantern/policy.yaml",
+    "tests/conftest.py",
+    "make/verilantern.mk",
+)
+
+
+def default_timeout_for_tier(tier: str) -> float:
+    """根据分层回归级别返回默认超时时间（秒）。"""
+    key = (tier or "").strip()
+    lower = key.lower()
+    if lower in ("l1", "l1_smoke"):
+        return DEFAULT_TIER_TIMEOUTS["L1_smoke"]
+    if lower in ("l3", "l3_full"):
+        return DEFAULT_TIER_TIMEOUTS["L3_full"]
+    return DEFAULT_TIER_TIMEOUTS["L2_targeted"]
 
 # L1 smoke：覆盖既有核心能力（Git/资源、建档、状态/调度、上下文/恢复、预算、仿真与调试入口）的轻量确定性子集
 L1_SMOKE_TARGETS: tuple[str, ...] = (
@@ -349,7 +383,7 @@ def execute_pytest_run(
     *,
     targets: list[str] | tuple[str, ...],
     tier: str = "L2_targeted",
-    timeout: float = 600.0,
+    timeout: float | None = None,
     require_clean_source: bool = True,
     log_path: Path | str | None = None,
     junit_xml: Path | str | None = None,
@@ -362,6 +396,7 @@ def execute_pytest_run(
 
     if not targets:
         raise ValueError("pytest 目标列表不能为空")
+    timeout = default_timeout_for_tier(tier) if timeout is None else float(timeout)
     repo_path = Path(repo).expanduser().resolve(strict=True)
     project_dir = storage.managed_project_dir(repo_path, project_id)
     task_dir = storage.safe_path(project_dir, f"tasks/{storage._id(task_id)}")
@@ -1244,7 +1279,7 @@ def run_tiered_verification(
     tier: str,
     task_id: str | None = None,
     extra_targets: list[str] | tuple[str, ...] = (),
-    timeout: float = 600.0,
+    timeout: float | None = None,
     require_clean_source: bool = False,
     log_path: Path | str | None = None,
     junit_xml: Path | str | None = None,
@@ -1257,6 +1292,7 @@ def run_tiered_verification(
     norm_tier, targets = resolve_tier_targets(
         repo_path, project_id, tier=tier, task_id=task_id, extra_targets=extra_targets, workspace=workspace,
     )
+    effective_timeout = default_timeout_for_tier(norm_tier) if timeout is None else float(timeout)
     if task_id is None:
         pdir = storage.managed_project_dir(repo_path, project_id)
         pdoc = storage.read_doc(storage.safe_path(pdir, "project.yaml"))
@@ -1272,7 +1308,7 @@ def run_tiered_verification(
         task_id,
         targets=targets,
         tier=norm_tier,
-        timeout=timeout,
+        timeout=effective_timeout,
         require_clean_source=require_clean_source,
         log_path=log_path,
         junit_xml=junit_xml,
@@ -1317,18 +1353,34 @@ def _baseline_pending_acceptance_tasks(repo_path: Path, exclude_project: str) ->
     return baseline, None
 
 
+def normalize_verification_mode(mode: str | None) -> str:
+    """规范化验证强度模式（fast/balanced/strict），与模型思考等级及 L1/L2/L3 测试等级分离。"""
+    if mode is None:
+        return "balanced"
+    if not isinstance(mode, str):
+        raise ValueError(f"无效验证模式: {mode!r}")
+    norm = mode.strip().lower()
+    if norm not in ("fast", "balanced", "strict"):
+        raise ValueError(f"不支持的验证模式: {mode!r}，仅支持 fast / balanced / strict")
+    return norm
+
+
 def audit_project_self_hosting(
     repo,
     project_id: str,
     *,
     workspace=None,
     target_commit: str | None = None,
-    require_dual_env_l3: bool = True,
+    verification_mode: str = "balanced",
+    require_dual_env_l3: bool | None = None,
     require_historical_baseline: bool = True,
     require_local_ledger: bool = True,
 ) -> dict:
-    """对真实托管项目执行工程自举门禁审计：聚合、调度、证据快照绑定、双环境 L3、作用域、日志与历史基线保护。"""
+    """对真实托管项目执行工程自举门禁审计：聚合、调度、证据快照绑定、按模式核验 L3、作用域、日志与历史基线保护。"""
     from . import lifecycle
+
+    mode = normalize_verification_mode(verification_mode)
+    effective_dual_env_l3 = (mode == "strict") if require_dual_env_l3 is None else bool(require_dual_env_l3)
 
     repo_path = Path(repo).expanduser().resolve(strict=True)
     ws = Path(workspace).expanduser().resolve() if workspace else None
@@ -1367,6 +1419,7 @@ def audit_project_self_hosting(
                 if (rec.get("tier") == "L3_full"
                         and rec.get("runner_kind") == "pytest"
                         and rec.get("selected_targets") == ["tests"]
+                        and rec.get("evidence_mode") != "scope_inherited"
                         and isinstance(snap, str)):
                     env_sys = str((rec.get("environment") or {}).get("system") or "").lower()
                     os_name = str((rec.get("environment") or {}).get("os_name") or "").lower()
@@ -1428,7 +1481,7 @@ def audit_project_self_hosting(
         dual_env_l3_ok = {"windows", "posix"}.issubset(set(l3_envs_found))
     elif len(verified_snapshots) > 1:
         blocking_issues.append(f"inconsistent_task_snapshots:{sorted(s[:12] for s in verified_snapshots)}")
-    if require_dual_env_l3 and not dual_env_l3_ok:
+    if effective_dual_env_l3 and not dual_env_l3_ok:
         blocking_issues.append(f"missing_dual_env_l3_receipts:found={l3_envs_found}")
 
     # 核查其他项目历史 pending_acceptance 任务是否保持未静默升级（相对 main 基线对账）
@@ -1475,6 +1528,8 @@ def audit_project_self_hosting(
     return {
         "schema_version": 1,
         "project_id": project_id,
+        "verification_mode": mode,
+        "require_dual_env_l3": effective_dual_env_l3,
         "passed": len(blocking_issues) == 0,
         "healthy": bool(proj_agg.get("healthy") and repo_agg.get("healthy")),
         "schedule_valid": bool(sched.get("valid")),
@@ -1489,4 +1544,303 @@ def audit_project_self_hosting(
         "blocking_issues": blocking_issues,
         "preserved_pending_acceptance_history": pending_history,
         "missing_historical_pending_acceptance": missing_historical_pending,
+    }
+
+
+def _scope_paths_digest_at_commit(repo_path: Path, commit_sha: str, paths: list[str]) -> str:
+    """基于不可变 Git 提交对象计算任务作用域全部文件的确定性树摘要，避免受工作树状态干扰。"""
+    from . import lifecycle
+
+    hasher = hashlib.sha256()
+    for rel in sorted(set(paths)):
+        norm = rel.replace("\\", "/")
+        rc, out = lifecycle._git_run_raw(repo_path, "ls-tree", "-r", "-z", commit_sha, "--", norm)
+        if rc != 0 or not out.strip("\x00"):
+            raise ValueError(f"提交 {commit_sha[:12]} 中缺少作用域路径: {norm}")
+        entries = sorted(e for e in out.split("\x00") if e)
+        for entry in entries:
+            hasher.update(f"{entry}\n".encode("utf-8"))
+    return hasher.hexdigest()
+
+
+def _task_yaml_rel_from_commit(repo_path: Path, commit_sha: str, project_id: str, task_id: str) -> str:
+    """从不可变 Git 提交树的 .verilantern/managed.yaml 解析任务声明相对路径，不信任可变工作树。"""
+    from . import lifecycle
+
+    rc, body = lifecycle._git_run_raw(repo_path, "show", f"{commit_sha}:.verilantern/managed.yaml")
+    if rc != 0 or not body:
+        raise ValueError(f"提交 {commit_sha[:12]} 缺少 .verilantern/managed.yaml")
+    manifest = storage.parse_doc_bytes(body.encode("utf-8"), ".yaml", f"{commit_sha}:.verilantern/managed.yaml")
+    projects = manifest.get("projects")
+    if not isinstance(projects, dict) or project_id not in projects or not isinstance(projects[project_id], str):
+        raise ValueError(f"提交 {commit_sha[:12]} 中未注册托管项目: {project_id}")
+    proj_rel = PurePosixPath(projects[project_id].replace("\\", "/"))
+    if proj_rel.is_absolute() or ".." in proj_rel.parts:
+        raise ValueError(f"提交 {commit_sha[:12]} 中项目路径越界: {projects[project_id]}")
+    tid = storage._id(task_id)
+    return (PurePosixPath(".verilantern/managed") / proj_rel.parent / "tasks" / tid / "task.yaml").as_posix()
+
+
+def _scope_paths_from_commit(repo_path: Path, commit_sha: str, task_yaml_rel: str) -> list[str]:
+    """从不可变 Git 提交树读取 task.yaml 并解析其声明的作用域路径（拒绝工作树缩小作用域绕过）。"""
+    from . import lifecycle
+
+    rc, body = lifecycle._git_run_raw(repo_path, "show", f"{commit_sha}:{task_yaml_rel}")
+    if rc != 0 or not body:
+        raise ValueError(f"提交 {commit_sha[:12]} 缺少任务声明 {task_yaml_rel}")
+    doc = storage.parse_doc_bytes(body.encode("utf-8"), ".yaml", f"{commit_sha}:{task_yaml_rel}")
+    paths: set[str] = set()
+    for field in ("implementation_files", "interface_files", "test_files", "shared_dependencies", "protected_files"):
+        raw = doc.get(field)
+        if raw is None:
+            continue
+        if not isinstance(raw, list):
+            raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 不是列表")
+        for item in raw:
+            if not isinstance(item, str) or not item.strip():
+                raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 含无效路径")
+            norm = PurePosixPath(item.replace("\\", "/")).as_posix()
+            if norm.startswith("/") or ".." in PurePosixPath(norm).parts:
+                raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 含越界路径: {item}")
+            paths.add(norm)
+    return sorted(paths)
+
+
+def evaluate_scope_inheritance(
+    repo,
+    project_id: str,
+    task_id: str,
+    *,
+    base_commit: str,
+    target_commit: str | None = None,
+    global_config_paths: tuple[str, ...] = GLOBAL_INHERITANCE_SENSITIVE_PATHS,
+) -> dict:
+    """判定任务在 base_commit -> target_commit 之间是否允许作用域级证据继承（不可变提交对账，未知范围保守拒绝）。"""
+    from . import lifecycle
+
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    if not isinstance(base_commit, str) or not base_commit.strip():
+        return {"eligible": False, "reason": "missing_base_commit", "affected_paths": [], "changed_files": []}
+
+    rc_base, base_sha = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"{base_commit}^{{commit}}")
+    if rc_base != 0 or not base_sha:
+        return {"eligible": False, "reason": "invalid_base_commit", "affected_paths": [], "changed_files": []}
+
+    target_ref = target_commit if (isinstance(target_commit, str) and target_commit.strip()) else "HEAD"
+    rc_target, target_sha = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"{target_ref}^{{commit}}")
+    if rc_target != 0 or not target_sha:
+        return {"eligible": False, "reason": "invalid_target_commit", "affected_paths": [], "changed_files": []}
+
+    # 从 base_sha 与 target_sha 两个不可变提交树直接解析 managed.yaml 与 task.yaml 声明的作用域，不信任可变工作树
+    try:
+        base_task_yaml = _task_yaml_rel_from_commit(repo_path, base_sha, project_id, task_id)
+        target_task_yaml = _task_yaml_rel_from_commit(repo_path, target_sha, project_id, task_id)
+        if base_task_yaml != target_task_yaml:
+            return {
+                "eligible": False,
+                "reason": "task_manifest_path_changed_between_commits",
+                "base_commit": base_sha,
+                "target_commit": target_sha,
+                "affected_paths": [".verilantern/managed.yaml"],
+                "changed_files": [".verilantern/managed.yaml"],
+            }
+        task_yaml_rel = target_task_yaml
+        base_paths = _scope_paths_from_commit(repo_path, base_sha, base_task_yaml)
+        target_paths = _scope_paths_from_commit(repo_path, target_sha, target_task_yaml)
+    except ValueError as exc:
+        return {
+            "eligible": False,
+            "reason": f"invalid_or_unknown_scope:{exc}",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": [],
+            "changed_files": [],
+        }
+
+    if not base_paths or not target_paths:
+        return {
+            "eligible": False,
+            "reason": "empty_or_unknown_scope",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": [],
+            "changed_files": [],
+        }
+    if base_paths != target_paths:
+        return {
+            "eligible": False,
+            "reason": "scope_declaration_changed_between_commits",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": [task_yaml_rel],
+            "changed_files": [task_yaml_rel],
+        }
+    all_paths = target_paths
+
+    rc_diff, raw_diff = lifecycle._git_run_raw(
+        repo_path, "diff", "--name-only", "--no-renames", "-z", base_sha, target_sha,
+    )
+    if rc_diff != 0:
+        return {
+            "eligible": False,
+            "reason": "git_diff_failed",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": [],
+            "changed_files": [],
+        }
+
+    changed_files = sorted({
+        entry.replace("\\", "/") for entry in raw_diff.split("\x00") if entry.strip()
+    })
+    scope_set = set(all_paths)
+    global_set = {p.replace("\\", "/").lower() for p in global_config_paths}
+    affected: list[str] = []
+    for rel in changed_files:
+        rel_low = rel.lower()
+        base_name = PurePosixPath(rel).name.lower()
+        if (
+            rel in scope_set
+            or rel == task_yaml_rel
+            or rel_low in global_set
+            or base_name == "conftest.py"
+            or (base_name.startswith("requirements") and base_name.endswith(".txt"))
+            or any(rel.startswith(f"{sp.rstrip('/')}/") for sp in scope_set)
+        ):
+            affected.append(rel)
+
+    if affected:
+        return {
+            "eligible": False,
+            "reason": "scope_affected_by_changes",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": affected,
+            "changed_files": changed_files,
+        }
+
+    try:
+        base_digest = _scope_paths_digest_at_commit(repo_path, base_sha, all_paths)
+        target_digest = _scope_paths_digest_at_commit(repo_path, target_sha, all_paths)
+    except ValueError as exc:
+        return {
+            "eligible": False,
+            "reason": f"scope_hash_failed:{exc}",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": [],
+            "changed_files": changed_files,
+        }
+
+    if base_digest != target_digest:
+        return {
+            "eligible": False,
+            "reason": "scope_tree_digest_mismatch",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": list(all_paths),
+            "changed_files": changed_files,
+        }
+
+    return {
+        "eligible": True,
+        "reason": None,
+        "base_commit": base_sha,
+        "target_commit": target_sha,
+        "affected_paths": [],
+        "changed_files": changed_files,
+        "unchanged_scope_sha256": target_digest,
+    }
+
+
+def run_preflight_checks(
+    repo,
+    project_id: str | None = None,
+    *,
+    branch: str | None = None,
+    base_sha: str | None = None,
+    check_syntax: bool = True,
+    check_publication_scan: bool = True,
+    check_working_artifacts: bool = True,
+    check_capabilities: bool = True,
+    check_delivery_receipt: bool = False,
+    artifact_paths: list[Path | str] | tuple[Path | str, ...] | None = None,
+) -> dict:
+    """廉价前置预检流水线：在昂贵回归前快速检查语法、敏感信息（含未提交产物）、能力索引与可选交付回执。"""
+    from . import capability_registry, delivery_receipt, publication
+
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    checks: dict[str, dict] = {}
+    blocking: list[str] = []
+
+    if check_syntax:
+        syntax_errors: list[dict] = []
+        checked_count = 0
+        for root_name in ("src", "tests"):
+            sub = repo_path / root_name
+            if not sub.is_dir():
+                continue
+            for py_file in sorted(sub.rglob("*.py")):
+                checked_count += 1
+                try:
+                    ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+                except (SyntaxError, UnicodeDecodeError) as exc:
+                    syntax_errors.append({
+                        "path": py_file.relative_to(repo_path).as_posix(),
+                        "error": str(exc),
+                    })
+        checks["syntax"] = {
+            "status": "ok" if not syntax_errors else "blocked",
+            "checked_files": checked_count,
+            "errors": syntax_errors,
+        }
+        if syntax_errors:
+            blocking.append(f"syntax_errors:{len(syntax_errors)}")
+
+    if check_publication_scan:
+        scan_res = publication.scan_publication_range(repo_path, branch=branch, base_sha=base_sha)
+        checks["publication_scan"] = scan_res
+        if scan_res.get("status") != "ok":
+            blocking.append(f"publication_scan:{scan_res.get('reason')}")
+
+    if check_working_artifacts:
+        art_res = publication.scan_working_artifacts(repo_path, paths=artifact_paths)
+        checks["working_artifacts_scan"] = art_res
+        if art_res.get("status") != "ok":
+            blocking.append(f"working_artifacts_scan:{art_res.get('reason')}")
+
+    if check_capabilities:
+        cap_yaml = repo_path / ".verilantern" / "capabilities.yaml"
+        if cap_yaml.is_file():
+            cap_res = capability_registry.check_capability_registry(repo_path)
+            cap_ok = bool(cap_res.get("healthy")) and not bool(cap_res.get("stale"))
+            checks["capability_index"] = {
+                "status": "ok" if cap_ok else "blocked",
+                "stale": cap_res.get("stale"),
+                "issues": cap_res.get("issues", []),
+            }
+            if not cap_ok:
+                blocking.append("capability_index_unhealthy")
+        else:
+            checks["capability_index"] = {"status": "skipped", "reason": "no_capabilities_yaml"}
+
+    if check_delivery_receipt and project_id:
+        try:
+            rec = delivery_receipt.build_delivery_receipt(repo_path, project_id)
+            checks["delivery_receipt"] = {
+                "status": "ok",
+                "delivery_status": rec.get("status"),
+                "objective_sha256": rec.get("objective_sha256"),
+            }
+        except ValueError as exc:
+            checks["delivery_receipt"] = {"status": "blocked", "reason": str(exc)}
+            blocking.append(f"delivery_receipt:{exc}")
+
+    return {
+        "schema_version": 1,
+        "repository": str(repo_path),
+        "project_id": project_id,
+        "passed": len(blocking) == 0,
+        "blocking_issues": blocking,
+        "checks": checks,
     }

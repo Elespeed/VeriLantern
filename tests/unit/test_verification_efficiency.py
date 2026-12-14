@@ -1,0 +1,327 @@
+"""测试 Task 3（verification-efficiency）：廉价预检前置、超时默认值、证据复用/继承与收口简化。"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from verilantern import cli, task_cli
+from verilantern.core import (
+    delivery_receipt,
+    lifecycle,
+    publication,
+    review_protocol,
+    state_aggregator,
+    storage,
+    verification,
+)
+
+
+def _git(repo: Path, *args: str) -> str:
+    res = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return res.stdout.strip()
+
+
+def _setup_two_task_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "eff_repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.name", "Test")
+    _git(repo, "config", "user.email", "test@example.com")
+
+    (repo / "src").mkdir()
+    (repo / "src" / "alpha.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+    (repo / "src" / "beta.py").write_text("def b():\n    return 2\n", encoding="utf-8")
+    (repo / "tests").mkdir()
+    (repo / "tests" / "test_alpha.py").write_text(
+        "from src.alpha import a\n\ndef test_a():\n    assert a() == 1\n",
+        encoding="utf-8",
+    )
+    (repo / "tests" / "test_beta.py").write_text(
+        "from src.beta import b\n\ndef test_b():\n    assert b() == 2\n",
+        encoding="utf-8",
+    )
+    (repo / "docs").mkdir()
+    (repo / "docs" / "notes.md").write_text("initial\n", encoding="utf-8")
+
+    storage.init_managed(repo)
+    storage.create_managed_project(repo, "eff", title="Eff")
+    for tid, impl, tf in (("t1", "src/alpha.py", "tests/test_alpha.py"), ("t2", "src/beta.py", "tests/test_beta.py")):
+        tdir = storage.create_managed_task(repo, "eff", tid, title=tid, prompt="demo")
+        tdoc = storage.read_doc(tdir / "task.yaml")
+        tdoc["implementation_files"] = [impl]
+        tdoc["test_files"] = [tf]
+        storage.write_doc(tdir / "task.yaml", tdoc)
+        storage.write_doc(
+            tdir / "plan.yaml",
+            {
+                "schema_version": 1,
+                "kind": "documentation-task-plan",
+                "task_id": tid,
+                "nodes": [{"id": "impl", "depends_on": [], "objective": "impl"}],
+            },
+        )
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "init")
+    return repo
+
+
+def test_tier_default_timeouts_and_cli_default():
+    assert verification.default_timeout_for_tier("l1") == 180.0
+    assert verification.default_timeout_for_tier("L1_smoke") == 180.0
+    assert verification.default_timeout_for_tier("l2") == 600.0
+    assert verification.default_timeout_for_tier("L2_targeted") == 600.0
+    assert verification.default_timeout_for_tier("l3") == 1800.0
+    assert verification.default_timeout_for_tier("L3_full") == 1800.0
+
+    args = cli._parser().parse_args(["project", "verify", "eff", "--tier", "l3"])
+    assert args.timeout is None
+
+
+def test_preflight_catches_syntax_and_real_secret_in_working_junit(tmp_path):
+    repo = _setup_two_task_repo(tmp_path)
+
+    # 干净仓库预检通过
+    ok_res = verification.run_preflight_checks(repo, "eff")
+    assert ok_res["passed"] is True, ok_res
+    assert ok_res["checks"]["syntax"]["status"] == "ok"
+    assert ok_res["checks"]["publication_scan"]["status"] == "ok"
+    assert ok_res["checks"]["working_artifacts_scan"]["status"] == "ok"
+
+    # CLI project preflight 退出码 0
+    pf_args = cli._parser().parse_args(["project", "preflight", "eff", "--repo", str(repo)])
+    assert task_cli.dispatch(pf_args) == 0
+
+    # 未提交的 JUnit 产物包含真实形态密钥必须被拦截（不放宽真实密钥扫描）
+    junit_dir = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t1" / "evidence" / "runs" / "r1"
+    junit_dir.mkdir(parents=True, exist_ok=True)
+    leaked_junit = junit_dir / "junit.xml"
+    leaked_junit.write_text(
+        '<testsuite><testcase name="test_ok"><system-out>leaked ' + 'sk-' + '1234567890abcdef123456</system-out></testcase></testsuite>\n',
+        encoding="utf-8",
+    )
+    sec_res = verification.run_preflight_checks(repo, "eff")
+    assert sec_res["passed"] is False
+    assert sec_res["checks"]["working_artifacts_scan"]["status"] == "blocked"
+    assert any("working_artifacts_scan" in item for item in sec_res["blocking_issues"])
+
+    # 清理敏感测试产物后，引入语法错误应被廉价语法预检拦截
+    leaked_junit.unlink()
+    (repo / "src" / "broken.py").write_text("def broken(:\n    pass\n", encoding="utf-8")
+    syn_res = verification.run_preflight_checks(repo, "eff")
+    assert syn_res["passed"] is False
+    assert syn_res["checks"]["syntax"]["status"] == "blocked"
+    assert any("syntax_errors" in item for item in syn_res["blocking_issues"])
+
+
+def test_scope_inheritance_reuses_valid_evidence_and_invalidates_on_scope_or_unknown_change(tmp_path):
+    repo = _setup_two_task_repo(tmp_path)
+    base_commit = _git(repo, "rev-parse", "HEAD")
+
+    # 在 base_commit 上运行 L3_full（或覆盖全部测试的受控回执）
+    l3_res = verification.run_tiered_verification(
+        repo, "eff", tier="l3", task_id="t1", require_clean_source=True,
+    )
+    assert l3_res["receipt"]["all_passed"] is True
+    receipt_path = l3_res["receipt_path"]
+
+    # 1. 仅修改无关文档与 beta 模块，t1 作用域未受影响 -> 允许继承，t2 受影响 -> 拒绝继承
+    (repo / "docs" / "notes.md").write_text("updated doc\n", encoding="utf-8")
+    (repo / "src" / "beta.py").write_text("def b():\n    return 20\n", encoding="utf-8")
+    _git(repo, "add", "docs/notes.md", "src/beta.py")
+    _git(repo, "commit", "-m", "update docs and beta")
+    head_commit = _git(repo, "rev-parse", "HEAD")
+
+    inh_t1 = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=base_commit, target_commit=head_commit,
+    )
+    assert inh_t1["eligible"] is True
+    assert inh_t1["unchanged_scope_sha256"]
+
+    inh_t2 = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=base_commit, target_commit=head_commit,
+    )
+    assert inh_t2["eligible"] is False
+    assert inh_t2["reason"] == "scope_affected_by_changes"
+    assert "src/beta.py" in inh_t2["affected_paths"]
+
+    # t1 采集作用域级继承证据并核验，明确区分 evidence_mode == "scope_inherited"
+    col_t1 = lifecycle.collect_evidence(
+        repo,
+        "eff",
+        "t1",
+        execution_receipt=receipt_path,
+        coverage_from_task_scope=True,
+        evidence_origin=verification.EVIDENCE_ORIGIN_ENGINE,
+        require_clean_source=True,
+        allow_scope_inheritance=True,
+    )
+    assert col_t1["tests"]["evidence_mode"] == "scope_inherited"
+    assert col_t1["tests"]["inherited_from_commit"] == base_commit
+    assert col_t1["tests"]["unchanged_scope_sha256"] == inh_t1["unchanged_scope_sha256"]
+
+    # 交付回执明确区分继承证据与当前提交完整重跑
+    rec = delivery_receipt.build_delivery_receipt(repo, "eff")
+    t1_entry = next(t for t in rec["objective_facts"]["tasks"] if t["task_id"] == "t1")
+    t1_runs = t1_entry["verification_runs"]
+    assert any(r.get("evidence_mode") == "scope_inherited" for r in t1_runs)
+    assert any("作用域级继承" in msg for msg in t1_entry["limitations"])
+
+    # t2 尝试继承必须失败
+    with pytest.raises(ValueError, match="不允许作用域级证据继承"):
+        lifecycle.collect_evidence(
+            repo,
+            "eff",
+            "t2",
+            execution_receipt=receipt_path,
+            coverage_from_task_scope=True,
+            evidence_origin=verification.EVIDENCE_ORIGIN_ENGINE,
+            require_clean_source=True,
+            allow_scope_inheritance=True,
+        )
+
+    # 2. 未知/空作用域保守拒绝，绝不误判通过
+    t3_dir = storage.create_managed_task(repo, "eff", "t3", title="t3", prompt="no scope")
+    assert t3_dir.is_dir()
+    inh_t3 = verification.evaluate_scope_inheritance(
+        repo, "eff", "t3", base_commit=base_commit, target_commit=head_commit,
+    )
+    assert inh_t3["eligible"] is False
+    assert inh_t3["reason"].startswith(("empty_or_unknown_scope", "invalid_or_unknown_scope"))
+
+    # 3. 修改全局配置 pytest.ini / pyproject.toml 均令 t1 的继承立即失效（VL4-01）
+    (repo / "pytest.ini").write_text("[pytest]\naddopts = -q\n", encoding="utf-8")
+    _git(repo, "add", "pytest.ini")
+    _git(repo, "commit", "-m", "touch pytest.ini")
+    inh_pytest = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=base_commit,
+    )
+    assert inh_pytest["eligible"] is False
+    assert "pytest.ini" in inh_pytest["affected_paths"]
+
+    # 4. 显式传入不存在的产物路径时 scan_working_artifacts 必须 fail-closed 且对凭据形态脱敏（VL4-06）
+    secret_missing = repo / ("missing-" + "sk-" + "1234567890abcdef123456.xml")
+    missing_scan = publication.scan_working_artifacts(repo, paths=[secret_missing])
+    assert missing_scan["status"] == "blocked"
+    assert missing_scan["reason"] == "artifact_read_failed"
+    assert missing_scan["scanned_files"] == 0
+    assert missing_scan["unreadable_files"] == ["[REDACTED]"]
+
+    # 5. 工作树中缩小 task.yaml 作用域不能让已受影响的提交对变为允许继承（VL4-01）
+    t2_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
+    t2_doc = storage.read_doc(t2_yaml)
+    t2_doc["implementation_files"] = ["src/alpha.py"]
+    storage.write_doc(t2_yaml, t2_doc)
+    inh_t2_tampered = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=base_commit, target_commit=head_commit,
+    )
+    assert inh_t2_tampered["eligible"] is False
+    assert "src/beta.py" in inh_t2_tampered["affected_paths"]
+
+
+def test_batch_collect_and_report_shares_receipt_verification_and_cross_round_review(tmp_path):
+    repo = _setup_two_task_repo(tmp_path)
+    l3_res = verification.run_tiered_verification(
+        repo, "eff", tier="l3", task_id="t1", require_clean_source=True,
+    )
+    assert l3_res["receipt"]["all_passed"] is True
+
+    # 批量收口共享同一次 git 探测和回执核验缓存
+    batch = lifecycle.batch_collect_and_report(
+        repo,
+        "eff",
+        ["t1", "t2"],
+        execution_receipt=l3_res["receipt_path"],
+        require_clean_source=True,
+    )
+    assert batch["cached_receipts_count"] == 1
+    assert set(batch["collected"].keys()) == {"t1", "t2"}
+    assert all(Path(p).is_file() for p in batch["reports"].values())
+
+    # 跨轮次审核：Round 1 解决缺陷绑定旧 collected.json，Round 2 刷新 collected.json 后不应因可变路径哈希冲突崩溃
+    t1_dir = storage.managed_project_dir(repo, "eff") / "tasks" / "t1"
+    ev_col = t1_dir / "evidence" / "collected.json"
+    sha_r1 = lifecycle._sha_file(ev_col)
+    r1_finding = {
+        "finding_id": "F-1",
+        "severity": "major",
+        "status": "open",
+        "summary": "need fix",
+        "location": "src/alpha.py:1",
+    }
+    review_protocol.append_review_event(
+        repo,
+        "eff",
+        "t1",
+        reviewer="rev-1",
+        verdict="change_requested",
+        findings=[r1_finding],
+        evidence_refs=["evidence/collected.json"],
+        summary="round 1",
+        require_clean_source=True,
+    )
+    review_protocol.resolve_review_finding(
+        repo,
+        "eff",
+        "t1",
+        finding_id="F-1",
+        status="resolved",
+        resolution_evidence=["evidence/collected.json"],
+        verified_by="rev-1",
+        notes="fixed",
+    )
+    # 刷新 collected.json（生成新的 collected_at -> 新 sha256）
+    lifecycle.collect_evidence(
+        repo,
+        "eff",
+        "t1",
+        execution_receipt=l3_res["receipt_path"],
+        coverage_from_task_scope=True,
+        evidence_origin=verification.EVIDENCE_ORIGIN_ENGINE,
+        require_clean_source=True,
+    )
+    sha_r2 = lifecycle._sha_file(ev_col)
+    assert sha_r2 != sha_r1
+
+    review_protocol.append_review_event(
+        repo,
+        "eff",
+        "t1",
+        reviewer="rev-2",
+        verdict="pass",
+        findings=[],
+        evidence_refs=["evidence/collected.json"],
+        summary="round 2 pass",
+        require_clean_source=True,
+    )
+    hist = review_protocol.read_review_history(repo, "eff", "t1")
+    assert hist["summary"]["verdict"] == "pass"
+    assert hist["summary"]["evidence_sha256"]["evidence/collected.json"] == sha_r2
+    # VL4-05：不向派生 review.json 添加破坏历史一致性的多余字段
+    assert "historical_evidence_sha256" not in hist["summary"]
+
+    # VL4-04：最新轮次若未显式绑定 evidence/collected.json，绝不从历史轮次回填
+    other_ev = t1_dir / "evidence" / "note.txt"
+    other_ev.write_text("round 3 note\n", encoding="utf-8")
+    review_protocol.append_review_event(
+        repo,
+        "eff",
+        "t1",
+        reviewer="rev-3",
+        verdict="pass",
+        findings=[],
+        evidence_refs=["evidence/note.txt"],
+        summary="round 3 without collected.json",
+        require_clean_source=True,
+    )
+    hist3 = review_protocol.read_review_history(repo, "eff", "t1")
+    assert "evidence/collected.json" not in hist3["summary"]["evidence_sha256"]
+    assert "evidence/note.txt" in hist3["summary"]["evidence_sha256"]

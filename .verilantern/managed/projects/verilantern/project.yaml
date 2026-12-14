@@ -10,3 +10,4 @@ projects:
 - projects/self-hosting/project.yaml
 - projects/workflow-automation/project.yaml
 - projects/delivery-orchestration/project.yaml
+- projects/workflow-efficiency/project.yaml

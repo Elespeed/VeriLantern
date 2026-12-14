@@ -313,7 +313,7 @@ def test_acceptance_12_14_python_and_digital_ic_domain_compatibility(tmp_path):
     assert agg_res["summary"]["total_tasks"] == 2
     sched_res = scheduler.schedule_project(repo, "dual", workspace=ws, authorized=True)
     assert sched_res["ready"] == ["ic-m", "py-m"]
-    assert router.resolve_profile(None, "verification")["reasoning"] == "high"
+    assert router.resolve_profile(None, "verification")["reasoning"] == "low"
 
 
 def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tmp_path):
