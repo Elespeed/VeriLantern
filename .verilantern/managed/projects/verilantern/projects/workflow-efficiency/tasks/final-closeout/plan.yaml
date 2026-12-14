@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: final-closeout
+nodes:
+- id: f1-agents-doc
+  depends_on: []
+  objective: 整理 AGENTS.md 为唯一默认模型选型表格规范
+- id: f2-trim-agents
+  depends_on:
+  - f1-agents-doc
+  objective: 精简 agents/ 冗余默认路由与硬编码模型表，明确定位可选纯 CLI 兼容后端
+- id: f3-policy-and-inheritance
+  depends_on:
+  - f2-trim-agents
+  objective: 统一默认验证模式文档与实际语义，修复作用域级证据继承的上游依赖与环境兼容边界
+- id: f4-verify-and-review
+  depends_on:
+  - f3-policy-and-inheritance
+  objective: 执行定向自测、L1 冒烟、Balanced 收口核验及一次聚焦独立审核

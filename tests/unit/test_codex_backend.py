@@ -126,7 +126,7 @@ def test_timeout_terminates_actual_subprocess(tmp_path):
 def test_route_independent_role_profiles(role):
     chosen = router.resolve_profile(None, role)
     effort = "low" if role in {"verification", "debug"} else "medium"
-    assert chosen == {"model": "gpt-6.2-sol", "reasoning": effort}
+    assert chosen == {"model": "inherit", "reasoning": effort}
 
 
 def test_unknown_route_is_rejected():

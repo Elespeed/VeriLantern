@@ -9,3 +9,4 @@ tasks:
 - tasks/model-policy/task.yaml
 - tasks/verification-policy/task.yaml
 - tasks/verification-efficiency/task.yaml
+- tasks/final-closeout/task.yaml

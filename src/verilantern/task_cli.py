@@ -964,7 +964,7 @@ def dispatch(args):
             eff_mode = getattr(args, "mode", None)
             if eff_mode is None:
                 eff_mode = vl_policy.resolve_effective_policy(project_repo)["defaults"].get(
-                    "default_verification_mode", "balanced"
+                    "default_verification_mode", "fast"
                 )
             result = audit_project_self_hosting(
                 project_repo,

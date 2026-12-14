@@ -135,7 +135,7 @@ def test_policy_default_verification_mode_and_validation(tmp_path):
 
 
 def test_normalize_verification_mode():
-    assert verification.normalize_verification_mode(None) == "balanced"
+    assert verification.normalize_verification_mode(None) == "fast"
     assert verification.normalize_verification_mode("Fast") == "fast"
     assert verification.normalize_verification_mode("BALANCED") == "balanced"
     assert verification.normalize_verification_mode("strict") == "strict"
@@ -170,6 +170,18 @@ def test_audit_modes_fast_balanced_do_not_require_dual_l3_while_strict_does(tmp_
     assert strict_res["require_dual_env_l3"] is True
     assert strict_res["passed"] is False
     assert any("missing_dual_env_l3_receipts" in item for item in strict_res["blocking_issues"])
+
+    # 直接 API 省略 verification_mode 时与 policy 默认一致（fast）
+    default_api_res = verification.audit_project_self_hosting(
+        repo, "demo", require_historical_baseline=False,
+    )
+    assert default_api_res["verification_mode"] == "fast"
+    assert default_api_res["require_dual_env_l3"] is False
+    assert default_api_res["passed"] is True, default_api_res["blocking_issues"]
+
+    # CLI project audit 省略 --mode 且无 policy.yaml 时默认遵循 policy（fast）
+    omitted_default_args = cli._parser().parse_args(["project", "audit", "demo", "--repo", str(repo)])
+    assert task_cli.dispatch(omitted_default_args) == 0
 
     # CLI project audit --mode balanced 与 --mode strict 与核心门禁一致
     balanced_args = cli._parser().parse_args(["project", "audit", "demo", "--repo", str(repo), "--mode", "balanced"])

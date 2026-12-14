@@ -11,10 +11,13 @@ def test_policy_documentation():
     root = Path(__file__).resolve().parents[2]
     policy = (root / "AGENTS.md").read_text(encoding="utf-8")
     for rule in (
-        "宿主应用中选择", "Python、Shell", "不委派",
-        "`gpt-6.2-sol` Low", "`gpt-6.2-sol` Medium", "`gpt-6-luna` High",
-        "受控委派后端", "不可用时明确报告", "不得静默换成更昂贵的模型",
-        "请求模型、实际模型", "任务范围", "`unknown`", "无法强制拦截或观测",
+        "| 子 Agent 任务类型 | 模型 | 思考等级 |",
+        "| 常规开发、测试编写、普通 Bug 修复 | `gpt-6.2-sol` | Low |",
+        "| 复杂开发、架构设计和关键审核 | `gpt-6.2-sol` | Medium |",
+        "| 资料调查、只读分析和低风险任务 | `gpt-6-luna` | High |",
+        "宿主应用中自行选择", "Python/Shell/CLI", "不委派给子 Agent",
+        "`orchestrator_capabilities`", "`delegate_task`", "不可用时明确报告", "不静默切换至更昂贵模型",
+        "请求模型、实际模型", "任务范围", "`unknown`", "不声称框架能拦截宿主内部行为",
     ):
         assert rule in policy
     skill = (root / "skills/verilantern/SKILL.md").read_text(encoding="utf-8")
@@ -24,13 +27,16 @@ def test_policy_documentation():
 
 def test_default_and_custom_profiles():
     config = router.default_models()
-    fast = {"model": "gpt-6.2-sol", "reasoning": "low"}
-    balanced = {"model": "gpt-6.2-sol", "reasoning": "medium"}
+    fast = {"model": "inherit", "reasoning": "low"}
+    balanced = {"model": "inherit", "reasoning": "medium"}
     assert config["schema_version"] == 1
     assert config["profiles"] == {
         "fast": fast, "balanced": balanced, "deep": balanced,
-        "research": {"model": "gpt-6-luna", "reasoning": "high"},
     }
+    # 可选纯 CLI 兼容默认配置不得硬编码模型名，也不得静默继承 high 档位
+    for profile in config["profiles"].values():
+        assert profile["model"] == "inherit"
+        assert profile["reasoning"] != "high"
     assert config["routing"] == {
         "planning": "balanced", "design": "balanced", "verification": "fast",
         "debug": "fast", "review": "balanced",
@@ -56,9 +62,8 @@ def test_default_and_custom_profiles():
 @pytest.mark.parametrize("complexity", [None, "simple", "complex"])
 def test_default_role_assignments(complexity):
     groups = {
-        "fast": ("implementation", "testing", "bugfix", "verification", "debug"),
-        "balanced": ("planning", "design", "architecture", "review"),
-        "research": ("research", "analysis", "readonly"),
+        "fast": ("verification", "debug"),
+        "balanced": ("planning", "design", "review"),
     }
     profiles = router.default_models()["profiles"]
     for name, roles in groups.items():
@@ -69,6 +74,7 @@ def test_default_role_assignments(complexity):
             assert {key: result[key] for key in profiles[expected]} == profiles[expected]
     fallback = router.resolve_role_assignment(None, "custom-role", task_complexity=complexity)
     assert fallback["profile"] == ("balanced" if complexity == "complex" else "fast")
+    assert fallback["model"] == "inherit"
 
 
 @pytest.fixture
@@ -116,6 +122,6 @@ def test_context_and_handoff_reference_policy(managed_repo):
 
 def test_complex_implementation_uses_medium_effort():
     assigned = router.resolve_role_assignment(None, "implementation", task_complexity="complex")
-    assert assigned["model"] == "gpt-6.2-sol"
+    assert assigned["model"] == "inherit"
     assert assigned["reasoning"] == "medium"
     assert assigned["profile"] == "balanced"

@@ -1,4 +1,4 @@
-"""以本机 Codex CLI 生成结构化候选输出。"""
+"""可选纯 CLI 兼容后端：以本机 Codex CLI 生成结构化候选输出（不参与宿主模型选型）。"""
 
 import hashlib
 import json

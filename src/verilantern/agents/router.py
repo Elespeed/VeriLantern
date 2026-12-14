@@ -1,4 +1,4 @@
-"""配置五类 Agent 的模型与推理档位路由。"""
+"""可选纯 CLI 兼容后端的角色-档位路由；不参与宿主默认模型选型（唯一规范见 AGENTS.md）。"""
 
 import re
 
@@ -10,28 +10,18 @@ _ROUTES = {
     "debug": "fast",
     "review": "balanced",
 }
-_DEFAULT_ROLE_PROFILES = {
-    **_ROUTES,
-    "research": "research",
-    "analysis": "research",
-    "readonly": "research",
-    "implementation": "fast",
-    "testing": "fast",
-    "bugfix": "fast",
-    "architecture": "balanced",
-}
 _REASONING = {"inherit", "minimal", "low", "medium", "high", "xhigh"}
 
 
 def default_models() -> dict:
+    """可选纯 CLI 兼容默认配置：不硬编码具体模型名，不静默继承高档位，具体模型由显式配置提供。"""
     return {
         "schema_version": 1,
         "backend": "codex",
         "profiles": {
-            "fast": {"model": "gpt-6.2-sol", "reasoning": "low"},
-            "balanced": {"model": "gpt-6.2-sol", "reasoning": "medium"},
-            "research": {"model": "gpt-6-luna", "reasoning": "high"},
-            "deep": {"model": "gpt-6.2-sol", "reasoning": "medium"},
+            "fast": {"model": "inherit", "reasoning": "low"},
+            "balanced": {"model": "inherit", "reasoning": "medium"},
+            "deep": {"model": "inherit", "reasoning": "medium"},
         },
         "routing": dict(_ROUTES),
         "limits": {"max_parallel_agents": 3, "max_delegation_depth": 1},
@@ -89,7 +79,7 @@ def resolve_role_assignment(config: dict | None, role: str, *,
     if config is None:
         base = default_models()
         fallback = "balanced" if task_complexity == "complex" else "fast"
-        profile_name = _DEFAULT_ROLE_PROFILES.get(role, fallback)
+        profile_name = base["routing"].get(role, fallback)
         if task_complexity == "complex" and profile_name == "fast":
             profile_name = "balanced"
         prof = base["profiles"][profile_name]

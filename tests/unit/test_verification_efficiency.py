@@ -325,3 +325,126 @@ def test_batch_collect_and_report_shares_receipt_verification_and_cross_round_re
     hist3 = review_protocol.read_review_history(repo, "eff", "t1")
     assert "evidence/collected.json" not in hist3["summary"]["evidence_sha256"]
     assert "evidence/note.txt" in hist3["summary"]["evidence_sha256"]
+
+
+def test_scope_inheritance_respects_upstream_deps_package_init_and_environment(tmp_path):
+    repo = _setup_two_task_repo(tmp_path)
+    # 声明 t2 依赖上游 t1，且 t1 暴露接口文件
+    (repo / "src" / "__init__.py").write_text("# pkg\n", encoding="utf-8")
+    (repo / "src" / "iface.py").write_text("API_VER = 1\n", encoding="utf-8")
+    t1_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t1" / "task.yaml"
+    t2_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
+    t1_doc = storage.read_doc(t1_yaml)
+    t1_doc["interface_files"] = ["src/iface.py"]
+    storage.write_doc(t1_yaml, t1_doc)
+    t2_doc = storage.read_doc(t2_yaml)
+    t2_doc["depends_on"] = ["t1"]
+    storage.write_doc(t2_yaml, t2_doc)
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-m", "wire upstream dep and iface")
+    base_commit = _git(repo, "rev-parse", "HEAD")
+
+    # 1. 修改无关文档：t2 仍可继承，但若显式要求不兼容的目标环境则必须拒绝
+    (repo / "docs" / "notes.md").write_text("doc only\n", encoding="utf-8")
+    _git(repo, "add", "docs/notes.md")
+    _git(repo, "commit", "-m", "doc only")
+    doc_commit = _git(repo, "rev-parse", "HEAD")
+
+    ok_env = {
+        "os_name": "posix",
+        "system": "Linux",
+        "python_version": "3.12.3",
+        "verilator_available": True,
+    }
+    inh_ok = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=base_commit, target_commit=doc_commit,
+        receipt_environment=ok_env,
+        required_environment={"os_name": "posix", "python_major_minor": "3.12", "verilator_available": True},
+    )
+    assert inh_ok["eligible"] is True
+
+    inh_bad_env = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=base_commit, target_commit=doc_commit,
+        receipt_environment={"os_name": "nt", "system": "Windows", "python_version": "3.13.5"},
+        required_environment={"os_name": "posix", "python_major_minor": "3.12"},
+    )
+    assert inh_bad_env["eligible"] is False
+    assert inh_bad_env["reason"].startswith("incompatible_environment:")
+
+    inh_missing_env = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=base_commit, target_commit=doc_commit,
+        receipt_environment=None,
+        required_environment={"os_name": "posix"},
+    )
+    assert inh_missing_env["eligible"] is False
+    assert inh_missing_env["reason"] == "missing_receipt_environment"
+
+    # 2. 修改上游 t1 的接口文件：即使 t2 自身文件未改，下游 t2 的继承也必须失效（与 scheduler 一致）
+    (repo / "src" / "iface.py").write_text("API_VER = 2\n", encoding="utf-8")
+    _git(repo, "add", "src/iface.py")
+    _git(repo, "commit", "-m", "change upstream interface")
+    iface_commit = _git(repo, "rev-parse", "HEAD")
+    inh_upstream = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=base_commit, target_commit=iface_commit,
+    )
+    assert inh_upstream["eligible"] is False
+    assert inh_upstream["reason"] == "scope_affected_by_changes"
+    assert "src/iface.py" in inh_upstream["affected_paths"]
+
+    # 3. 仅修改祖先包 __init__.py（含根目录 __init__.py）：依赖该包下 Python 源码的任务继承必须失效
+    (repo / "src" / "__init__.py").write_text("# pkg v2\n", encoding="utf-8")
+    _git(repo, "add", "src/__init__.py")
+    _git(repo, "commit", "-m", "touch package init")
+    init_commit = _git(repo, "rev-parse", "HEAD")
+    inh_init = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=iface_commit, target_commit=init_commit,
+    )
+    assert inh_init["eligible"] is False
+    assert inh_init["reason"] == "scope_affected_by_changes"
+    assert "src/__init__.py" in inh_init["affected_paths"]
+
+    (repo / "__init__.py").write_text("# root pkg\n", encoding="utf-8")
+    _git(repo, "add", "__init__.py")
+    _git(repo, "commit", "-m", "touch root init")
+    root_init_commit = _git(repo, "rev-parse", "HEAD")
+    inh_root_init = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=init_commit, target_commit=root_init_commit,
+    )
+    assert inh_root_init["eligible"] is False
+    assert "__init__.py" in inh_root_init["affected_paths"]
+
+    # 4. .pytest.toml 与上游 source_files / 非法 required_environment 均保守拒绝
+    (repo / ".pytest.toml").write_text("[pytest]\n", encoding="utf-8")
+    _git(repo, "add", ".pytest.toml")
+    _git(repo, "commit", "-m", "add .pytest.toml")
+    toml_commit = _git(repo, "rev-parse", "HEAD")
+    inh_toml = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=root_init_commit, target_commit=toml_commit,
+    )
+    assert inh_toml["eligible"] is False
+    assert ".pytest.toml" in inh_toml["affected_paths"]
+
+    (repo / "src" / "extra_src.py").write_text("VAL = 1\n", encoding="utf-8")
+    t1_doc = storage.read_doc(t1_yaml)
+    t1_doc["source_files"] = ["src/extra_src.py"]
+    storage.write_doc(t1_yaml, t1_doc)
+    _git(repo, "add", "src/extra_src.py", str(t1_yaml.relative_to(repo)))
+    _git(repo, "commit", "-m", "declare upstream source_files")
+    src_base = _git(repo, "rev-parse", "HEAD")
+
+    (repo / "src" / "extra_src.py").write_text("VAL = 2\n", encoding="utf-8")
+    _git(repo, "add", "src/extra_src.py")
+    _git(repo, "commit", "-m", "modify upstream source_files")
+    src_head = _git(repo, "rev-parse", "HEAD")
+    inh_up_src = verification.evaluate_scope_inheritance(
+        repo, "eff", "t2", base_commit=src_base, target_commit=src_head,
+    )
+    assert inh_up_src["eligible"] is False
+    assert "src/extra_src.py" in inh_up_src["affected_paths"]
+
+    inh_invalid_env_type = verification.evaluate_scope_inheritance(
+        repo, "eff", "t1", base_commit=src_base, target_commit=src_base,
+        required_environment=[],
+    )
+    assert inh_invalid_env_type["eligible"] is False
+    assert inh_invalid_env_type["reason"] == "invalid_required_environment"

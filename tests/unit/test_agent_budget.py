@@ -214,6 +214,6 @@ def test_provider_agnostic_role_routing_and_custom_backend_adapter():
     assert s["model"] == "configured-light"
     assert s["tier"] == "subtask"
 
-    # 旧版 v1 codex 路由保持 100% 兼容
+    # 旧版 v1 codex 路由保持 100% 兼容，且不硬编码模型名
     legacy = router.resolve_profile(None, "review")
-    assert legacy == {"model": "gpt-6.2-sol", "reasoning": "medium"}
+    assert legacy == {"model": "inherit", "reasoning": "medium"}

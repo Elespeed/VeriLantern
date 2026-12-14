@@ -55,7 +55,11 @@ GLOBAL_INHERITANCE_SENSITIVE_PATHS: tuple[str, ...] = (
     "setup.py",
     "setup.cfg",
     "pytest.ini",
+    ".pytest.ini",
+    "pytest.toml",
+    ".pytest.toml",
     "tox.ini",
+    ".python-version",
     "requirements.txt",
     "uv.lock",
     "poetry.lock",
@@ -1356,7 +1360,7 @@ def _baseline_pending_acceptance_tasks(repo_path: Path, exclude_project: str) ->
 def normalize_verification_mode(mode: str | None) -> str:
     """规范化验证强度模式（fast/balanced/strict），与模型思考等级及 L1/L2/L3 测试等级分离。"""
     if mode is None:
-        return "balanced"
+        return "fast"
     if not isinstance(mode, str):
         raise ValueError(f"无效验证模式: {mode!r}")
     norm = mode.strip().lower()
@@ -1371,7 +1375,7 @@ def audit_project_self_hosting(
     *,
     workspace=None,
     target_commit: str | None = None,
-    verification_mode: str = "balanced",
+    verification_mode: str = "fast",
     require_dual_env_l3: bool | None = None,
     require_historical_baseline: bool = True,
     require_local_ledger: bool = True,
@@ -1581,7 +1585,7 @@ def _task_yaml_rel_from_commit(repo_path: Path, commit_sha: str, project_id: str
     return (PurePosixPath(".verilantern/managed") / proj_rel.parent / "tasks" / tid / "task.yaml").as_posix()
 
 
-def _scope_paths_from_commit(repo_path: Path, commit_sha: str, task_yaml_rel: str) -> list[str]:
+def _scope_paths_from_commit(repo_path: Path, commit_sha: str, task_yaml_rel: str) -> tuple[list[str], dict]:
     """从不可变 Git 提交树读取 task.yaml 并解析其声明的作用域路径（拒绝工作树缩小作用域绕过）。"""
     from . import lifecycle
 
@@ -1590,7 +1594,7 @@ def _scope_paths_from_commit(repo_path: Path, commit_sha: str, task_yaml_rel: st
         raise ValueError(f"提交 {commit_sha[:12]} 缺少任务声明 {task_yaml_rel}")
     doc = storage.parse_doc_bytes(body.encode("utf-8"), ".yaml", f"{commit_sha}:{task_yaml_rel}")
     paths: set[str] = set()
-    for field in ("implementation_files", "interface_files", "test_files", "shared_dependencies", "protected_files"):
+    for field in scheduler.SCOPED_SOURCE_KEYS:
         raw = doc.get(field)
         if raw is None:
             continue
@@ -1603,7 +1607,97 @@ def _scope_paths_from_commit(repo_path: Path, commit_sha: str, task_yaml_rel: st
             if norm.startswith("/") or ".." in PurePosixPath(norm).parts:
                 raise ValueError(f"提交 {commit_sha[:12]} 中 {field} 含越界路径: {item}")
             paths.add(norm)
-    return sorted(paths)
+    return sorted(paths), doc
+
+
+def _transitive_scope_from_commit(
+    repo_path: Path, commit_sha: str, project_id: str, task_id: str,
+) -> tuple[list[str], list[str], list[tuple[str, tuple[str, ...]]]]:
+    """从不可变提交树递归收集目标任务及其全部上游 depends_on 任务的作用域路径与声明文件。"""
+    yaml_rels: set[str] = set()
+    all_paths: set[str] = set()
+    dep_graph: dict[str, tuple[str, ...]] = {}
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
+    def _visit(tid: str) -> None:
+        if tid in visited:
+            return
+        if tid in visiting:
+            raise ValueError(f"提交 {commit_sha[:12]} 中任务依赖成环: {tid}")
+        visiting.add(tid)
+        yaml_rel = _task_yaml_rel_from_commit(repo_path, commit_sha, project_id, tid)
+        paths, doc = _scope_paths_from_commit(repo_path, commit_sha, yaml_rel)
+        if not paths:
+            raise ValueError(f"提交 {commit_sha[:12]} 中任务 {project_id}/{tid} 作用域为空")
+        dep_errors: list[dict] = []
+        parsed_deps = scheduler._parse_dependency_entries(
+            doc.get("depends_on", []),
+            owner_id=tid,
+            errors=dep_errors,
+            kind="task",
+        )
+        if dep_errors:
+            raise ValueError(f"提交 {commit_sha[:12]} 中任务 {project_id}/{tid} 依赖声明无效: {dep_errors[0]['message']}")
+        dep_ids = tuple(sorted(dep["id"] for dep in parsed_deps))
+        yaml_rels.add(yaml_rel)
+        all_paths.update(paths)
+        dep_graph[tid] = dep_ids
+        for dep_id in dep_ids:
+            _visit(dep_id)
+        visiting.remove(tid)
+        visited.add(tid)
+
+    _visit(task_id)
+    return sorted(yaml_rels), sorted(all_paths), sorted(dep_graph.items())
+
+
+def _ancestor_python_inits(paths: list[str]) -> set[str]:
+    """收集作用域内 Python 文件的祖先 __init__.py（含根目录 __init__.py），防止包初始化变更被误判为无影响。"""
+    inits: set[str] = set()
+    for rel in paths:
+        if not rel.endswith(".py"):
+            continue
+        inits.add("__init__.py")
+        parent = PurePosixPath(rel).parent
+        while parent != PurePosixPath(".") and str(parent):
+            inits.add((parent / "__init__.py").as_posix())
+            parent = parent.parent
+    return inits
+
+
+def _check_inheritance_environment(
+    receipt_environment: dict | None,
+    required_environment: dict | None,
+) -> str | None:
+    """当显式要求目标环境约束时，核对回执环境元数据是否兼容（缺失或冲突保守拒绝）。"""
+    if required_environment is None:
+        return None
+    if not isinstance(required_environment, dict):
+        return "invalid_required_environment"
+    if not required_environment:
+        return None
+    if not isinstance(receipt_environment, dict):
+        return "missing_receipt_environment"
+    for key, expected in required_environment.items():
+        if key == "python_major_minor":
+            actual_ver = receipt_environment.get("python_version")
+            if not isinstance(actual_ver, str) or not isinstance(expected, str):
+                return "incompatible_environment:python_major_minor"
+            parts = actual_ver.split(".")
+            actual_mm = ".".join(parts[:2]) if len(parts) >= 2 else actual_ver
+            if actual_mm != expected.strip():
+                return f"incompatible_environment:python_major_minor({actual_mm}!={expected.strip()})"
+        elif key in ("os_name", "system"):
+            actual_val = receipt_environment.get(key)
+            if not isinstance(actual_val, str) or not isinstance(expected, str):
+                return f"incompatible_environment:{key}"
+            if actual_val.strip().lower() != expected.strip().lower():
+                return f"incompatible_environment:{key}({actual_val}!={expected})"
+        else:
+            if key not in receipt_environment or receipt_environment.get(key) != expected:
+                return f"incompatible_environment:{key}"
+    return None
 
 
 def evaluate_scope_inheritance(
@@ -1614,13 +1708,19 @@ def evaluate_scope_inheritance(
     base_commit: str,
     target_commit: str | None = None,
     global_config_paths: tuple[str, ...] = GLOBAL_INHERITANCE_SENSITIVE_PATHS,
+    receipt_environment: dict | None = None,
+    required_environment: dict | None = None,
 ) -> dict:
-    """判定任务在 base_commit -> target_commit 之间是否允许作用域级证据继承（不可变提交对账，未知范围保守拒绝）。"""
+    """判定任务在 base_commit -> target_commit 之间是否允许作用域级证据继承（不可变提交对账，覆盖上游依赖与环境约束，未知范围保守拒绝）。"""
     from . import lifecycle
 
     repo_path = Path(repo).expanduser().resolve(strict=True)
     if not isinstance(base_commit, str) or not base_commit.strip():
         return {"eligible": False, "reason": "missing_base_commit", "affected_paths": [], "changed_files": []}
+
+    env_reason = _check_inheritance_environment(receipt_environment, required_environment)
+    if env_reason is not None:
+        return {"eligible": False, "reason": env_reason, "affected_paths": [], "changed_files": []}
 
     rc_base, base_sha = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"{base_commit}^{{commit}}")
     if rc_base != 0 or not base_sha:
@@ -1631,22 +1731,10 @@ def evaluate_scope_inheritance(
     if rc_target != 0 or not target_sha:
         return {"eligible": False, "reason": "invalid_target_commit", "affected_paths": [], "changed_files": []}
 
-    # 从 base_sha 与 target_sha 两个不可变提交树直接解析 managed.yaml 与 task.yaml 声明的作用域，不信任可变工作树
+    # 从 base_sha 与 target_sha 两个不可变提交树直接解析 managed.yaml、任务及其上游依赖声明的作用域，不信任可变工作树
     try:
-        base_task_yaml = _task_yaml_rel_from_commit(repo_path, base_sha, project_id, task_id)
-        target_task_yaml = _task_yaml_rel_from_commit(repo_path, target_sha, project_id, task_id)
-        if base_task_yaml != target_task_yaml:
-            return {
-                "eligible": False,
-                "reason": "task_manifest_path_changed_between_commits",
-                "base_commit": base_sha,
-                "target_commit": target_sha,
-                "affected_paths": [".verilantern/managed.yaml"],
-                "changed_files": [".verilantern/managed.yaml"],
-            }
-        task_yaml_rel = target_task_yaml
-        base_paths = _scope_paths_from_commit(repo_path, base_sha, base_task_yaml)
-        target_paths = _scope_paths_from_commit(repo_path, target_sha, target_task_yaml)
+        base_yamls, base_paths, base_deps = _transitive_scope_from_commit(repo_path, base_sha, project_id, task_id)
+        target_yamls, target_paths, target_deps = _transitive_scope_from_commit(repo_path, target_sha, project_id, task_id)
     except ValueError as exc:
         return {
             "eligible": False,
@@ -1666,16 +1754,28 @@ def evaluate_scope_inheritance(
             "affected_paths": [],
             "changed_files": [],
         }
+    if base_yamls != target_yamls or base_deps != target_deps:
+        changed_manifests = sorted(set(base_yamls) ^ set(target_yamls)) or target_yamls
+        return {
+            "eligible": False,
+            "reason": "scope_or_dependency_declaration_changed_between_commits",
+            "base_commit": base_sha,
+            "target_commit": target_sha,
+            "affected_paths": changed_manifests,
+            "changed_files": changed_manifests,
+        }
     if base_paths != target_paths:
         return {
             "eligible": False,
             "reason": "scope_declaration_changed_between_commits",
             "base_commit": base_sha,
             "target_commit": target_sha,
-            "affected_paths": [task_yaml_rel],
-            "changed_files": [task_yaml_rel],
+            "affected_paths": target_yamls,
+            "changed_files": target_yamls,
         }
     all_paths = target_paths
+    watched_yamls = set(target_yamls)
+    ancestor_inits = _ancestor_python_inits(all_paths)
 
     rc_diff, raw_diff = lifecycle._git_run_raw(
         repo_path, "diff", "--name-only", "--no-renames", "-z", base_sha, target_sha,
@@ -1701,7 +1801,8 @@ def evaluate_scope_inheritance(
         base_name = PurePosixPath(rel).name.lower()
         if (
             rel in scope_set
-            or rel == task_yaml_rel
+            or rel in watched_yamls
+            or rel in ancestor_inits
             or rel_low in global_set
             or base_name == "conftest.py"
             or (base_name.startswith("requirements") and base_name.endswith(".txt"))
