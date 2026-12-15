@@ -2,85 +2,49 @@
   "schema_version": 1,
   "project_id": "agent-communication",
   "task_id": "regression-acceptance",
-  "collected_at": "2026-12-15T14:16:14.903585+00:00",
+  "collected_at": "2026-12-15T15:30:40.188648+00:00",
   "git": {
-    "head_commit": "159c3910c88251f2e12980d0efe44c023d2e02d6",
-    "candidate_commit": "159c3910c88251f2e12980d0efe44c023d2e02d6",
-    "candidate_tree": "b8ed1f12fcd41ff87ff731de32e6ec2f5dd8a647",
-    "source_snapshot_sha256": "1c96cb63d21ecd122fb7c06101e229eeaedfd350ba33df49a2a5e516b42bf5b0",
+    "head_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "candidate_tree": "606a1f9ba59d1b768603ea1900addd1368434b2b",
+    "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
     "branch": "gemini/agent-communication-pilot",
     "clean": false,
     "source_clean": true,
     "dirty_paths": [
-      ".verilantern/capabilities.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/status.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/report.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/state.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/report.md",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/message-routing/report.md",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/protocol-extension/report.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-delivery-routing-preflight.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-takeover-inbox.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-takeover-prompt.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-takeover.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/fresh-session-pilot.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/fresh-session-pilot.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T135120-c418dbc7bf/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T135120-c418dbc7bf/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T135120-c418dbc7bf/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140631-fb196b37ea/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140631-fb196b37ea/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140631-fb196b37ea/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140643-29d25cf225/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140643-29d25cf225/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140643-29d25cf225/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/receipt.json",
-      ".verilantern/managed/projects/verilantern/status.json"
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-r2-replay.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json"
     ],
     "dirty_source_paths": [],
     "dirty_delivery_paths": [
-      ".verilantern/capabilities.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/status.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/report.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/state.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/report.md",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/message-routing/report.md",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json",
       ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/protocol-extension/report.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-delivery-routing-preflight.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-takeover-inbox.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-takeover-prompt.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-takeover.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/fresh-session-pilot.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/fresh-session-pilot.md",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T135120-c418dbc7bf/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T135120-c418dbc7bf/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T135120-c418dbc7bf/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140631-fb196b37ea/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140631-fb196b37ea/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140631-fb196b37ea/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140643-29d25cf225/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140643-29d25cf225/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T140643-29d25cf225/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/receipt.json",
-      ".verilantern/managed/projects/verilantern/status.json"
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-r2-replay.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json"
     ],
     "status_ok": true
   },
@@ -89,16 +53,16 @@
     "evidence_mode": "current_executed",
     "verified_execution": true,
     "trust_boundary": "local_engine_controlled_process",
-    "run_id": "20261215T133341-8d3d7cb38d",
+    "run_id": "20261215T151212-c350399550",
     "runner_kind": "pytest",
     "tier": "L3_full",
     "exit_code": 0,
     "source": "junit.xml",
-    "junit_sha256": "fcfae8bc9bd9d96882c49ddac87c34f23ba0143c85b07c442f961ba8706cae6f",
+    "junit_sha256": "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef",
     "stale_for_candidate_commit": false,
-    "command": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe -B -m pytest -q -p no:cacheprovider -rs --junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261215T133341-8d3d7cb38d\\junit.xml -- tests",
-    "total": 446,
-    "passed": 426,
+    "command": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe -B -m pytest -q -p no:cacheprovider -rs --junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261215T151212-c350399550\\junit.xml -- tests",
+    "total": 452,
+    "passed": 432,
     "failed": 0,
     "errors": 0,
     "skipped": 20,
@@ -107,15 +71,16 @@
       "tests/unit/test_agent_communication.py",
       "tests/unit/test_delivery_receipt.py",
       "tests/unit/test_github_handoff.py",
-      "tests/unit/test_handoff.py"
+      "tests/unit/test_handoff.py",
+      "tests/unit/test_verification_efficiency.py"
     ],
     "coverage": {
       "all_covered": true,
       "details": {
         "tests/unit/test_agent_communication.py": {
           "module_prefix": "tests.unit.test_agent_communication",
-          "total": 16,
-          "passed": 16,
+          "total": 26,
+          "passed": 26,
           "failed": 0,
           "errors": 0,
           "skipped": 0,
@@ -147,21 +112,30 @@
           "errors": 0,
           "skipped": 0,
           "covered_passed": true
+        },
+        "tests/unit/test_verification_efficiency.py": {
+          "module_prefix": "tests.unit.test_verification_efficiency",
+          "total": 14,
+          "passed": 14,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
         }
       },
       "missing_or_failed": []
     },
     "execution_receipts": [
       {
-        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T133341-8d3d7cb38d/receipt.json",
-        "sha256": "55f7df993c2246b56a0f80fc42ba304721b3ea319bb9e1eb8ee84a9bb507550c",
-        "run_id": "20261215T133341-8d3d7cb38d",
+        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
+        "sha256": "e166ec98a7b63ac7348c168830e02dd68b21b2c39073b8f9e7008ee8567885a6",
+        "run_id": "20261215T151212-c350399550",
         "runner_kind": "pytest",
         "isolated_snapshot": true,
         "tier": "L3_full",
         "evidence_mode": "current_executed",
-        "candidate_commit": "159c3910c88251f2e12980d0efe44c023d2e02d6",
-        "source_snapshot_sha256": "1c96cb63d21ecd122fb7c06101e229eeaedfd350ba33df49a2a5e516b42bf5b0",
+        "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+        "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
         "exit_code": 0,
         "timed_out": false,
         "passed": true,
@@ -177,7 +151,7 @@
           "-p",
           "no:cacheprovider",
           "-rs",
-          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261215T133341-8d3d7cb38d\\junit.xml",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261215T151212-c350399550\\junit.xml",
           "--",
           "tests"
         ],
@@ -195,9 +169,9 @@
         },
         "tests": {
           "source": "junit.xml",
-          "junit_sha256": "fcfae8bc9bd9d96882c49ddac87c34f23ba0143c85b07c442f961ba8706cae6f",
-          "total": 446,
-          "passed": 426,
+          "junit_sha256": "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef",
+          "total": 452,
+          "passed": 432,
           "failed": 0,
           "errors": 0,
           "skipped": 20,
@@ -286,20 +260,20 @@
           "all_passed": true
         },
         "artifacts": {
-          "log": "aea1d2dc95f5d08faed7dc2f70500f90d63de5c5511e9c2cfc282521217b93ca",
-          "junit": "fcfae8bc9bd9d96882c49ddac87c34f23ba0143c85b07c442f961ba8706cae6f"
+          "log": "21ed7f07e1a47ec17a3b760b5208e7c47cb8a1f0c7dc805ce8bd9f7920c20e2c",
+          "junit": "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef"
         }
       },
       {
-        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/receipt.json",
-        "sha256": "86a34e5b5ac8695a82190ded2319063ac428588d070d760dcd8af944f0ecba58",
-        "run_id": "20261215T141131-cb2b579f7f",
+        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json",
+        "sha256": "95c25eb13bf08c4d318dae2e2ba6fa8a85c489621ffb26055ed5d4739d55fdf2",
+        "run_id": "20261215T152737-37a94bfa97",
         "runner_kind": "pytest",
         "isolated_snapshot": true,
         "tier": "L3_full",
         "evidence_mode": "current_executed",
-        "candidate_commit": "159c3910c88251f2e12980d0efe44c023d2e02d6",
-        "source_snapshot_sha256": "1c96cb63d21ecd122fb7c06101e229eeaedfd350ba33df49a2a5e516b42bf5b0",
+        "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+        "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
         "exit_code": 0,
         "timed_out": false,
         "passed": true,
@@ -315,7 +289,7 @@
           "-p",
           "no:cacheprovider",
           "-rs",
-          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T141131-cb2b579f7f/junit.xml",
+          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
           "--",
           "tests"
         ],
@@ -333,9 +307,9 @@
         },
         "tests": {
           "source": "junit.xml",
-          "junit_sha256": "3912a45fd175abaca21c4ae66694532f4b77289590ab733f8e687a2b42a4d279",
-          "total": 446,
-          "passed": 441,
+          "junit_sha256": "e29d51dcfd1bc7da9d5a10f5facca2a8614630c77c51da819cd3b5fd96f96eab",
+          "total": 452,
+          "passed": 447,
           "failed": 0,
           "errors": 0,
           "skipped": 5,
@@ -364,53 +338,31 @@
           "all_passed": true
         },
         "artifacts": {
-          "log": "bb76f89953519f3e3bf7defae07c5d6bad4a15f52178d02e6cb0f74adcf1b93a",
-          "junit": "3912a45fd175abaca21c4ae66694532f4b77289590ab733f8e687a2b42a4d279"
+          "log": "64f04cff05ed27c2b8fc91b136c57b43643d5af3d6d5c44ac631b89c6d783eea",
+          "junit": "e29d51dcfd1bc7da9d5a10f5facca2a8614630c77c51da819cd3b5fd96f96eab"
         }
       }
     ]
   },
-  "files": [
-    {
-      "path": "evidence/fresh-session-pilot.json",
-      "exists": true,
-      "bytes": 13394,
-      "sha256": "c753e4140959458c3836918c41c88a63e331ef334e3fef843af84f83d7a33dab"
-    },
-    {
-      "path": "evidence/fresh-session-pilot.md",
-      "exists": true,
-      "bytes": 11461,
-      "sha256": "216a7f99019bc03638a68b8b6a20ec5e454fe16e7e029bc24c74b9cc01c11a46"
-    },
-    {
-      "path": "evidence/codex-takeover-inbox.json",
-      "exists": true,
-      "bytes": 3218,
-      "sha256": "2bf57840fe253a2f5fe93bbd2313d12868633abf7b8b5510a25298f465c7ff22"
-    },
-    {
-      "path": "evidence/codex-delivery-routing-preflight.json",
-      "exists": true,
-      "bytes": 204,
-      "sha256": "a5465f206b3e97ec1e7bd3c83d64eeecce725d3fdd45f0f1b407bd8fc33cfbe3"
-    }
-  ],
+  "files": [],
   "scoped_source_sha256": {
     ".verilantern/agents.yaml": "220b3cf3448d694ab9a0d87f1b7397d24be50c9f2997f9c813db9d5324b5d92e",
-    ".verilantern/capabilities.yaml": "9507f9b3f9949f67b37e27af7bac03262d266e2195ee6c474db95d0165ceb3a8",
+    ".verilantern/capabilities.yaml": "9da9b33026b1df48b5d4674bac742378d045deb0eaee71314afc4f150388caa6",
     "AGENTS.md": "336b886619b67875cffc95f7a46077ad2b71deffd03f5eaabf4b4e2bf83fd6cf",
     "README.md": "2feb98f1bfc738034ff23e2c8d4bcdf17981453486f2b42b40f6cb591d001e9c",
-    "docs/agent-communication.md": "76dde5d195a16657c476e66b4c7a0ba11e005af13b067ce851c73416443cf918",
-    "skills/verilantern/SKILL.md": "97b6db8367c8faedf1eb8d85e8b60d29a1271307d465b27b913913a487c8f930",
+    "docs/agent-communication.md": "47f9dc4656492f14d88142b857786afe41bcbeaadf60874cf8e215b2a67af584",
+    "skills/verilantern/SKILL.md": "23dabd73a5bd3fc8def73b867b253d1d3f89edcbd7837281a65ea9b3284d7f27",
     "src/verilantern/cli.py": "c5c1a5c9a62cadd48f9cc00d802c65b4e0b48ef88030af66f412cf81b3e9d688",
-    "src/verilantern/task_cli.py": "f08844901dfa021c4898491e2d3c28b2e69e836ae96ac09ab4338ff288c389bf",
-    "tests/unit/test_agent_communication.py": "a5f3c40660248b589bef3c84ed3e0c1ea7a010bf91fa66cfda9e16efc0a73fd6",
+    "src/verilantern/core/verification.py": "008d7bf9628aaea046b89b4705528151ff9edd8abf712e1a5954a4c9bbf1f6b7",
+    "src/verilantern/task_cli.py": "f5ce7d1fbf0ce33346c734fdebc43ba048e764399647f19155f6748fe1f1e69c",
+    "tests/unit/test_agent_communication.py": "7fce22b531ca3a1b47a91f5d2e3de716452d539919cbfa3e1a412b06805f297a",
     "tests/unit/test_delivery_receipt.py": "579755e640950a732a1ac2ee1c4517a12443c84dc048fa2c011bb0d0f95894de",
     "tests/unit/test_github_handoff.py": "66bc60b109eaf91592c454565b65026207f53c41178ec719a411317e6d7a7f54",
-    "tests/unit/test_handoff.py": "e3849cae3458db35064375f516344239aa97a771d7f5eb7b803d0076e8e0d551"
+    "tests/unit/test_handoff.py": "e3849cae3458db35064375f516344239aa97a771d7f5eb7b803d0076e8e0d551",
+    "tests/unit/test_verification_efficiency.py": "a0dcd4036c92eb97f4d61210f3e6c579941accb81ae2e3b1a504f8c07b468331"
   },
   "junit_snapshot_history": {
-    "fcfae8bc9bd9d96882c49ddac87c34f23ba0143c85b07c442f961ba8706cae6f": "1c96cb63d21ecd122fb7c06101e229eeaedfd350ba33df49a2a5e516b42bf5b0"
+    "fcfae8bc9bd9d96882c49ddac87c34f23ba0143c85b07c442f961ba8706cae6f": "1c96cb63d21ecd122fb7c06101e229eeaedfd350ba33df49a2a5e516b42bf5b0",
+    "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa"
   }
 }

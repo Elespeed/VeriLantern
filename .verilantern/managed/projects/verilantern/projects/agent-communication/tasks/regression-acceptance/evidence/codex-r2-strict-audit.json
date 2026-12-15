@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "project_id": "agent-communication",
+  "verification_mode": "strict",
+  "require_dual_env_l3": true,
+  "passed": false,
+  "healthy": true,
+  "schedule_valid": true,
+  "stale_derived_projects": [],
+  "completed_tasks": [],
+  "blocked_tasks": {
+    "protocol-extension": [
+      "identity-registry: 前置任务执行未完成（当前：pending_acceptance）"
+    ],
+    "message-routing": [
+      "protocol-extension: 前置任务执行未完成（当前：draft）"
+    ],
+    "inbox-and-recovery": [
+      "message-routing: 前置任务执行未完成（当前：draft）"
+    ],
+    "regression-acceptance": [
+      "inbox-and-recovery: 前置任务执行未完成（当前：draft）"
+    ]
+  },
+  "stale_downstream": {},
+  "source_drifted": {},
+  "dual_env_l3_verified": false,
+  "l3_environments_verified": [],
+  "tasks": {
+    "identity-registry": {
+      "status": "pending_acceptance",
+      "acceptance": {
+        "verdict": "pending",
+        "gate_ids": []
+      },
+      "scoped_paths_count": 5,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 1,
+      "binding": {
+        "valid": false,
+        "legacy": false,
+        "status": "invalid",
+        "reason": "缺少可核查的独立审核回执 evidence/review.json"
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": false
+    },
+    "inbox-and-recovery": {
+      "status": "draft",
+      "acceptance": {
+        "verdict": "unknown",
+        "gate_ids": []
+      },
+      "scoped_paths_count": 10,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 3,
+      "binding": {
+        "valid": false,
+        "legacy": false,
+        "status": "invalid",
+        "reason": "缺少可核查的独立审核回执 evidence/review.json"
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": false
+    },
+    "message-routing": {
+      "status": "draft",
+      "acceptance": {
+        "verdict": "unknown",
+        "gate_ids": []
+      },
+      "scoped_paths_count": 6,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 3,
+      "binding": {
+        "valid": false,
+        "legacy": false,
+        "status": "invalid",
+        "reason": "缺少可核查的独立审核回执 evidence/review.json"
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": false
+    },
+    "protocol-extension": {
+      "status": "draft",
+      "acceptance": {
+        "verdict": "unknown",
+        "gate_ids": []
+      },
+      "scoped_paths_count": 8,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 2,
+      "binding": {
+        "valid": false,
+        "legacy": false,
+        "status": "invalid",
+        "reason": "缺少可核查的独立审核回执 evidence/review.json"
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": false
+    },
+    "regression-acceptance": {
+      "status": "draft",
+      "acceptance": {
+        "verdict": "unknown",
+        "gate_ids": []
+      },
+      "scoped_paths_count": 14,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 5,
+      "binding": {
+        "valid": false,
+        "legacy": false,
+        "status": "invalid",
+        "reason": "缺少可核查的独立审核回执 evidence/review.json"
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": false
+    }
+  },
+  "blocking_issues": [
+    "agent-communication/identity-registry: status=pending_acceptance, binding=invalid:缺少可核查的独立审核回执 evidence/review.json",
+    "agent-communication/inbox-and-recovery: status=draft, binding=invalid:缺少可核查的独立审核回执 evidence/review.json",
+    "agent-communication/message-routing: status=draft, binding=invalid:缺少可核查的独立审核回执 evidence/review.json",
+    "agent-communication/protocol-extension: status=draft, binding=invalid:缺少可核查的独立审核回执 evidence/review.json",
+    "agent-communication/regression-acceptance: status=draft, binding=invalid:缺少可核查的独立审核回执 evidence/review.json",
+    "missing_dual_env_l3_receipts:found=[]"
+  ],
+  "preserved_pending_acceptance_history": [
+    "self-hosting/incremental-sync",
+    "v1/p4",
+    "v1/p5",
+    "v1/p6",
+    "v1/p7",
+    "v1/self-hosting-refactor"
+  ],
+  "missing_historical_pending_acceptance": []
+}

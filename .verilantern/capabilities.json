@@ -87,6 +87,7 @@
       },
       "domain": "delivery",
       "entry_points": [
+        "verilantern handoff reassign",
         "verilantern handoff tx",
         "verilantern inbox",
         "verilantern.core.agent_comm",
@@ -112,7 +113,7 @@
         "src/verilantern/core/policy.py"
       ],
       "source_files": [],
-      "summary": "提供严格只读的 verilantern inbox 查询、远端回复对账与 v2 身份冻结的 handoff tx 跨会话恢复。",
+      "summary": "提供严格只读的 verilantern inbox 查询、远端回复对账、经本地确认的任务转交与 v2 身份冻结的跨会话恢复。",
       "tasks": [
         "agent-communication/inbox-and-recovery"
       ],
@@ -282,7 +283,8 @@
         "AGENTS.md",
         "README.md",
         "docs/agent-communication.md",
-        "skills/verilantern/SKILL.md"
+        "skills/verilantern/SKILL.md",
+        "src/verilantern/core/verification.py"
       ],
       "interface_files": [
         "src/verilantern/cli.py",
@@ -305,7 +307,8 @@
         "tests/unit/test_agent_communication.py",
         "tests/unit/test_delivery_receipt.py",
         "tests/unit/test_github_handoff.py",
-        "tests/unit/test_handoff.py"
+        "tests/unit/test_handoff.py",
+        "tests/unit/test_verification_efficiency.py"
       ],
       "title": "Agent Communication 双环境回归与新会话试点验收"
     },
@@ -1324,31 +1327,31 @@
       "title": "分级验证强度策略与门禁一致性"
     }
   ],
-  "definition_fingerprint": "a62e54adf2e0e5b6f8411167773cead6d5ffd9c250c88e9d542afdbc0b0fbf5b",
+  "definition_fingerprint": "b0151de20434c5e4c59e6accd4bf063dbe78afe1bbea221713bd5bcdaebb986d",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "3b11b0d4849dbd16cba0c977805c39f03d9c6e47da4c9151458c4accbc6f2a42",
+  "source_fingerprint": "0ec43a896688e7821d4b32ac79e211317dc5c4607872f265744e1d3ceffc72f1",
   "task_fingerprints": {
-    "agent-communication/identity-registry": "16badab75b38ea3d36d00d39e088e4fef8f5fc4d217bfd59680ba73f49f3bfde",
-    "agent-communication/inbox-and-recovery": "3d658aded047dc151d3be907356c49acbfc4a8ae45bcab5e484f81b726896be9",
-    "agent-communication/message-routing": "88e2e699a8e4f8cbecfd4756a0a0d14dc6e207d67845d36e4cec3778bef2a168",
-    "agent-communication/protocol-extension": "a890f7e6e47d4ab614219cd9d9ac3db8cb9ace953cc56a2fca7d489c82c09b0e",
-    "agent-communication/regression-acceptance": "f9b3f17597b5a560db5e210d3ac776f2b6dee59c95c020c711b907a72b425b0a",
-    "delivery-orchestration/branch-publication": "b43331b679dbe49b8d6a92cdf9dcf6c84992667805754ecb9a2459e414d16126",
-    "delivery-orchestration/capability-registry": "77f48102299bafd78a36a9cd562393bce65060ce6fb0cd50eb65fdc701a80aa6",
-    "delivery-orchestration/delivery-acceptance": "32f9c5d3630836e842037aa1e01fa544c4a22655fc7113b63c06340030d12d96",
-    "delivery-orchestration/delivery-receipt": "532b892e9f5d381b9566f707805ffd30c853dcb1bdaa4c36d81ffae4fbe08d9f",
-    "delivery-orchestration/github-handoff": "3e9cfb13d1fbaad59643ba95d0134a8264950f5419cc4697d3156424f6ae74c7",
-    "delivery-orchestration/global-policy": "8d294fd0bf2c90edd0b3ce60bc689c81e79e12d7df853abb9a2019aff83ec6c9",
-    "delivery-orchestration/review-protocol": "0e9beaf4f5f993a6e8e5af2f0053457eb008a7328571b9eb8b9e3142887d273a",
-    "workflow-automation/agent-budget": "5b7c6a646ca75ab82be7fcafda2425d538b72ba5fd8138c889cdd723ca5faf26",
-    "workflow-automation/automation-acceptance": "9d2cf223a792cbc997adbf6abaff14d4115a5804429ff5eeca3d34d5ac2c31bd",
-    "workflow-automation/context-builder": "5e36e9196c84e54bcada7080571308771adacabbd7d0a00478ffdf7fd5591162",
-    "workflow-automation/dependency-scheduler": "af83921fa6afc2d66ce448924be1aa60ae94b9554228ca706717946d76dbbfd3",
-    "workflow-automation/lifecycle-automation": "d7c25a512cbedb455706e33dfe364eb52439e91b72692b306c523447c14111fd",
-    "workflow-automation/state-aggregation": "f7ba6dda055019b92742cbda242b0b7ac614e28d5470a8f8ac4eefa56bcdb830",
-    "workflow-efficiency/model-policy": "430c09362f052eff0823d378f08ee9b9b6bc9c021d92c429ca3a9f411d07b833",
-    "workflow-efficiency/verification-efficiency": "3512f16bf89cd650fa3c0e0974dda28d7ab7e87e5c6222c8ddf9ca8da4b95e21",
-    "workflow-efficiency/verification-policy": "20b8d4aea0712b67aad13e376030feba4e18c9330e04dd03930347516d70079e"
+    "agent-communication/identity-registry": "51de62ec523a53d434d2a6cd037c4ac56be0138f1c331bd6b5f7302277c9ea9f",
+    "agent-communication/inbox-and-recovery": "ebaff137f2253435e223fabc5e477fddb896bb5ee60e881d83d9cc1d72a21c78",
+    "agent-communication/message-routing": "cbbcf63ad148898f3109ac72fc35b50967924158659c1008d63f690e101dbe1e",
+    "agent-communication/protocol-extension": "80592b2376099170d49a6b857971ead0408e909b3764d53834dc288ed9450d97",
+    "agent-communication/regression-acceptance": "fb16aa5c44ae766da934fa3d098fd59e26ae7e59999b5cd03e8c5bbaec801a37",
+    "delivery-orchestration/branch-publication": "c0bed7cf4be7fd75ac27cff7602e8ffc5830f31912ea55f998cad55387cc9889",
+    "delivery-orchestration/capability-registry": "90b757aeb3778d43c8da0a389ec60e86033fb20bdac01538bad5fdc475a5c040",
+    "delivery-orchestration/delivery-acceptance": "452e41d47298049390d86d7b0a0eb67c51ac1085d9a3b23002a804f5e6a968d2",
+    "delivery-orchestration/delivery-receipt": "36ccf0c08031000fb5d74b816ee87e67a0fdf912eecc711671ad72fc0fdd11de",
+    "delivery-orchestration/github-handoff": "91707c2451f00265076766c3b052283e17c2e57e18dc05fe234a8e1f855f5303",
+    "delivery-orchestration/global-policy": "b82d0177c9c14333b54db538dc014b151965e416ffade317d490bf0b7708940c",
+    "delivery-orchestration/review-protocol": "c4ae73afb8a5037e61e3bf7f5e2c35a2676e5bd8857a806b2e5511eaa9aa48b3",
+    "workflow-automation/agent-budget": "612d14c707eec542c1e08d4ef3ec38a7b600b724f1c7a8733519db96cb2ed5c3",
+    "workflow-automation/automation-acceptance": "a954654d3e6152b0dfac7db5ad692634b406d0674beb5bfaa69667e90d6b2c8b",
+    "workflow-automation/context-builder": "411ec7612b141e85cb6120e64333a960eb98b7f7e9dc26fee9c52c82df287940",
+    "workflow-automation/dependency-scheduler": "6569f93d4a7b3829cbd69ea13509f7500b81533c11b666dc21bede1622777800",
+    "workflow-automation/lifecycle-automation": "cd1383810955b7a8a2448d2b3e9f1fbe47f3049aef1c2f287fd4e606e247e645",
+    "workflow-automation/state-aggregation": "c4b3bf51211cdcb99f771a0e0692802036ccbb108fbf5142e8ac3df234488cf5",
+    "workflow-efficiency/model-policy": "a5f4d0a877070a24e858aac102a1d392a461a54b42f8bdd70af570ad29ddf0fa",
+    "workflow-efficiency/verification-efficiency": "8dc6c05c357625a208f12a9066c15946e909f971007a328c676ab794960b6104",
+    "workflow-efficiency/verification-policy": "4ae33a0bab76475e33379b986171c80ee519364447cea4ac39c550371cfc5059"
   }
 }

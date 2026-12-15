@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "kind": "verification_run",
+  "runner_kind": "pytest",
+  "evidence_origin": "engine_executed",
+  "trust_boundary": "local_engine_controlled_process",
+  "isolated_snapshot": true,
+  "run_id": "20261215T152737-37a94bfa97",
+  "tier": "L3_full",
+  "project_id": "agent-communication",
+  "task_id": "regression-acceptance",
+  "selected_targets": [
+    "tests"
+  ],
+  "started_at": "2026-12-15T15:27:37.067124+00:00",
+  "finished_at": "2026-12-15T15:30:08.876853+00:00",
+  "command": [
+    "/usr/bin/python3",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-rs",
+    "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+    "--",
+    "tests"
+  ],
+  "cwd": ".",
+  "environment": {
+    "os_name": "posix",
+    "system": "Linux",
+    "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+    "python_version": "3.10.12",
+    "python_executable": "/usr/bin/python3",
+    "pytest_version": "9.2.0",
+    "verilator_requested": "/usr/local/bin/verilator",
+    "verilator_available": true,
+    "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+    "uvm_home_configured": false
+  },
+  "start_git": {
+    "head_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "candidate_tree": "606a1f9ba59d1b768603ea1900addd1368434b2b",
+    "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+    "branch": "gemini/agent-communication-pilot",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json"
+    ],
+    "status_ok": true
+  },
+  "end_git": {
+    "head_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "candidate_tree": "606a1f9ba59d1b768603ea1900addd1368434b2b",
+    "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+    "branch": "gemini/agent-communication-pilot",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json"
+    ],
+    "status_ok": true
+  },
+  "source_drifted_during_run": false,
+  "drift_reasons": [],
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 141.663,
+  "launch_error": null,
+  "junit_parse_error": null,
+  "tests": {
+    "source": "junit.xml",
+    "junit_sha256": "e29d51dcfd1bc7da9d5a10f5facca2a8614630c77c51da819cd3b5fd96f96eab",
+    "total": 452,
+    "passed": 447,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 5,
+    "skip_reasons": [
+      {
+        "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_smoke-counter_smoke-pass-0]",
+        "reason": "Verilator or UVM is unavailable"
+      },
+      {
+        "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_scoreboard_error-counter_bad_expectation-fail-1]",
+        "reason": "Verilator or UVM is unavailable"
+      },
+      {
+        "case": "tests.integration.test_mixed_matrix::test_sv_then_uvm_uses_the_same_tree",
+        "reason": "Verilator and UVM_HOME are required"
+      },
+      {
+        "case": "tests.integration.test_run::test_uvm_case[uvm_smoke-counter_smoke-0-0]",
+        "reason": "Set UVM_HOME to run UVM integration"
+      },
+      {
+        "case": "tests.integration.test_run::test_uvm_case[uvm_scoreboard_error-counter_bad_expectation-1-1]",
+        "reason": "Set UVM_HOME to run UVM integration"
+      }
+    ],
+    "all_passed": true
+  },
+  "artifacts": {
+    "log": {
+      "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
+      "exists": true,
+      "bytes": 941,
+      "sha256": "64f04cff05ed27c2b8fc91b136c57b43643d5af3d6d5c44ac631b89c6d783eea"
+    },
+    "junit": {
+      "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+      "exists": true,
+      "bytes": 59948,
+      "sha256": "e29d51dcfd1bc7da9d5a10f5facca2a8614630c77c51da819cd3b5fd96f96eab"
+    }
+  },
+  "all_passed": true
+}
