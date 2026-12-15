@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: identity-registry
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计仓库级 .verilantern/agents.yaml schema 与本地显式身份解析边界。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 core/agent_identity.py、本仓 .verilantern/agents.yaml 并接入 doctor 检查。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 定向单测验证注册表校验、越权键阻断与本地身份解析。
+- id: review
+  depends_on:
+  - verification
+  gate: 核验逻辑身份与权限隔离边界。

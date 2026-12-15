@@ -47,6 +47,19 @@ def _parser() -> argparse.ArgumentParser:
     wave.add_argument("--end", type=int, required=True)
     wave.add_argument("--limit", type=int, default=30)
 
+    inbox = commands.add_parser("inbox", help="Read-only query for directed Agent messages on a GitHub Issue")
+    inbox.add_argument("--agent", help="本地生效的逻辑 Agent 身份（显式指定，或通过 VERILANTERN_AGENT 环境变量提供）")
+    inbox.add_argument("--issue", type=int, required=True, help="GitHub Issue 编号")
+    inbox.add_argument("--repo", type=Path, help="托管文档所在仓库")
+    inbox.add_argument("--github-repo", dest="github_repo", help="GitHub 仓库（owner/repo，默认从 origin 推断）")
+    inbox.add_argument("--allowed-author", action="append", default=[],
+                       help="允许信任的 Issue 评论作者（默认仅信任仓库 owner）")
+    inbox.add_argument("--issue-json", type=Path, help="本地 Issue JSON 快照路径（仅离线/测试）")
+    inbox.add_argument("--workspace", type=Path)
+    inbox.add_argument("--max-chars", type=int, default=8000, help="下一待办任务最小上下文字符预算")
+    inbox.add_argument("--format", choices=("json", "text"), default="text", help="输出格式")
+    inbox.add_argument("--include-history", action="store_true", help="文本输出中附加全部历史/非待办消息路由摘要")
+
     from .task_cli import add_commands
     add_commands(commands)
 
@@ -88,7 +101,7 @@ def main() -> int:
                 if (candidate / ".verilantern" / "managed.yaml").is_file():
                     from .core.lifecycle import inspect_oplog
                     from .core.state_aggregator import aggregate_repository
-                    from .core import capability_registry, policy as vl_policy
+                    from .core import agent_identity, capability_registry, policy as vl_policy
                     from .task_cli import _discover_status
                     ws_env = os.environ.get("VERILANTERN_WORKSPACE")
                     status = _discover_status(candidate, ws_env)
@@ -99,6 +112,8 @@ def main() -> int:
                     })
                     policy_state = vl_policy.resolve_effective_policy(candidate)
                     policy_violations = list(policy_state.get("violations") or [])
+                    agent_reg = agent_identity.load_agent_registry(candidate)
+                    agent_reg_violations = list(agent_reg.get("violations") or [])
                     cap_def = candidate / capability_registry.CAPABILITIES_DEF_REL
                     cap_idx = candidate / capability_registry.CAPABILITIES_INDEX_REL
                     capability_check = (
@@ -132,6 +147,8 @@ def main() -> int:
                         reasons.append(f"oplog_inconsistencies:{len(oplog_inconsistencies)}")
                     if not policy_state.get("healthy", True):
                         reasons.append(f"policy_violations:{len(policy_violations)}")
+                    if agent_reg.get("present") and not agent_reg.get("healthy", True):
+                        reasons.append(f"agent_registry_violations:{len(agent_reg_violations)}")
                     if isinstance(capability_check, dict):
                         if not capability_check.get("healthy", True):
                             reasons.append(f"capability_issues:{len(capability_check.get('issues') or [])}")
@@ -142,7 +159,8 @@ def main() -> int:
                     cap_healthy = True if capability_check is None else (
                         bool(capability_check.get("healthy", True)) and not capability_check.get("stale")
                     )
-                    overall_healthy = bool(agg["healthy"] and policy_state.get("healthy", True) and cap_healthy)
+                    agent_reg_healthy = True if not agent_reg.get("present") else bool(agent_reg.get("healthy", True))
+                    overall_healthy = bool(agg["healthy"] and policy_state.get("healthy", True) and cap_healthy and agent_reg_healthy)
                     is_ready = bool(
                         status["runtime_workspace"]
                         and overall_healthy
@@ -164,6 +182,12 @@ def main() -> int:
                                   "escalation_attempts": policy_state.get("escalation_attempts", []),
                                   "violations": policy_violations,
                               },
+                              "agent_registry": {
+                                  "present": agent_reg.get("present", False),
+                                  "healthy": agent_reg.get("healthy", True),
+                                  "agent_count": len(agent_reg.get("agents") or {}),
+                                  "violations": agent_reg_violations,
+                              },
                               "capability_registry": capability_check,
                               "status": "ready" if is_ready else "blocked",
                               "reason": "; ".join(reasons) if reasons else None}
@@ -171,7 +195,7 @@ def main() -> int:
                     result = _doctor(args.path)
                 print(json.dumps(result, indent=2, ensure_ascii=False))
                 return 0 if result["status"] == "ready" else 3
-        if args.command in {"workspace", "project", "task", "handoff", "policy", "publish", "review", "delivery", "capability"}:
+        if args.command in {"workspace", "project", "task", "handoff", "inbox", "policy", "publish", "review", "delivery", "capability"}:
             from .task_cli import dispatch
             try:
                 return dispatch(args)

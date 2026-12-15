@@ -1,0 +1,26 @@
+schema_version: 1
+kind: documentation-task
+id: message-routing
+project_id: agent-communication
+title: 定向消息路由、状态转换与 v1 兼容隔离
+depends_on:
+- protocol-extension
+prompt: prompt.md
+state: state.json
+objectives:
+- 先验可信 GitHub 作者、结构合法性与消息关联，再按本地身份计算可处理消息；禁止重复执行已完成、已回复、撤销、替代、显式过期或旧候选消息；隔离自发消息与无身份 v1 消息。
+exit_criteria:
+- 多 Agent 交错路由、全部非重跑状态转换、无 expires_at 不猜测过期与 v1 隔离测试通过。
+plan: plan.yaml
+report: report.md
+capability_id: agent-communication/message-routing
+implementation_files:
+- src/verilantern/core/agent_comm.py
+interface_files:
+- src/verilantern/core/handoff.py
+test_files:
+- tests/unit/test_agent_communication.py
+- tests/unit/test_handoff.py
+- tests/unit/test_github_handoff.py
+shared_dependencies:
+- src/verilantern/core/agent_identity.py

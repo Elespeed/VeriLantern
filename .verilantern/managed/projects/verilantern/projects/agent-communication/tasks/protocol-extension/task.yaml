@@ -1,0 +1,28 @@
+schema_version: 1
+kind: documentation-task
+id: protocol-extension
+project_id: agent-communication
+title: 版本化 YAML 消息协议 v2 扩展与校验
+depends_on:
+- identity-registry
+prompt: prompt.md
+state: state.json
+objectives:
+- 保留 v1 原字段和行为，制定并实现 v2 消息协议（含 TASK、sender/recipient/role/message_id/reply_required、reply_to 链及唯一 ID 校验、初始 TASK 免虚构 SHA 与交付/审核严格候选绑定）。
+exit_criteria:
+- v1/v2 协议解析、未知版本/未知身份/非法字段/重复 ID/错误 reply_to 阻断与 v2 交付回执往返测试通过。
+plan: plan.yaml
+report: report.md
+capability_id: agent-communication/protocol-extension
+implementation_files:
+- src/verilantern/core/agent_comm.py
+- src/verilantern/core/delivery_receipt.py
+- docs/agent-communication.md
+interface_files:
+- src/verilantern/core/handoff.py
+test_files:
+- tests/unit/test_agent_communication.py
+- tests/unit/test_delivery_receipt.py
+shared_dependencies:
+- src/verilantern/core/agent_identity.py
+- src/verilantern/core/storage.py

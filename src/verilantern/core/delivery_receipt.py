@@ -355,8 +355,12 @@ def build_delivery_receipt(
     repo, project_id: str, *, task_id: str | None = None, delivery_id: str | None = None,
     message_type: str = "DELIVERY", reply_to: int | str | None = None, workspace: Path | str | None = None,
     semantic_notes: dict | str | None = None, frozen_source_commit: str | None = None,
+    schema_version: int = 1, sender: str | None = None, recipient: str | None = None,
+    role: str | None = None, message_id: str | None = None, reply_required: bool | None = None,
 ) -> dict:
     """读取指定交付范围的客观记录，计算摘要，并附带独立的语义说明。"""
+    if type(schema_version) is not int or schema_version not in (1, 2):
+        raise ValueError("schema_version 必须为 1 或 2")
     if message_type not in {"DELIVERY", "CHANGE_REQUEST"}:
         raise ValueError("message_type 必须为 DELIVERY 或 CHANGE_REQUEST")
     if reply_to is not None and type(reply_to) not in {int, str}:
@@ -364,6 +368,20 @@ def build_delivery_receipt(
     if semantic_notes is not None and not isinstance(semantic_notes, (dict, str)):
         raise ValueError("semantic_notes 必须为对象或文本")
     repo = Path(repo).expanduser().resolve(strict=True)
+    if schema_version == 2:
+        from . import agent_identity
+        reg = agent_identity.load_agent_registry(repo)
+        for fname, fval in (("sender", sender), ("recipient", recipient), ("role", role)):
+            if not isinstance(fval, str) or not fval.strip():
+                raise ValueError(f"v2 交付回执缺少必填字段: {fname}")
+        if type(reply_required) is not bool:
+            raise ValueError("v2 交付回执 reply_required 必须为布尔值")
+        ok_s, err_s = agent_identity.validate_agent_role(reg, sender.strip(), role.strip())
+        if not ok_s:
+            raise ValueError(f"v2 交付回执 sender/role 校验失败: {err_s}")
+        ok_r, err_r = agent_identity.validate_agent_role(reg, recipient.strip())
+        if not ok_r:
+            raise ValueError(f"v2 交付回执 recipient 校验失败: {err_r}")
     project = state_aggregator.aggregate_project(repo, project_id, workspace=workspace, write=False)
     if task_id is not None and storage._id(task_id) not in project["summary"]["tasks"]:
         raise ValueError(f"托管任务不存在: {project_id}/{task_id}")
@@ -428,12 +446,20 @@ def build_delivery_receipt(
     canonical = json.dumps(facts, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     receipt = {
-        "schema_version": 1, "message_type": message_type,
+        "schema_version": schema_version, "message_type": message_type,
         "delivery_id": delivery_id or f"delivery-{project_id}-{digest[:16]}",
         "project_id": project_id, "task_id": task_id, "reply_to": reply_to,
         "delivery_status": _delivery_status(facts, task_id is not None),
         "content_sha256": digest, "objective_facts": facts,
     }
+    if schema_version == 2:
+        receipt.update(
+            message_id=message_id.strip() if isinstance(message_id, str) and message_id.strip() else f"vl-{project_id}-{digest[:16]}",
+            sender=sender.strip(),
+            recipient=recipient.strip(),
+            role=role.strip(),
+            reply_required=reply_required,
+        )
     if semantic_notes is not None:
         notes = {"notes": semantic_notes} if isinstance(semantic_notes, str) else {
             key: deepcopy(semantic_notes[key]) for key in ("summary", "known_limitations", "next_actions", "notes")
@@ -464,11 +490,16 @@ def render_delivery_markdown(receipt: dict) -> str:
     """生成可附到 GitHub Issue 的协议块和交付摘要。"""
     facts = receipt["objective_facts"]
     git, published = facts["git"], facts["publication"]
-    header = _fields(receipt, ("schema_version", "message_type", "delivery_id", "project_id"))
+    header = _fields(receipt, ("schema_version", "message_type"))
+    if receipt.get("schema_version") == 2:
+        header.update(_fields(receipt, ("message_id", "sender", "recipient", "role")))
+    header.update(_fields(receipt, ("delivery_id", "project_id")))
     if receipt.get("task_id") is not None:
         header["task_id"] = receipt["task_id"]
     header.update(_fields(git, ("candidate_commit", "frozen_source_commit", "branch")))
     header.update(remote_sha=published["remote_sha"], status=receipt["delivery_status"])
+    if receipt.get("schema_version") == 2:
+        header["reply_required"] = receipt["reply_required"]
     if receipt.get("reply_to") is not None:
         header["reply_to"] = receipt["reply_to"]
     header["objective_sha256"] = receipt["content_sha256"]

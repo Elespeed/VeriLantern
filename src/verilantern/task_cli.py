@@ -54,6 +54,10 @@ def add_commands(commands):
                     command.add_argument("--candidate-commit", help="关联候选提交 SHA")
                     command.add_argument("--delivery-id", help="关联交付 ID")
                     command.add_argument("--message-type", help="关联消息类型")
+                    command.add_argument("--message-id", help="关联 v2 消息唯一 ID")
+                    command.add_argument("--target-agent", help="关联目标逻辑 Agent 身份")
+                    command.add_argument("--project", dest="tx_project", help="关联项目 ID")
+                    command.add_argument("--task", dest="tx_task", help="关联任务 ID")
                     command.add_argument("--notes", default="", help="流转备注")
                     command.add_argument("--force-recover", action="store_true", help="强制恢复中断/过期事务")
                     command.add_argument("--simulated", action="store_true", help="隔离离线模拟事务存储")
@@ -69,7 +73,7 @@ def add_commands(commands):
                     command.add_argument("--body-file", type=Path, required=True, help="评论正文文件路径")
                     command.add_argument("--project", dest="handoff_project", help="关联项目 ID")
                     command.add_argument("--message-type", default="DELIVERY",
-                                         choices=("DELIVERY", "REVIEW", "CHANGE_REQUEST", "QUESTION", "DECISION"))
+                                         choices=("TASK", "DELIVERY", "REVIEW", "CHANGE_REQUEST", "QUESTION", "DECISION"))
                     command.add_argument("--delivery-id", help="交付 ID")
                     command.add_argument("--candidate-commit", help="关联候选提交 SHA")
                     command.add_argument("--idempotency-key", help="幂等键")
@@ -94,6 +98,13 @@ def add_commands(commands):
                     command.add_argument("--authorized-issue", action="store_true", help="显式授权 Issue 创建/评论")
                     command.add_argument("--dry-run", action="store_true", help="仅预检不推送与不发布")
                     command.add_argument("--actor", default="agent", help="操作者标识")
+                    command.add_argument("--schema-version", type=int, choices=(1, 2), default=1, help="交付协议版本（1 或 2）")
+                    command.add_argument("--sender", help="v2 协议发送方逻辑身份")
+                    command.add_argument("--recipient", help="v2 协议接收方逻辑身份")
+                    command.add_argument("--role", help="v2 协议发送方角色")
+                    command.add_argument("--message-id", help="v2 协议唯一消息 ID")
+                    command.add_argument("--reply-required", dest="reply_required", choices=("true", "false"),
+                                         help="v2 协议是否要求回复（true/false）")
                 continue
             if group == "policy":
                 command.add_argument("--repo", type=Path, help="托管文档所在仓库")
@@ -175,6 +186,13 @@ def add_commands(commands):
                 command.add_argument("--analysis-file", type=Path, help="可选人工/Agent 语义分析文件（UTF-8 Markdown/JSON）")
                 command.add_argument("--write", action="store_true", help="写入 evidence/delivery-receipt.json 与 .md")
                 command.add_argument("--format", choices=("json", "markdown"), default="markdown", help="输出格式")
+                command.add_argument("--schema-version", type=int, choices=(1, 2), default=1, help="交付协议版本（1 或 2）")
+                command.add_argument("--sender", help="v2 协议发送方逻辑身份")
+                command.add_argument("--recipient", help="v2 协议接收方逻辑身份")
+                command.add_argument("--role", help="v2 协议发送方角色")
+                command.add_argument("--message-id", help="v2 协议唯一消息 ID")
+                command.add_argument("--reply-required", dest="reply_required", choices=("true", "false"),
+                                     help="v2 协议是否要求回复（true/false）")
                 continue
             if group == "capability":
                 command.add_argument("--repo", type=Path, help="托管文档所在仓库")
@@ -553,6 +571,26 @@ def dispatch(args):
     from .core import storage
 
     code = 0
+    if args.command == "inbox":
+        inbox_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
+        if inbox_repo is None:
+            raise ValueError("inbox 命令需要在托管仓库内执行或显式指定 --repo")
+        from .core import agent_comm
+        report = agent_comm.query_agent_inbox(
+            inbox_repo,
+            args.issue,
+            agent=args.agent,
+            github_repo=args.github_repo,
+            allowed_authors=args.allowed_author or None,
+            issue_json=args.issue_json,
+            workspace=args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
+            max_context_chars=args.max_chars,
+        )
+        if args.format == "text":
+            print(agent_comm.render_inbox_text(report, include_history=args.include_history), end="")
+        else:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if report.get("status") != "blocked" else 3
     if args.command == "handoff":
         handoff_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
         if handoff_repo is None:
@@ -590,6 +628,10 @@ def dispatch(args):
                     candidate_commit=args.candidate_commit,
                     delivery_id=args.delivery_id,
                     message_type=args.message_type,
+                    message_id=args.message_id,
+                    target_agent=args.target_agent,
+                    project_id=args.tx_project,
+                    task_id=args.tx_task,
                     notes=args.notes,
                     force_recover=args.force_recover,
                 )
@@ -649,6 +691,7 @@ def dispatch(args):
                 else raw_txt
             )
         reply_val = int(args.reply_to) if (isinstance(args.reply_to, str) and args.reply_to.isdigit()) else args.reply_to
+        reply_req_val = None if args.reply_required is None else (args.reply_required == "true")
         res = vl_handoff.deliver_project_to_issue(
             handoff_repo, args.project,
             issue_number=args.issue_number,
@@ -662,6 +705,12 @@ def dispatch(args):
             authorized_issue=True if args.authorized_issue else None,
             dry_run=args.dry_run,
             actor=args.actor,
+            schema_version=args.schema_version,
+            sender=args.sender,
+            recipient=args.recipient,
+            role=args.role,
+            message_id=args.message_id,
+            reply_required=reply_req_val,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") in ("delivered", "published", "already_published", "dry_run", "dry_run_ok") else 3
@@ -788,6 +837,7 @@ def dispatch(args):
             else:
                 semantic = raw_txt
         reply_val = int(args.reply_to) if (isinstance(args.reply_to, str) and args.reply_to.isdigit()) else args.reply_to
+        reply_req_val = None if args.reply_required is None else (args.reply_required == "true")
         kwargs = {
             "task_id": args.delivery_task,
             "delivery_id": args.delivery_id,
@@ -796,6 +846,12 @@ def dispatch(args):
             "workspace": args.workspace or os.environ.get("VERILANTERN_WORKSPACE"),
             "semantic_notes": semantic,
             "frozen_source_commit": args.frozen_source_commit,
+            "schema_version": args.schema_version,
+            "sender": args.sender,
+            "recipient": args.recipient,
+            "role": args.role,
+            "message_id": args.message_id,
+            "reply_required": reply_req_val,
         }
         if args.write:
             out = delivery_receipt.write_delivery_receipt(del_repo, args.project, **kwargs)

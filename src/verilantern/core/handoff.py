@@ -39,6 +39,7 @@ _GITHUB_REPO_PATH_RE = re.compile(
 )
 _FULL_SHA_RE = re.compile(r"\A(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _VALID_MESSAGE_TYPES = frozenset({"DELIVERY", "REVIEW", "CHANGE_REQUEST", "QUESTION", "DECISION"})
+_PUBLISHABLE_MESSAGE_TYPES = _VALID_MESSAGE_TYPES | frozenset({"TASK"})
 HANDOFF_TX_STATES = frozenset({"received", "claimed", "in_progress", "completed", "failed", "blocked"})
 _LEASED_STATES = {"claimed", "in_progress"}
 _RECOVERABLE_STATES = {"received", "claimed", "in_progress", "failed"}
@@ -452,7 +453,8 @@ def _valid_transaction(tx) -> bool:
 
 def _record_transition(
     current: dict, comment_id: int | str, state: str, *, actor: str, now: datetime,
-    lease_ttl_seconds: int = 1800, candidate_commit=None, delivery_id=None, message_type=None, notes="",
+    lease_ttl_seconds: int = 1800, candidate_commit=None, delivery_id=None, message_type=None,
+    message_id=None, target_agent=None, project_id=None, task_id=None, notes="",
     recovering: bool = False,
 ) -> dict:
     """在调用方持锁时更新事务及完成标记。"""
@@ -463,19 +465,31 @@ def _record_transition(
     starts_attempt = state == "claimed" or (
         state == "in_progress" and (recovering or old_state != "claimed")
     )
-    details = {"candidate_commit": candidate_commit, "delivery_id": delivery_id, "message_type": message_type}
+    details = {
+        "candidate_commit": candidate_commit,
+        "delivery_id": delivery_id,
+        "message_type": message_type,
+        "message_id": message_id,
+        "target_agent": target_agent,
+        "project_id": project_id,
+        "task_id": task_id,
+    }
     identity_frozen = bool(previous.get("identity_frozen")) or old_state in _LEASED_STATES
     if identity_frozen:
         if any(value is not None and previous.get(key) != value for key, value in details.items()):
             raise ValueError("交接事务身份已在领取时冻结，禁止修改版本或消息标识")
     elif any(value is not None and previous.get(key) not in (None, value) for key, value in details.items()):
         raise ValueError("交接事务版本/消息身份与已领取记录不匹配")
+    # 仅保留非空的新增可选字段，保持既有 v1 事务结构兼容
+    base_keys = ("candidate_commit", "delivery_id", "message_type")
+    frozen_details = {}
+    for key, value in details.items():
+        resolved = previous.get(key) if identity_frozen else (value if value is not None else previous.get(key))
+        if key in base_keys or resolved is not None:
+            frozen_details[key] = resolved
     tx = {
         **previous,
-        **{
-            key: previous.get(key) if identity_frozen else (value if value is not None else previous.get(key))
-            for key, value in details.items()
-        },
+        **frozen_details,
         "identity_frozen": identity_frozen or state in _LEASED_STATES,
         "comment_id": comment_id,
         "state": state,
@@ -517,7 +531,9 @@ def transition_handoff_transaction(
     repo, issue_number: int, comment_id: int | str, target_state: str, *,
     github_repo: str | None = None, simulated: bool = False, actor: str = "agent",
     lease_ttl_seconds: int = 1800, candidate_commit: str | None = None, delivery_id: str | None = None,
-    message_type: str | None = None, notes: str = "", force_recover: bool = False,
+    message_type: str | None = None, message_id: str | None = None, target_agent: str | None = None,
+    project_id: str | None = None, task_id: str | None = None,
+    notes: str = "", force_recover: bool = False,
     lease_token: str | None = None,
 ) -> dict:
     """原子变更交接事务，使用租约协调并发处理与中断恢复。"""
@@ -562,8 +578,9 @@ def transition_handoff_transaction(
             raise ValueError(f"无效交接事务转换: {state} -> {target_state}")
         updated = _record_transition(
             current, comment_id, target_state, actor=actor, now=now, lease_ttl_seconds=lease_ttl_seconds,
-            candidate_commit=candidate_commit, delivery_id=delivery_id, message_type=message_type, notes=notes,
-            recovering=recovering,
+            candidate_commit=candidate_commit, delivery_id=delivery_id, message_type=message_type,
+            message_id=message_id, target_agent=target_agent, project_id=project_id, task_id=task_id,
+            notes=notes, recovering=recovering,
         )
         storage.write_doc(state_file, current)
         return updated
@@ -1365,7 +1382,7 @@ def publish_issue_comment(
     allowed, reason = policy.is_action_authorized(repo_path, "issue_delivery", explicit_override=authorized)
     if not allowed:
         return {"status": "blocked", "reason": reason}
-    if not isinstance(message_type, str) or message_type not in _VALID_MESSAGE_TYPES:
+    if not isinstance(message_type, str) or message_type not in _PUBLISHABLE_MESSAGE_TYPES:
         raise ValueError(f"无效交接消息类型: {message_type}")
     if body_error := _publish_body_error(body):
         return {"status": "blocked", "reason": body_error}
@@ -1429,6 +1446,8 @@ def deliver_project_to_issue(
     branch: str | None = None, remote: str | None = None, semantic_notes: dict | str | None = None,
     reply_to: int | str | None = None, publish_branch: bool = True, authorized_push: bool | None = None,
     authorized_issue: bool | None = None, dry_run: bool = False, actor: str = "agent",
+    schema_version: int = 1, sender: str | None = None, recipient: str | None = None,
+    role: str | None = None, message_id: str | None = None, reply_required: bool | None = None,
 ) -> dict:
     """依次发布候选分支、生成交付回执并提交 Issue 评论。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
@@ -1452,6 +1471,8 @@ def deliver_project_to_issue(
         return {**result, "status": "blocked", "stage": "issue_publication", "reason": reason}
     receipt = delivery_receipt.build_delivery_receipt(
         repo_path, project_id, task_id=task_id, reply_to=reply_to, semantic_notes=semantic_notes,
+        schema_version=schema_version, sender=sender, recipient=recipient, role=role,
+        message_id=message_id, reply_required=reply_required,
     )
     git = receipt["objective_facts"]["git"]
     if result["push_succeeded"] and (

@@ -2,6 +2,7 @@
   "schema_version": 1,
   "project_id": "verilantern",
   "child_projects": [
+    "projects/agent-communication/status.json",
     "projects/delivery-orchestration/status.json",
     "projects/self-hosting/status.json",
     "projects/v1/status.json",
@@ -10,32 +11,34 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "4e0cab493c12058d03a942cd520efd582e82a4a8d7c8c877c316f7519cef96d4",
+  "source_fingerprint": "db6a2b67cac7cbab5da6a8172d2d4d759f1139681ec9fde3e398a29551a4a83d",
   "summary": {
-    "total_tasks": 34,
+    "total_tasks": 39,
     "direct_tasks": 0,
-    "descendant_projects": 5,
+    "descendant_projects": 6,
     "execution_counts": {
       "completed": 28,
+      "draft": 5,
       "pending_acceptance": 6
     },
     "acceptance_counts": {
       "pass": 18,
       "pending": 6,
-      "recorded_completed": 10
+      "recorded_completed": 10,
+      "unknown": 5
     },
     "integration_counts": {
       "merged": 1,
-      "unknown": 33
+      "unknown": 38
     },
     "resource_counts": {
       "preview_complete": 1,
-      "unrecorded": 33
+      "unrecorded": 38
     },
     "nodes": {
-      "total": 123,
+      "total": 143,
       "completed": 79,
-      "pending": 44,
+      "pending": 64,
       "running": 0,
       "blocked": 0,
       "stale": 0,
@@ -403,6 +406,33 @@
     ],
     "tasks": {},
     "children": {
+      "agent-communication": {
+        "title": "Agent Communication — 逻辑身份、定向消息路由与跨会话恢复",
+        "status": "planned",
+        "healthy": true,
+        "total_tasks": 5,
+        "execution_counts": {
+          "draft": 5
+        },
+        "acceptance_counts": {
+          "unknown": 5
+        },
+        "integration_counts": {
+          "unknown": 5
+        },
+        "resource_counts": {
+          "unrecorded": 5
+        },
+        "nodes": {
+          "total": 20,
+          "completed": 0,
+          "pending": 20,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
       "delivery-orchestration": {
         "title": "Delivery Orchestration — 交付编排、跨会话交接与能力地图",
         "status": "completed",

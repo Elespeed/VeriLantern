@@ -175,3 +175,51 @@ capabilities:
   - delivery-orchestration/branch-publication
   - delivery-orchestration/review-protocol
   - delivery-orchestration/delivery-receipt
+- id: agent-communication/identity-registry
+  title: 仓库级共享 Agent 逻辑身份注册表
+  domain: delivery
+  summary: 通过 .verilantern/agents.yaml 声明仓库级逻辑身份与角色，与模型解耦、拦截越权字段并要求本地显式身份解析。
+  entry_points:
+  - .verilantern/agents.yaml
+  - verilantern.core.agent_identity
+  depends_on:
+  - delivery-orchestration/global-policy
+- id: agent-communication/protocol-extension
+  title: 版本化 YAML 消息协议 v2 扩展与校验
+  domain: delivery
+  summary: 保留 v1 兼容并扩展 v2（TASK 及 sender/recipient/role/message_id/reply_required），严格校验唯一 ID、reply_to 链与候选绑定。
+  entry_points:
+  - docs/agent-communication.md
+  - verilantern.core.agent_comm
+  - verilantern.core.delivery_receipt
+  depends_on:
+  - agent-communication/identity-registry
+  - delivery-orchestration/github-handoff
+- id: agent-communication/message-routing
+  title: 定向消息路由与状态转换
+  domain: delivery
+  summary: 先验可信作者与协议关联再按本地身份路由，隔离自发消息、已回复/已完成/撤销/替代/过期/旧候选与无身份 v1 消息。
+  entry_points:
+  - verilantern.core.agent_comm
+  depends_on:
+  - agent-communication/protocol-extension
+- id: agent-communication/inbox-and-recovery
+  title: 只读 inbox CLI、事务恢复与远端对账
+  domain: delivery
+  summary: 提供严格只读的 verilantern inbox 查询、远端回复对账与 v2 身份冻结的 handoff tx 跨会话恢复。
+  entry_points:
+  - verilantern inbox
+  - verilantern handoff tx
+  - verilantern.core.agent_comm
+  - verilantern.core.handoff
+  depends_on:
+  - agent-communication/message-routing
+- id: agent-communication/regression-acceptance
+  title: Agent Communication 双环境回归与新会话试点验收
+  domain: delivery
+  summary: 完成 Windows 与 WSL 全量回归、只读 inbox 与旧版 handoff 新会话试点及自举交付记录。
+  entry_points:
+  - verilantern project verify
+  - verilantern project audit
+  depends_on:
+  - agent-communication/inbox-and-recovery

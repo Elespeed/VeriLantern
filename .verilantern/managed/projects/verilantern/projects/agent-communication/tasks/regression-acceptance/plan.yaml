@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: regression-acceptance
+nodes:
+- id: docs
+  depends_on: []
+  objective: 更新 AGENTS.md、SKILL.md、README.md、docs/agent-communication.md 与 capabilities.yaml。
+- id: pilot
+  depends_on:
+  - docs
+  objective: 在独立干净新会话中执行只读 inbox（v2）与旧版 handoff issue（v1）查询/恢复试点并归档输出。
+- id: regression
+  depends_on:
+  - pilot
+  gate: 在冻结源码上分别执行 Windows 与 WSL 全量 L3 回归，记录命令、环境与通过/失败/跳过计数。
+- id: acceptance
+  depends_on:
+  - regression
+  gate: 完成 project audit、分支发布与 Issue #5 v2 DELIVERY 回复，等待 GPT 独立审核。

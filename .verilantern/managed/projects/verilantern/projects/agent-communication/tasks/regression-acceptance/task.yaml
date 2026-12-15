@@ -1,0 +1,32 @@
+schema_version: 1
+kind: documentation-task
+id: regression-acceptance
+project_id: agent-communication
+title: 文档同步、双环境全量回归与新会话试装验收
+depends_on:
+- inbox-and-recovery
+prompt: prompt.md
+state: state.json
+objectives:
+- 同步更新 AGENTS.md、Skill、协议文档与能力地图，在冻结候选提交上完成 Windows 与 WSL 全量回归以及独立干净新会话的只读查询/恢复试点（覆盖新能力与旧路径），并完成自举验收交付。
+exit_criteria:
+- Windows 与 WSL 全套回归均生成 engine_executed 回执且无新增失败，新会话试点留痕，project audit 通过，向 Issue #5 发布 v2 DELIVERY 回复。
+plan: plan.yaml
+report: report.md
+capability_id: agent-communication/regression-acceptance
+implementation_files:
+- AGENTS.md
+- README.md
+- skills/verilantern/SKILL.md
+- docs/agent-communication.md
+- .verilantern/capabilities.yaml
+interface_files:
+- src/verilantern/cli.py
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_agent_communication.py
+- tests/unit/test_handoff.py
+- tests/unit/test_github_handoff.py
+- tests/unit/test_delivery_receipt.py
+shared_dependencies:
+- .verilantern/agents.yaml

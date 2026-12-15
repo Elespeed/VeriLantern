@@ -8,6 +8,285 @@
       "design_files": [],
       "dimensions": {
         "environment": {
+          "skipped_notes": [],
+          "uvm_home_configured": false,
+          "verified_os": [],
+          "verilator_verified": false
+        },
+        "freshness": "unknown",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "unknown",
+        "source": "present",
+        "test_coverage": "declared_unverified",
+        "version_binding": "unknown"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        ".verilantern/agents.yaml",
+        "verilantern.core.agent_identity"
+      ],
+      "id": "agent-communication/identity-registry",
+      "implementation_files": [
+        ".verilantern/agents.yaml",
+        "src/verilantern/core/agent_identity.py"
+      ],
+      "interface_files": [
+        "src/verilantern/cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "partial",
+      "shared_dependencies": [
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "通过 .verilantern/agents.yaml 声明仓库级逻辑身份与角色，与模型解耦、拦截越权字段并要求本地显式身份解析。",
+      "tasks": [
+        "agent-communication/identity-registry"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_communication.py"
+      ],
+      "title": "仓库级共享 Agent 逻辑身份注册表"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "agent-communication/message-routing"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [],
+          "uvm_home_configured": false,
+          "verified_os": [],
+          "verilator_verified": false
+        },
+        "freshness": "unknown",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "unknown",
+        "source": "present",
+        "test_coverage": "declared_unverified",
+        "version_binding": "unknown"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern handoff tx",
+        "verilantern inbox",
+        "verilantern.core.agent_comm",
+        "verilantern.core.handoff"
+      ],
+      "id": "agent-communication/inbox-and-recovery",
+      "implementation_files": [
+        "src/verilantern/cli.py",
+        "src/verilantern/core/agent_comm.py",
+        "src/verilantern/core/handoff.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "interface_files": [
+        "src/verilantern/core/delivery_receipt.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "partial",
+      "shared_dependencies": [
+        "src/verilantern/core/context_builder.py",
+        "src/verilantern/core/policy.py"
+      ],
+      "source_files": [],
+      "summary": "提供严格只读的 verilantern inbox 查询、远端回复对账与 v2 身份冻结的 handoff tx 跨会话恢复。",
+      "tasks": [
+        "agent-communication/inbox-and-recovery"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_communication.py",
+        "tests/unit/test_github_handoff.py",
+        "tests/unit/test_handoff.py"
+      ],
+      "title": "只读 inbox CLI、事务恢复与远端对账"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "agent-communication/protocol-extension"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [],
+          "uvm_home_configured": false,
+          "verified_os": [],
+          "verilator_verified": false
+        },
+        "freshness": "unknown",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "unknown",
+        "source": "present",
+        "test_coverage": "declared_unverified",
+        "version_binding": "unknown"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern.core.agent_comm"
+      ],
+      "id": "agent-communication/message-routing",
+      "implementation_files": [
+        "src/verilantern/core/agent_comm.py"
+      ],
+      "interface_files": [
+        "src/verilantern/core/handoff.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "partial",
+      "shared_dependencies": [
+        "src/verilantern/core/agent_identity.py"
+      ],
+      "source_files": [],
+      "summary": "先验可信作者与协议关联再按本地身份路由，隔离自发消息、已回复/已完成/撤销/替代/过期/旧候选与无身份 v1 消息。",
+      "tasks": [
+        "agent-communication/message-routing"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_communication.py",
+        "tests/unit/test_github_handoff.py",
+        "tests/unit/test_handoff.py"
+      ],
+      "title": "定向消息路由与状态转换"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "agent-communication/identity-registry",
+        "delivery-orchestration/github-handoff"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [],
+          "uvm_home_configured": false,
+          "verified_os": [],
+          "verilator_verified": false
+        },
+        "freshness": "unknown",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "unknown",
+        "source": "present",
+        "test_coverage": "declared_unverified",
+        "version_binding": "unknown"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "docs/agent-communication.md",
+        "verilantern.core.agent_comm",
+        "verilantern.core.delivery_receipt"
+      ],
+      "id": "agent-communication/protocol-extension",
+      "implementation_files": [
+        "docs/agent-communication.md",
+        "src/verilantern/core/agent_comm.py",
+        "src/verilantern/core/delivery_receipt.py"
+      ],
+      "interface_files": [
+        "src/verilantern/core/handoff.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "partial",
+      "shared_dependencies": [
+        "src/verilantern/core/agent_identity.py",
+        "src/verilantern/core/storage.py"
+      ],
+      "source_files": [],
+      "summary": "保留 v1 兼容并扩展 v2（TASK 及 sender/recipient/role/message_id/reply_required），严格校验唯一 ID、reply_to 链与候选绑定。",
+      "tasks": [
+        "agent-communication/protocol-extension"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_communication.py",
+        "tests/unit/test_delivery_receipt.py"
+      ],
+      "title": "版本化 YAML 消息协议 v2 扩展与校验"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "agent-communication/inbox-and-recovery"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
+          "skipped_notes": [],
+          "uvm_home_configured": false,
+          "verified_os": [],
+          "verilator_verified": false
+        },
+        "freshness": "unknown",
+        "integration": "unknown",
+        "interface": "declared",
+        "review": "unknown",
+        "source": "present",
+        "test_coverage": "declared_unverified",
+        "version_binding": "unknown"
+      },
+      "domain": "delivery",
+      "entry_points": [
+        "verilantern project audit",
+        "verilantern project verify"
+      ],
+      "id": "agent-communication/regression-acceptance",
+      "implementation_files": [
+        ".verilantern/capabilities.yaml",
+        "AGENTS.md",
+        "README.md",
+        "docs/agent-communication.md",
+        "skills/verilantern/SKILL.md"
+      ],
+      "interface_files": [
+        "src/verilantern/cli.py",
+        "src/verilantern/task_cli.py"
+      ],
+      "invalid_paths": [],
+      "missing_paths": [],
+      "outputs": [],
+      "protected_files": [],
+      "readiness": "partial",
+      "shared_dependencies": [
+        ".verilantern/agents.yaml"
+      ],
+      "source_files": [],
+      "summary": "完成 Windows 与 WSL 全量回归、只读 inbox 与旧版 handoff 新会话试点及自举交付记录。",
+      "tasks": [
+        "agent-communication/regression-acceptance"
+      ],
+      "test_files": [
+        "tests/unit/test_agent_communication.py",
+        "tests/unit/test_delivery_receipt.py",
+        "tests/unit/test_github_handoff.py",
+        "tests/unit/test_handoff.py"
+      ],
+      "title": "Agent Communication 双环境回归与新会话试点验收"
+    },
+    {
+      "contracts": [],
+      "depends_on": [
+        "delivery-orchestration/global-policy"
+      ],
+      "design_files": [],
+      "dimensions": {
+        "environment": {
           "skipped_notes": [
             "delivery-orchestration/branch-publication: receipt.json 跳过 20 项",
             "delivery-orchestration/branch-publication: receipt.json 跳过 5 项"
@@ -843,13 +1122,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_single_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "core",
       "entry_points": [
@@ -872,7 +1151,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/storage.py"
       ],
@@ -908,13 +1187,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_single_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "core",
       "entry_points": [
@@ -938,7 +1217,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/capability_registry.py",
         "src/verilantern/core/scheduler.py",
@@ -972,13 +1251,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_single_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "core",
       "entry_points": [
@@ -999,7 +1278,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/lifecycle.py",
         "src/verilantern/core/storage.py"
@@ -1015,26 +1294,31 @@
       "title": "分级验证强度策略与门禁一致性"
     }
   ],
-  "definition_fingerprint": "2d1e75983042620688d85b8b27acfdbf310573607f6f99218aa374adeaf0c6f7",
+  "definition_fingerprint": "a62e54adf2e0e5b6f8411167773cead6d5ffd9c250c88e9d542afdbc0b0fbf5b",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "82b2a47568f9d9d0c6ee4cc2ce79950d7d914538e7065eee754fd7e217815e97",
+  "source_fingerprint": "35fe4b7061f0703c554658aa8fb6d2fa1b41d0e4ee7e13b266ebf4f5f784b117",
   "task_fingerprints": {
-    "delivery-orchestration/branch-publication": "883dac20bc5501ca8f6f1389b386eed4a407281a90a796632ac0236454908001",
-    "delivery-orchestration/capability-registry": "1a6b8de655faa89406978c030f93c0eea7456e2d8a3e125e3a07020e40a1f52e",
-    "delivery-orchestration/delivery-acceptance": "f1c863b41c7b6005891daa4e92f5811542d828875e68c5fdc740e924af58a312",
-    "delivery-orchestration/delivery-receipt": "7a5ada651378ccf302c46d2dd1d63c0c0cd5993d21391dff64288dcd558964d2",
-    "delivery-orchestration/github-handoff": "418be40f0ccecfa353bac332691928baa521ae6fdd6bfae9d2a49fdbea03dd90",
-    "delivery-orchestration/global-policy": "d08bde1b47eba0f09bb402c98500fe3d43b287e226a07b96bfa606a9362c7131",
-    "delivery-orchestration/review-protocol": "fe679882eaccc4f828a0d3e9e6eb26dfedcac863277445d83d4051e757320932",
-    "workflow-automation/agent-budget": "82837f2dd4f9a703b4c7eaa50698090d2e9ab1a792a194796dd5dcf9deedb168",
-    "workflow-automation/automation-acceptance": "a01d861114f50f5bb5209bbd0d71146f8a92931ed7946c94ddacd9b8121bce1a",
-    "workflow-automation/context-builder": "7f41b20081564ca34eeb056775eef8a35953d8ee178ba2f4d81a546e62c11830",
-    "workflow-automation/dependency-scheduler": "300dd112754b27582ebb09a0c77551f5172c7318150f3d5727a11ef2e7b159f7",
-    "workflow-automation/lifecycle-automation": "84744309f4db9e6627f10bff268505a8470db0a7c469ca6b4eb58cb6bbdb5d2f",
-    "workflow-automation/state-aggregation": "d72fc246d6ef15ef63ec4fe31474f6f7ab2371afc3891d0c12c0b8499fc913e2",
-    "workflow-efficiency/model-policy": "9b41654a63b95dd3de5f4c492aa637eea60c15acf55fd752dbcda0bd8b9f8a2f",
-    "workflow-efficiency/verification-efficiency": "785b0f67b9712617784b1a9f2c1a6e3de953bc5b5351934ca6fa8e3d42a93675",
-    "workflow-efficiency/verification-policy": "0e30c7b3e31677f959e480bdf543c714494bad47404c7fde3c5c0b68fdada1a4"
+    "agent-communication/identity-registry": "cca4127cd206f110a34ae1fdbb1aafdc1491f73dd2d6a1b8921c34c08740252d",
+    "agent-communication/inbox-and-recovery": "68f359ed51267a35575571f3ef1cb0cb121cda411e0464c4fbfbe48a1816a548",
+    "agent-communication/message-routing": "73f3b851130c786672200e66f4124b28ec262b14a8d247c50ba443354581b7bc",
+    "agent-communication/protocol-extension": "f83e08faea080f668902b9a4201e6b3a3dda49bbf1e8992051094790e501774f",
+    "agent-communication/regression-acceptance": "d5233be59100fda55caf476df2cca9795247e106c3c4c6af987b5a9954afd13d",
+    "delivery-orchestration/branch-publication": "f1c6b6880fbeb640047d0da2d443d17d14bb7070eaf8260b1de3bae5587c01b0",
+    "delivery-orchestration/capability-registry": "4f05ec678e81ee9066d806285346d7eee80931dbf10ba1445bf6e23b86c7a59a",
+    "delivery-orchestration/delivery-acceptance": "b18eb13f7b5355cb9e5e73d197f905ac40ba249f107c4269c1a91bfda6b8a1c4",
+    "delivery-orchestration/delivery-receipt": "5338c40f53dabe6d98a7fb7bccb69e12dbb14b0f5eb42d66b8350b943a5b90ec",
+    "delivery-orchestration/github-handoff": "9cabd4ec540b93fe79bc875fd0dc64b5706342422f6232ff467cbe4395097a2f",
+    "delivery-orchestration/global-policy": "17f7cdcd8b11f33851f68b7135c42edfb9f7ef5741d0e043aa7db8bd0e37ab14",
+    "delivery-orchestration/review-protocol": "4e740d3414fe2e53d5a383fbe1c492eeeff8e0abb8017a00e474b0c479570209",
+    "workflow-automation/agent-budget": "8a3645a802f19e43bf197ecadb2b23114c36abafb04dbe60fed8dd3c9b59c292",
+    "workflow-automation/automation-acceptance": "9401d7e289a08d770a1fe176ef06db785a563781aecd4374f2340e23610f9e09",
+    "workflow-automation/context-builder": "528fd56de5756f08393795dfa1e5382ffa6a325055a3bc50b036fa924e92038c",
+    "workflow-automation/dependency-scheduler": "b5f25160f916dd300e1371de1e311c65bb7b502a4f42e52170ddcaa4707a36ed",
+    "workflow-automation/lifecycle-automation": "f3090243e03170dd636c83e6582c687d041454bce3608322a9e15626297401ec",
+    "workflow-automation/state-aggregation": "56d33c490b7e17b9b0aad2cd16ee96a3003f84d6e4dc7de82c5a72de112d62f0",
+    "workflow-efficiency/model-policy": "98877e9fe449e56fad6cb5d66ff23085893c2af09412de8b9fee261a3cb82492",
+    "workflow-efficiency/verification-efficiency": "95286f9f9bd097149a271237448c4fe4ba158e390ab47f940403669f6069c220",
+    "workflow-efficiency/verification-policy": "3b34c4bab3225436f3124b5e595b6f487bbf9f691f013e27a0dc24ecef4c2c32"
   }
 }

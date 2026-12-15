@@ -11,3 +11,4 @@ projects:
 - projects/workflow-automation/project.yaml
 - projects/delivery-orchestration/project.yaml
 - projects/workflow-efficiency/project.yaml
+- projects/agent-communication/project.yaml

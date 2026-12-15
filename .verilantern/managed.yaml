@@ -5,3 +5,4 @@ projects:
   workflow-automation: projects/verilantern/projects/workflow-automation/project.yaml
   delivery-orchestration: projects/verilantern/projects/delivery-orchestration/project.yaml
   workflow-efficiency: projects/verilantern/projects/workflow-efficiency/project.yaml
+  agent-communication: projects/verilantern/projects/agent-communication/project.yaml
