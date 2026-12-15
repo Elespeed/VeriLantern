@@ -243,9 +243,9 @@ def _isolated_snapshot_worktree(repo_path: Path, commit_sha: str):
     try:
         yield wt_dir
     finally:
+        # 只移除本次创建的工作树。另一宿主的绝对路径在当前系统上可能不可解析。
         lifecycle._git_run(repo_path, "worktree", "remove", "--force", str(wt_dir))
         shutil.rmtree(wt_parent, ignore_errors=True)
-        lifecycle._git_run(repo_path, "worktree", "prune")
 
 
 def parse_junit_xml(xml_path: Path) -> dict:

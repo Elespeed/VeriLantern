@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from verilantern.cli import main
-from verilantern.core import agent_comm, agent_identity, delivery_receipt, handoff, storage
+from verilantern.core import agent_comm, agent_identity, delivery_receipt, handoff, policy, storage
 
 
 def _git(repo, *args):
@@ -121,6 +121,208 @@ def test_identity_registry_validation_and_local_resolution(comm_repo, monkeypatc
     bad_reg = agent_identity.load_agent_registry(comm_repo)
     assert not bad_reg["healthy"]
     assert any(v["code"] == "agent_registry_privilege_escalation" for v in bad_reg["violations"])
+
+
+@pytest.fixture
+def reassignment_case(comm_repo, tmp_path):
+    task = _yaml_msg({
+        "schema_version": 2, "message_type": "TASK", "message_id": "r2-task",
+        "sender": "bob", "recipient": "carol", "role": "architect",
+        "project_id": "comm-demo", "task_id": "t1", "status": "assigned", "reply_required": True,
+    })
+    snapshot = _write_issue(tmp_path, "r2-task.json", task, [])
+    binding = {"message_id": "r2-task", "project_id": "comm-demo", "task_id": "t1"}
+    transfer = {
+        **binding, "comment_id": "issue_body", "from_agent": "carol", "to_agent": "dave",
+        "event_id": "r2-transfer-1", "reason": "用户确认更换执行者", "issue_json": snapshot,
+    }
+    return task, binding, transfer
+
+
+def test_reassignment_requires_local_confirmation_and_preserves_snapshot(comm_repo, reassignment_case, tmp_path):
+    task, _, transfer = reassignment_case
+    snapshot = transfer["issue_json"]
+    original_bytes = snapshot.read_bytes()
+    before = agent_comm.query_agent_inbox(comm_repo, 5, agent="carol", issue_json=snapshot)
+    assert [item["message_id"] for item in before["actionable_messages"]] == ["r2-task"]
+    with pytest.raises(ValueError):
+        agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer, confirmed=True)
+    policy.grant_trusted_policy(comm_repo, grants={"execution": True}, actor="owner")
+    untrusted = _write_issue(tmp_path, "r2-untrusted.json", task, [], issue_author="other-account")
+    with pytest.raises(ValueError):
+        agent_comm.confirm_task_reassignment(comm_repo, 5, **(transfer | {"issue_json": untrusted}), confirmed=True)
+    with pytest.raises(ValueError):
+        agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer)
+    for bad_binding in ({"task_id": "other"}, {"message_id": "other"}, {"from_agent": "alice"}):
+        with pytest.raises(ValueError):
+            agent_comm.confirm_task_reassignment(comm_repo, 5, **(transfer | bad_binding), confirmed=True)
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer, confirmed=True)
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer, confirmed=True)
+    with pytest.raises(ValueError):
+        agent_comm.confirm_task_reassignment(comm_repo, 5, **(transfer | {"reason": "冲突"}), confirmed=True)
+
+    old = agent_comm.query_agent_inbox(comm_repo, 5, agent="carol", issue_json=snapshot)
+    new = agent_comm.query_agent_inbox(comm_repo, 5, agent="dave", issue_json=snapshot)
+    assert not old["actionable_messages"]
+    assert [(item["message_id"], item["comment_id"]) for item in new["actionable_messages"]] == [
+        ("r2-task", "issue_body")
+    ]
+    assert snapshot.read_bytes() == original_bytes
+    assert handoff.get_handoff_transactions(comm_repo, 5) == {}
+    assert not policy.is_action_authorized(comm_repo, "issue_delivery")[0]
+
+    return_to_carol = transfer | {"from_agent": "dave", "to_agent": "carol", "event_id": "r2-return-1"}
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **return_to_carol, confirmed=True)
+    assert not agent_comm.query_agent_inbox(comm_repo, 5, agent="dave", issue_json=snapshot)["actionable_messages"]
+    reunited = agent_comm.query_agent_inbox(comm_repo, 5, agent="carol", issue_json=snapshot)
+    assert [item["message_id"] for item in reunited["actionable_messages"]] == ["r2-task"]
+
+
+@pytest.mark.parametrize("lease_ttl_seconds", [0, 1800])
+def test_reassignment_invalidates_prior_lease(comm_repo, reassignment_case, lease_ttl_seconds):
+    _, binding, transfer = reassignment_case
+    policy.grant_trusted_policy(comm_repo, grants={"execution": True}, actor="owner")
+    old = handoff.transition_handoff_transaction(
+        comm_repo, 5, "issue_body", "claimed", simulated=True, actor="carol", target_agent="carol",
+        message_type="TASK", lease_ttl_seconds=lease_ttl_seconds, **binding,
+    )
+    with pytest.raises(ValueError):
+        agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer, confirmed=True)
+    assert handoff.get_handoff_transactions(comm_repo, 5, simulated=True)["issue_body"] == old
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer, confirmed=True, previous_stopped=True)
+    with pytest.raises(ValueError):
+        handoff.transition_handoff_transaction(
+            comm_repo, 5, "issue_body", "claimed", simulated=True, actor="carol", force_recover=True,
+        )
+    new = handoff.transition_handoff_transaction(
+        comm_repo, 5, "issue_body", "claimed", simulated=True, actor="dave", target_agent="dave",
+        message_type="TASK", **binding,
+    )
+    assert new["lease_token"] != old["lease_token"]
+    for actor in ("carol", "dave"):
+        with pytest.raises(ValueError):
+            handoff.transition_handoff_transaction(
+                comm_repo, 5, "issue_body", "completed", simulated=True, actor=actor,
+                lease_token=old["lease_token"],
+            )
+    with pytest.raises(ValueError):
+        handoff.acknowledge_issue_handoff(comm_repo, 5, comment_id="issue_body", simulated=True, actor="carol")
+    finished = handoff.transition_handoff_transaction(
+        comm_repo, 5, "issue_body", "completed", simulated=True, actor="dave", lease_token=new["lease_token"],
+    )
+    assert finished["state"] == "completed"
+
+
+def test_reassigned_delivery_requires_matching_local_event(comm_repo, reassignment_case, tmp_path):
+    task, _, transfer = reassignment_case
+    policy.grant_trusted_policy(comm_repo, grants={"execution": True}, actor="owner")
+    head = _git(comm_repo, "rev-parse", "HEAD")
+    fields = {
+        "schema_version": 2, "message_type": "DELIVERY", "message_id": "r2-delivery",
+        "delivery_id": "r2-candidate", "sender": "dave", "recipient": "bob", "role": "executor",
+        "project_id": "comm-demo", "task_id": "t1", "candidate_commit": head, "branch": "gemini/pilot",
+        "reply_to": "issue_body", "status": "ready_for_review", "reply_required": True,
+        "reassignment_id": transfer["event_id"],
+    }
+
+    def review_inbox(overrides=None):
+        comment = {
+            "id": 601, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T03:00:00Z",
+            "body": _yaml_msg(fields | (overrides or {})),
+        }
+        snap = _write_issue(tmp_path, "r2-delivery.json", task, [comment])
+        return agent_comm.query_agent_inbox(comm_repo, 5, agent="bob", issue_json=snap)
+
+    assert not review_inbox()["actionable_messages"]
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **transfer, confirmed=True)
+    for bad_binding in ({"task_id": "other"}, {"reassignment_id": "other"}, {"sender": "carol"}):
+        invalid = review_inbox(bad_binding)
+        assert not invalid["actionable_messages"]
+        assert invalid["blocked_messages"]
+    review = review_inbox()
+    assert [item["message_id"] for item in review["actionable_messages"]] == ["r2-delivery"]
+    assert review["actionable_messages"][0]["git_verification"]["candidate_binding"] == "verified"
+    recovered = agent_comm.query_agent_inbox(comm_repo, 5, agent="dave", issue_json=tmp_path / "r2-delivery.json")
+    assert not recovered["actionable_messages"]
+    assert recovered["reconciled_messages"][0]["remote_reply_comment_id"] == 601
+
+    review_fields = {
+        "schema_version": 2, "message_type": "REVIEW", "message_id": "r2-review",
+        "delivery_id": "r2-candidate", "sender": "bob", "recipient": "dave", "role": "reviewer",
+        "project_id": "comm-demo", "task_id": "t1", "branch": "gemini/pilot",
+        "reply_to": 601, "status": "approved", "reply_required": False,
+    }
+    snapshot = tmp_path / "r2-delivery.json"
+    comments = json.loads(snapshot.read_text(encoding="utf-8"))["comments"]
+    for candidate in ("0" * 40, head):
+        reply = {
+            "id": 602, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T04:00:00Z",
+            "body": _yaml_msg(review_fields | {"candidate_commit": candidate}),
+        }
+        review_snapshot = _write_issue(tmp_path, "r2-review.json", task, [*comments, reply])
+        inbox = agent_comm.query_agent_inbox(comm_repo, 5, agent="dave", issue_json=review_snapshot)
+        if candidate == head:
+            assert inbox["state_counts"]["completed"] == 1
+            assert not inbox["reconciled_messages"]
+        else:
+            assert inbox["blocked_messages"]
+            assert inbox["reconciled_messages"][0]["remote_reply_comment_id"] == 601
+
+
+def test_publish_and_retry_require_current_reassignment(comm_repo, reassignment_case, monkeypatch):
+    _, _, transfer = reassignment_case
+    issue = json.loads(transfer["issue_json"].read_text(encoding="utf-8")) | {"simulated": False}
+    monkeypatch.setattr(handoff, "fetch_github_issue", lambda *args, **kwargs: issue)
+    monkeypatch.setattr(handoff, "_github_token", lambda: None)
+    head = _git(comm_repo, "rev-parse", "HEAD")
+    monkeypatch.setattr(handoff, "_probe_remote_branch_sha", lambda *args: (True, head, None))
+    policy.grant_trusted_policy(comm_repo, grants={"execution": True, "issue_delivery": True}, actor="owner")
+    real_transfer = transfer | {"issue_json": None}
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **real_transfer, confirmed=True)
+
+    posts = []
+
+    def github_api(method, url, *, payload=None, token=None):
+        assert method == "POST"
+        assert url.endswith("/issues/5/comments")
+        posts.append(payload["body"])
+        if len(posts) == 1:
+            raise OSError("offline test failure")
+        return {"id": 701}
+
+    monkeypatch.setattr(handoff, "_github_api_request", github_api)
+    delivery = {
+        "schema_version": 2, "message_type": "DELIVERY", "message_id": "r2-outbox-pending",
+        "delivery_id": "r2-publish-candidate", "sender": "dave", "recipient": "bob", "role": "executor",
+        "project_id": "comm-demo", "task_id": "t1", "candidate_commit": head, "branch": "gemini/pilot",
+        "reply_to": "issue_body", "status": "ready_for_review", "reply_required": True,
+        "reassignment_id": transfer["event_id"],
+    }
+    for overrides, reason in (
+        ({"candidate_commit": "0" * 40}, "reassignment_candidate_branch_mismatch"),
+        ({"sender": "carol"}, "active_reassignment_required"),
+    ):
+        with pytest.raises(ValueError, match=reason):
+            handoff.publish_issue_comment(comm_repo, 5, _yaml_msg(delivery | overrides))
+    assert posts == []
+
+    pending = handoff.publish_issue_comment(comm_repo, 5, _yaml_msg(delivery))
+    assert pending["status"] == "publish_failed"
+    return_to_carol = real_transfer | {"from_agent": "dave", "to_agent": "carol", "event_id": "r2-publish-return"}
+    agent_comm.confirm_task_reassignment(comm_repo, 5, **return_to_carol, confirmed=True)
+    with pytest.raises(ValueError, match="active_reassignment_required"):
+        handoff.retry_issue_publish(comm_repo, 5, idempotency_key=pending["idempotency_key"])
+    assert len(posts) == 1
+
+    current_delivery = delivery | {
+        "message_id": "r2-outbox-current", "sender": "carol", "reassignment_id": return_to_carol["event_id"],
+    }
+    body = _yaml_msg(current_delivery)
+    result = handoff.publish_issue_comment(comm_repo, 5, body)
+    assert result["status"] == "published"
+    assert result["comment_id"] == 701
+    assert len(posts) == 2
+    assert posts[-1].startswith(body)
 
 
 def test_multi_agent_interleaved_routing_and_self_delivery_isolation(comm_repo, tmp_path):

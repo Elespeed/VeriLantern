@@ -20,6 +20,7 @@ implementation_files:
 - skills/verilantern/SKILL.md
 - docs/agent-communication.md
 - .verilantern/capabilities.yaml
+- src/verilantern/core/verification.py
 interface_files:
 - src/verilantern/cli.py
 - src/verilantern/task_cli.py
@@ -28,5 +29,6 @@ test_files:
 - tests/unit/test_handoff.py
 - tests/unit/test_github_handoff.py
 - tests/unit/test_delivery_receipt.py
+- tests/unit/test_verification_efficiency.py
 shared_dependencies:
 - .verilantern/agents.yaml

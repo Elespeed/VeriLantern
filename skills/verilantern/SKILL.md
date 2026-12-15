@@ -32,6 +32,10 @@ description: 启动、继续、执行、同步和查看 VeriLantern 工程任务
 `task start PROJECT TASK --repo PATH --workspace WORKSPACE`。`doctor` 会指出托管清单、
 状态完整性问题、过期派生索引、未绑定历史任务与运行时 Workspace 状态；未绑定历史任务保持只读。
 
+合法跨 Agent 转交沿用原 TASK 与原 Project。在用户明确确认并通过本地执行策略后使用
+`handoff reassign`，再以当前责任人查询 `inbox` 并领取。活动租约须先协调停止旧执行，
+交付关联 `--reassignment-id`，详见 [Agent Communication 协议](../../docs/agent-communication.md#6-本地确认任务转交)。
+
 软件任务加载[软件开发](../verilantern-software/SKILL.md)，IC 任务加载
 [数字 IC](../verilantern-ic/SKILL.md)，仿真故障加载[调试](../verilantern-debug/SKILL.md)。
 建档、调整依赖或交付时加载[工程管理](../verilantern-engineering/SKILL.md)。

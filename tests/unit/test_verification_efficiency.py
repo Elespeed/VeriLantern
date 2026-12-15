@@ -30,6 +30,29 @@ def _git(repo: Path, *args: str) -> str:
     return res.stdout.strip()
 
 
+def test_snapshot_cleanup_preserves_worktree_from_another_host(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.com",
+         "commit", "--allow-empty", "-m", "base")
+    _git(repo, "config", "gc.worktreePruneExpire", "now")
+    commit = _git(repo, "rev-parse", "HEAD")
+    other = tmp_path / "other"
+    _git(repo, "worktree", "add", "--detach", str(other), commit)
+    hidden = tmp_path / "inaccessible-on-this-host"
+    # 模拟另一宿主注册了工作树，但其绝对路径在当前宿主不可见。
+    other.rename(hidden)
+    try:
+        assert "prunable" in _git(repo, "worktree", "list", "--porcelain")
+        with verification._isolated_snapshot_worktree(repo, commit) as checkout:
+            assert _git(checkout, "rev-parse", "HEAD") == commit
+        assert not checkout.exists()
+        assert f"worktree {other.as_posix()}" in _git(repo, "worktree", "list", "--porcelain")
+    finally:
+        hidden.rename(other)
+
+
 def _setup_two_task_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "eff_repo"
     repo.mkdir()

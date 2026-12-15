@@ -206,10 +206,11 @@ capabilities:
 - id: agent-communication/inbox-and-recovery
   title: 只读 inbox CLI、事务恢复与远端对账
   domain: delivery
-  summary: 提供严格只读的 verilantern inbox 查询、远端回复对账与 v2 身份冻结的 handoff tx 跨会话恢复。
+  summary: 提供严格只读的 verilantern inbox 查询、远端回复对账、经本地确认的任务转交与 v2 身份冻结的跨会话恢复。
   entry_points:
   - verilantern inbox
   - verilantern handoff tx
+  - verilantern handoff reassign
   - verilantern.core.agent_comm
   - verilantern.core.handoff
   depends_on:

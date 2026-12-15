@@ -13,7 +13,7 @@ def add_commands(commands):
         "workspace": ("init", "status", "doctor"),
         "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan",
                     "verify", "audit", "preflight"),
-        "handoff": ("issue", "tx", "find-or-create", "publish", "retry-publish", "deliver"),
+        "handoff": ("issue", "tx", "reassign", "find-or-create", "publish", "retry-publish", "deliver"),
         "policy": ("show", "grant", "revoke"),
         "publish": ("branch", "retry", "scan", "status"),
         "review": ("record", "resolve", "history", "rebuild"),
@@ -61,6 +61,20 @@ def add_commands(commands):
                     command.add_argument("--notes", default="", help="流转备注")
                     command.add_argument("--force-recover", action="store_true", help="强制恢复中断/过期事务")
                     command.add_argument("--simulated", action="store_true", help="隔离离线模拟事务存储")
+                elif action == "reassign":
+                    command.add_argument("issue_number", type=int, help="GitHub Issue 编号")
+                    command.add_argument("--comment-id", required=True, help="原 TASK 的评论 ID 或 issue_body")
+                    command.add_argument("--message-id", required=True, help="原 TASK 的 v2 消息 ID")
+                    command.add_argument("--project", required=True, help="原 TASK 的项目 ID")
+                    command.add_argument("--task", help="原 TASK 的任务 ID（原消息未指定时省略）")
+                    command.add_argument("--from-agent", required=True, help="当前责任人的逻辑 ID")
+                    command.add_argument("--to-agent", required=True, help="新责任人的逻辑 ID")
+                    command.add_argument("--event-id", required=True, help="当前 Issue 内唯一的转交事件 ID")
+                    command.add_argument("--reason", required=True, help="经用户确认的转交原因")
+                    command.add_argument("--confirmed", action="store_true", help="当前会话已获用户明确转交授权")
+                    command.add_argument("--previous-stopped", action="store_true", help="已协调并确认旧执行者停止工作")
+                    command.add_argument("--allowed-author", action="append", default=[], help="受信任的评论作者")
+                    command.add_argument("--issue-json", type=Path, help="隔离的离线 Issue 快照，仅用于测试")
                 elif action == "find-or-create":
                     command.add_argument("project", help="托管项目 ID")
                     command.add_argument("--task", dest="handoff_task", help="可选任务 ID")
@@ -103,6 +117,7 @@ def add_commands(commands):
                     command.add_argument("--recipient", help="v2 协议接收方逻辑身份")
                     command.add_argument("--role", help="v2 协议发送方角色")
                     command.add_argument("--message-id", help="v2 协议唯一消息 ID")
+                    command.add_argument("--reassignment-id", help="回复原 TASK 时关联的本地转交事件 ID")
                     command.add_argument("--reply-required", dest="reply_required", choices=("true", "false"),
                                          help="v2 协议是否要求回复（true/false）")
                 continue
@@ -191,6 +206,7 @@ def add_commands(commands):
                 command.add_argument("--recipient", help="v2 协议接收方逻辑身份")
                 command.add_argument("--role", help="v2 协议发送方角色")
                 command.add_argument("--message-id", help="v2 协议唯一消息 ID")
+                command.add_argument("--reassignment-id", help="回复原 TASK 时关联的本地转交事件 ID")
                 command.add_argument("--reply-required", dest="reply_required", choices=("true", "false"),
                                      help="v2 协议是否要求回复（true/false）")
                 continue
@@ -643,6 +659,20 @@ def dispatch(args):
                 )
             print(json.dumps(res, indent=2, ensure_ascii=False))
             return 0
+        if args.action == "reassign":
+            from .core.agent_comm import confirm_task_reassignment
+
+            cid = int(args.comment_id) if args.comment_id.isdigit() else args.comment_id
+            result = confirm_task_reassignment(
+                handoff_repo, args.issue_number, comment_id=cid, message_id=args.message_id,
+                project_id=args.project, task_id=args.task, from_agent=args.from_agent,
+                to_agent=args.to_agent, event_id=args.event_id, reason=args.reason,
+                confirmed=args.confirmed, previous_stopped=args.previous_stopped,
+                github_repo=args.github_repo, allowed_authors=args.allowed_author or None,
+                issue_json=args.issue_json,
+            )
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 3 if result.get("status") == "blocked" else 0
         if args.action == "find-or-create":
             body_text = args.body_file.read_text(encoding="utf-8") if args.body_file else None
             res = vl_handoff.find_or_create_delivery_issue(
@@ -711,6 +741,7 @@ def dispatch(args):
             role=args.role,
             message_id=args.message_id,
             reply_required=reply_req_val,
+            reassignment_id=args.reassignment_id,
         )
         print(json.dumps(res, indent=2, ensure_ascii=False))
         return 0 if res.get("status") in ("delivered", "published", "already_published", "dry_run", "dry_run_ok") else 3
@@ -852,6 +883,7 @@ def dispatch(args):
             "role": args.role,
             "message_id": args.message_id,
             "reply_required": reply_req_val,
+            "reassignment_id": args.reassignment_id,
         }
         if args.write:
             out = delivery_receipt.write_delivery_receipt(del_repo, args.project, **kwargs)

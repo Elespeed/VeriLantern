@@ -421,6 +421,12 @@ def _read_handoff_state_locked(
     transactions = doc.setdefault("transactions", {})
     if not isinstance(transactions, dict) or any(not _valid_transaction(tx) for tx in transactions.values()):
         return None, True
+    reassignment_ids = set()
+    for cid, tx in transactions.items():
+        for event in tx.get("reassignments", []):
+            if cid != tx["task_binding"]["comment_id"] or event["event_id"] in reassignment_ids:
+                return None, True
+            reassignment_ids.add(event["event_id"])
     return doc, False
 
 
@@ -437,6 +443,8 @@ def _valid_transaction(tx) -> bool:
             or (tx.get("lease_token") is not None
                 and (not isinstance(tx["lease_token"], str) or not tx["lease_token"]))):
         return False
+    if "reassignments" in tx and not _valid_reassignment_history(tx):
+        return False
     if tx["state"] in _LEASED_STATES:
         try:
             owner = tx.get("owner_id")
@@ -449,6 +457,81 @@ def _valid_transaction(tx) -> bool:
         except (AttributeError, KeyError, ValueError):
             return False
     return True
+
+
+def _valid_reassignment_history(tx: dict) -> bool:
+    history = tx["reassignments"]
+    binding = tx.get("task_binding")
+    if (not isinstance(history, list) or not history or not isinstance(binding, dict)
+            or not all(isinstance(binding.get(key), str) and binding[key] for key in (
+                "comment_id", "message_id", "project_id", "sender", "recipient", "author", "fingerprint",
+            ))):
+        return False
+    if (binding["comment_id"] != str(tx.get("comment_id"))
+            or any(binding.get(key) != tx.get(key) for key in (
+                "message_id", "project_id", "task_id", "candidate_commit", "delivery_id",
+            ))
+            or tx.get("message_type") != "TASK"):
+        return False
+    previous = binding["recipient"]
+    seen = set()
+    for event in history:
+        if (not isinstance(event, dict) or not all(
+            isinstance(event.get(key), str) and event[key]
+            for key in ("event_id", "from_agent", "to_agent", "reason", "confirmed_at")
+        ) or event["from_agent"] != previous or event["to_agent"] in {previous, binding["sender"]}
+                or event["event_id"] in seen):
+            return False
+        seen.add(event["event_id"])
+        previous = event["to_agent"]
+    return tx.get("target_agent") == tx.get("owner_id") == previous
+
+
+def _record_reassignment(
+    current: dict, comment_id: int | str, binding: dict, event: dict, *, previous_stopped: bool,
+) -> None:
+    """在现有交接锁内记录转交，并使先前领取令牌立即失效。"""
+    cid = str(comment_id)
+    tx = current["transactions"].get(cid, {})
+    state = tx.get("state", "new")
+    if state == "completed" or cid in {str(item) for item in current["processed_comment_ids"]}:
+        raise ValueError("任务已有本地完成或确认记录，须先核对结果")
+    if (any(tx.get(key) not in (None, binding.get(key)) for key in (
+            "message_id", "project_id", "task_id", "candidate_commit", "delivery_id",
+        )) or tx.get("message_type") not in (None, "TASK")
+            or tx.get("target_agent") not in (None, event["from_agent"])):
+        raise ValueError("本地交接事务与原任务或当前执行者不匹配")
+    if state in _LEASED_STATES and (
+        tx.get("owner_id") != event["from_agent"] or not previous_stopped
+    ):
+        raise ValueError("原任务仍有领取或执行记录，请协调停止原执行并显式确认")
+    if tx.get("task_binding") not in (None, binding):
+        raise ValueError("原任务绑定已变更，拒绝转交")
+    current["transactions"][cid] = {
+        **tx,
+        **{key: binding.get(key) for key in (
+            "message_id", "project_id", "task_id", "candidate_commit", "delivery_id",
+        )},
+        "task_binding": binding,
+        "reassignments": [*tx.get("reassignments", []), event],
+        "message_type": "TASK",
+        "comment_id": comment_id,
+        "identity_frozen": True,
+        "state": "blocked",
+        "owner_id": event["to_agent"],
+        "target_agent": event["to_agent"],
+        "lease_expires_at": None,
+        "lease_token": None,
+        "lease_epoch": tx.get("lease_epoch", tx.get("attempt_count", 0)) + 1,
+        "attempt_count": tx.get("attempt_count", 0),
+        "updated_at": event["confirmed_at"],
+        "notes": event["reason"],
+        "history": [*tx.get("history", []), {
+            "from_state": state, "to_state": "blocked", "actor": event["to_agent"],
+            "updated_at": event["confirmed_at"], "notes": event["reason"],
+            "reassignment_id": event["event_id"],
+        }],
+    }
 
 
 def _record_transition(
@@ -550,6 +633,13 @@ def transition_handoff_transaction(
             raise ValueError(f"交接状态记录已损坏: {state_file.name}")
         tx = current["transactions"].get(str(comment_id), {})
         state = tx.get("state", "new")
+        if tx.get("reassignments"):
+            if actor != tx["target_agent"]:
+                raise ValueError("交接任务已转交，仅当前执行者可推进事务")
+            if state not in _LEASED_STATES and target_state != "claimed":
+                raise ValueError("转交任务必须先由当前执行者领取")
+            if state in _LEASED_STATES and target_state != "claimed" and lease_token != tx["lease_token"]:
+                raise ValueError("转交任务需要当前租约令牌，拒绝迟到事务")
         if state == "completed":
             raise ValueError("交接事务已完成，拒绝重复执行")
         now = datetime.now(timezone.utc)
@@ -633,6 +723,8 @@ def acknowledge_issue_handoff(
 def _acknowledge_locked(state_file, current, comment_id, *, actor, **details) -> dict:
     """保留旧确认索引，并补登旧记录缺失的收件事务。"""
     cid = str(comment_id)
+    if current["transactions"].get(cid, {}).get("reassignments"):
+        raise ValueError("转交任务须使用当前租约令牌完成事务")
     processed = [str(item) for item in current["processed_comment_ids"] if item is not None]
     already_processed = cid in processed
     changed = current["transactions"].get(cid, {}).get("state") in {None, "blocked"}
@@ -1321,6 +1413,27 @@ def _original_comment_body(entry: dict, marker: str) -> str:
     return body.removesuffix(f"\n\n{marker}") if entry.get("marker_appended") else body
 
 
+def _guard_outbound_delivery(repo_path: Path, gh_repo: str, issue_number: int, body: str):
+    from . import agent_comm
+
+    msg = agent_comm._extract_protocol_message(body, comment_id="outbound", author=None, created_at=None)
+    tagged = bool(msg and "reassignment_id" in msg.get("raw_header", {}))
+    if tagged and msg.get("validation_errors"):
+        raise ValueError("转交交付协议无效: " + "；".join(msg["validation_errors"]))
+    if not msg or msg.get("schema_version") != 2 or msg.get("message_type") != "DELIVERY":
+        return nullcontext()
+    if msg.get("reply_to") is None and not tagged:
+        return nullcontext()
+    return agent_comm.guard_reassignment_delivery(
+        repo_path, issue_number, github_repo=gh_repo,
+        reply_to=msg.get("reply_to"), reassignment_id=msg.get("reassignment_id"),
+        sender=msg.get("sender"), recipient=msg.get("recipient"), role=msg.get("role"),
+        project_id=msg.get("project_id"), task_id=msg.get("task_id"),
+        candidate_commit=msg.get("candidate_commit"), branch=msg.get("branch"),
+        delivery_id=msg.get("delivery_id"),
+    )
+
+
 def _post_outbox_entry(path: Path, doc: dict, entry: dict, *, actor: str) -> dict:
     """在调用方持锁时持久化尝试并登记 GitHub 评论回执。"""
     token = _github_token()
@@ -1410,7 +1523,8 @@ def publish_issue_comment(
                 "idempotency_key": key, "body": body, "project_id": project_id, "message_type": message_type,
                 "delivery_id": delivery_id, "candidate_commit": candidate_commit, "attempt_count": 0,
             }
-        return _post_outbox_entry(path, doc, entry, actor=actor)
+        with _guard_outbound_delivery(repo_path, gh_repo, issue_number, entry["body"]):
+            return _post_outbox_entry(path, doc, entry, actor=actor)
 
 
 def retry_issue_publish(
@@ -1438,7 +1552,8 @@ def retry_issue_publish(
             return {**entry, "status": "already_published"}
         if not entry or not entry.get("retryable"):
             return {"status": "blocked", "reason": "no_retryable_issue_publish"}
-        return _post_outbox_entry(path, doc, entry, actor=actor)
+        with _guard_outbound_delivery(repo_path, gh_repo, issue_number, entry["body"]):
+            return _post_outbox_entry(path, doc, entry, actor=actor)
 
 
 def deliver_project_to_issue(
@@ -1448,6 +1563,7 @@ def deliver_project_to_issue(
     authorized_issue: bool | None = None, dry_run: bool = False, actor: str = "agent",
     schema_version: int = 1, sender: str | None = None, recipient: str | None = None,
     role: str | None = None, message_id: str | None = None, reply_required: bool | None = None,
+    reassignment_id: str | None = None,
 ) -> dict:
     """依次发布候选分支、生成交付回执并提交 Issue 评论。"""
     repo_path = Path(repo).expanduser().resolve(strict=True)
@@ -1456,6 +1572,8 @@ def deliver_project_to_issue(
         raise ValueError(f"托管任务不存在: {project_id}/{task_id}")
     if reply_to is not None and not _valid_reply_to(reply_to):
         raise ValueError("reply_to 必须是有效的评论引用")
+    if reassignment_id is not None and (schema_version != 2 or issue_number is None or reply_to is None):
+        raise ValueError("转交交付须指定 v2、原 Issue 与 TASK 回复目标")
     result = {"push_succeeded": False, "issue_published": False, "retryable_issue_publish": False}
     if publish_branch:
         pushed = publication.publish_candidate_branch(
@@ -1472,7 +1590,7 @@ def deliver_project_to_issue(
     receipt = delivery_receipt.build_delivery_receipt(
         repo_path, project_id, task_id=task_id, reply_to=reply_to, semantic_notes=semantic_notes,
         schema_version=schema_version, sender=sender, recipient=recipient, role=role,
-        message_id=message_id, reply_required=reply_required,
+        message_id=message_id, reply_required=reply_required, reassignment_id=reassignment_id,
     )
     git = receipt["objective_facts"]["git"]
     if result["push_succeeded"] and (
@@ -1481,6 +1599,8 @@ def deliver_project_to_issue(
         return {**result, "status": "blocked", "stage": "delivery_receipt", "reason": "published_candidate_changed"}
     key = _stable_key(project_id, task_id, git["branch"], git["candidate_commit"], reply_to,
                       receipt.get("semantic_analysis"))
+    if reassignment_id is not None:
+        key = _stable_key(key, reassignment_id)
     receipt["delivery_id"] = f"delivery-{project_id}-{key[:16]}"
     body = delivery_receipt.render_delivery_markdown(receipt)
     result["delivery_receipt"] = receipt

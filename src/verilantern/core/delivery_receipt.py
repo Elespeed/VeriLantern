@@ -357,6 +357,7 @@ def build_delivery_receipt(
     semantic_notes: dict | str | None = None, frozen_source_commit: str | None = None,
     schema_version: int = 1, sender: str | None = None, recipient: str | None = None,
     role: str | None = None, message_id: str | None = None, reply_required: bool | None = None,
+    reassignment_id: str | None = None,
 ) -> dict:
     """读取指定交付范围的客观记录，计算摘要，并附带独立的语义说明。"""
     if type(schema_version) is not int or schema_version not in (1, 2):
@@ -367,6 +368,11 @@ def build_delivery_receipt(
         raise ValueError("reply_to 必须为整数或文本")
     if semantic_notes is not None and not isinstance(semantic_notes, (dict, str)):
         raise ValueError("semantic_notes 必须为对象或文本")
+    if reassignment_id is not None and (
+        schema_version != 2 or message_type != "DELIVERY" or reply_to is None
+        or not isinstance(reassignment_id, str) or not reassignment_id.strip()
+    ):
+        raise ValueError("reassignment_id 仅用于关联原 TASK 的 v2 DELIVERY")
     repo = Path(repo).expanduser().resolve(strict=True)
     if schema_version == 2:
         from . import agent_identity
@@ -460,6 +466,8 @@ def build_delivery_receipt(
             role=role.strip(),
             reply_required=reply_required,
         )
+        if reassignment_id is not None:
+            receipt["reassignment_id"] = reassignment_id.strip()
     if semantic_notes is not None:
         notes = {"notes": semantic_notes} if isinstance(semantic_notes, str) else {
             key: deepcopy(semantic_notes[key]) for key in ("summary", "known_limitations", "next_actions", "notes")
@@ -502,6 +510,8 @@ def render_delivery_markdown(receipt: dict) -> str:
         header["reply_required"] = receipt["reply_required"]
     if receipt.get("reply_to") is not None:
         header["reply_to"] = receipt["reply_to"]
+    if receipt.get("reassignment_id") is not None:
+        header["reassignment_id"] = receipt["reassignment_id"]
     header["objective_sha256"] = receipt["content_sha256"]
     lines = ["```yaml", *(f"{key}: {json.dumps(value)}" for key, value in header.items()), "```", "",
              "### Git 与发布核验", "",

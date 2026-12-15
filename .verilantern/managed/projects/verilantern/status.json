@@ -11,7 +11,7 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "954b5e9cfde25a902a1c6cff3b02500bae5341e234b32a3f3c384da4e0d553af",
+  "source_fingerprint": "348bb7d9b8ab30fd94dd54be326af5483e1b116ce7d8131f5ae87b8d3f14f816",
   "summary": {
     "total_tasks": 39,
     "direct_tasks": 0,

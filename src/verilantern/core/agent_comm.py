@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+import hashlib
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -37,7 +39,7 @@ _V2_ALLOWED_FIELDS = frozenset({
     "schema_version", "message_type", "message_id", "sender", "recipient", "role",
     "project_id", "task_id", "delivery_id", "candidate_commit", "frozen_source_commit",
     "branch", "remote_sha", "reply_to", "status", "reply_required", "reviewer",
-    "supersedes", "cancels", "expires_at", "objective_sha256",
+    "supersedes", "cancels", "expires_at", "objective_sha256", "reassignment_id",
 })
 
 _FORBIDDEN_AUTHORITY_FIELDS = frozenset({
@@ -318,6 +320,12 @@ def _extract_protocol_message(
             errors.append("invalid_field_type:cancels")
         if doc.get("task_id") is not None and task_id is None:
             errors.append("invalid_field_type:task_id")
+        reassignment_id = doc.get("reassignment_id")
+        if "reassignment_id" in doc and (
+            mtype_clean != "DELIVERY" or reply_val is None or _scalar_str(reassignment_id) != reassignment_id
+            or reassignment_id is None or supersedes is not None or cancels is not None
+        ):
+            errors.append("invalid_reassignment_delivery")
 
         return {
             "comment_id": comment_id,
@@ -326,6 +334,7 @@ def _extract_protocol_message(
             "created_at": created_at,
             "schema_version": 2,
             "directed": True,
+            "source_fingerprint": hashlib.sha256(body.encode("utf-8")).hexdigest(),
             "message_type": mtype_clean,
             "message_id": message_id,
             "delivery_id": delivery_id,
@@ -339,6 +348,7 @@ def _extract_protocol_message(
             "frozen_source_commit": frozen_source_commit,
             "branch": branch,
             "reply_to": reply_val,
+            "reassignment_id": _scalar_str(reassignment_id),
             "invalid_reply_to": invalid_reply,
             "status": status_val,
             "reviewer": reviewer,
@@ -360,10 +370,42 @@ def _msg_order_key(msg: dict) -> tuple[int, str, int]:
     return (1, *handoff._comment_sort_key({"created_at": msg.get("created_at"), "id": msg.get("comment_id")}))
 
 
-def _validate_message_graph(trusted_messages: list[dict], sorted_comments: list[dict]) -> None:
+def _task_binding(task: dict) -> dict:
+    return {
+        **{key: task.get(key) for key in (
+            "message_id", "project_id", "task_id", "sender", "recipient", "author", "candidate_commit",
+            "delivery_id", "branch",
+        )},
+        "comment_id": str(task["comment_id"]),
+        "fingerprint": task.get("source_fingerprint"),
+    }
+
+
+def _reassigned_delivery_errors(msg: dict, task: dict, tx: dict) -> list[str]:
+    event = tx["reassignments"][-1]
+    errors = []
+    if (msg.get("schema_version") != 2 or msg.get("message_type") != "DELIVERY"
+            or msg.get("sender") != event["to_agent"] or msg.get("recipient") != task.get("sender")
+            or msg.get("role") != "executor" or msg.get("reassignment_id") != event["event_id"]):
+        errors.append("reply_to_identity_mismatch:active_reassignment_required")
+    if any(msg.get(key) != task.get(key) for key in ("project_id", "task_id")):
+        errors.append("reassignment_reply_scope_mismatch")
+    if any(task.get(key) is not None and msg.get(key) != task[key] for key in (
+        "candidate_commit", "branch", "delivery_id",
+    )):
+        errors.append("reassignment_reply_candidate_mismatch")
+    if task.get("validation_errors") or tx["task_binding"] != _task_binding(task):
+        errors.append("reassignment_task_binding_mismatch")
+    return errors
+
+
+def _validate_message_graph(
+    trusted_messages: list[dict], sorted_comments: list[dict], transactions: dict | None = None,
+) -> None:
     """对可信消息序列执行跨消息关联校验：唯一 message_id、reply_to、supersedes 与 cancels。"""
     seen_message_ids: dict[str, dict] = {}
     by_comment_id: dict[str, dict] = {}
+    tx_map = transactions or {}
     # 全部已出现的评论 ID（含无协议块的普通评论），用于合法 reply_to 存在性与先后顺序判定
     all_comment_keys: list[tuple[tuple[int, str, int], str]] = [((0, "", 0), "issue_body")]
     for item in sorted_comments:
@@ -375,6 +417,11 @@ def _validate_message_graph(trusted_messages: list[dict], sorted_comments: list[
         errors = msg.setdefault("validation_errors", [])
         cid_str = str(msg["comment_id"])
         mkey = _msg_order_key(msg)
+        own_tx = tx_map.get(cid_str, {})
+        if own_tx.get("reassignments") and (
+            msg.get("message_type") != "TASK" or own_tx["task_binding"] != _task_binding(msg)
+        ):
+            errors.append("reassignment_task_binding_mismatch")
 
         # 1. message_id 唯一性与冲突检测
         mid = msg.get("message_id")
@@ -395,6 +442,10 @@ def _validate_message_graph(trusted_messages: list[dict], sorted_comments: list[
 
         # 2. reply_to 先后顺序、跨任务与身份一致性校验
         reply_to = msg.get("reply_to")
+        target_tx = tx_map.get(str(reply_to), {})
+        transferred_reply = bool(target_tx.get("reassignments")) and msg.get("message_type") == "DELIVERY"
+        if msg.get("reassignment_id") and not transferred_reply:
+            errors.append("reassignment_not_locally_confirmed")
         if reply_to is not None and not msg.get("invalid_reply_to"):
             target_cid = str(reply_to)
             earlier_ids = {
@@ -405,6 +456,8 @@ def _validate_message_graph(trusted_messages: list[dict], sorted_comments: list[
                 errors.append(f"invalid_reply_to_reference:{reply_to}")
             else:
                 target_msg = by_comment_id.get(target_cid)
+                if transferred_reply and target_msg is None:
+                    errors.append("reassignment_task_binding_mismatch")
                 if target_msg is not None:
                     if (msg.get("project_id") and target_msg.get("project_id")
                             and msg["project_id"] != target_msg["project_id"]):
@@ -416,7 +469,9 @@ def _validate_message_graph(trusted_messages: list[dict], sorted_comments: list[
                         errors.append(
                             f"reply_to_task_mismatch:target={target_msg['task_id']},actual={msg['task_id']}"
                         )
-                    if msg.get("schema_version") == 2 and target_msg.get("schema_version") == 2:
+                    if transferred_reply:
+                        errors.extend(_reassigned_delivery_errors(msg, target_msg, target_tx))
+                    elif msg.get("schema_version") == 2 and target_msg.get("schema_version") == 2:
                         m_pair = (msg.get("sender"), msg.get("recipient"))
                         t_pair = (target_msg.get("sender"), target_msg.get("recipient"))
                         t_rev = (target_msg.get("recipient"), target_msg.get("sender"))
@@ -430,6 +485,17 @@ def _validate_message_graph(trusted_messages: list[dict], sorted_comments: list[
                                 f"reply_to_identity_mismatch:msg={msg.get('sender')}->{msg.get('recipient')},"
                                 f"target={target_msg.get('sender')}->{target_msg.get('recipient')}"
                             )
+                    if target_msg.get("reassignment_id") and msg.get("message_type") in {"REVIEW", "CHANGE_REQUEST"}:
+                        if target_msg.get("validation_errors"):
+                            errors.append("unverified_reassignment_delivery_reference")
+                        if (msg.get("sender"), msg.get("recipient"), msg.get("role")) != (
+                            target_msg.get("recipient"), target_msg.get("sender"), "reviewer",
+                        ):
+                            errors.append("reassignment_review_identity_mismatch")
+                        if any(msg.get(key) != target_msg.get(key) for key in (
+                            "project_id", "task_id", "candidate_commit", "branch",
+                        )) or msg.get("delivery_id") not in (None, target_msg.get("delivery_id")):
+                            errors.append("reassignment_review_candidate_or_scope_mismatch")
 
         # 3. supersedes / cancels 引用校验（必须指向更早的有效消息且同项目/同任务）
         for rel_field in ("supersedes", "cancels"):
@@ -500,7 +566,10 @@ def route_messages_for_agent(
             "frozen_source_commit": msg.get("frozen_source_commit"),
             "branch": msg.get("branch"),
             "reply_to": msg.get("reply_to"),
+            "reassignment_id": msg.get("reassignment_id"),
             "status": msg.get("status"),
+            **({"reassignment_candidate_error": msg["reassignment_candidate_error"]}
+               if msg.get("reassignment_candidate_error") else {}),
             "reply_required": msg.get("reply_required"),
             "created_at": msg.get("created_at"),
             "author": msg.get("author"),
@@ -515,7 +584,7 @@ def route_messages_for_agent(
         routed.append(item)
         return item
 
-    for idx, msg in enumerate(trusted_messages):
+    for msg in trusted_messages:
         cid_str = str(msg.get("comment_id"))
         if msg.get("validation_errors"):
             entry = _record(msg, "invalid", "; ".join(msg["validation_errors"]))
@@ -532,12 +601,23 @@ def route_messages_for_agent(
             continue
 
         # schema_version == 2 且结构与关联均有效
+        local_tx = tx_map.get(cid_str) or {}
+        transfers = local_tx.get("reassignments") or []
+        assignment = {}
+        if transfers:
+            assignment = {
+                "effective_recipient": transfers[-1]["to_agent"],
+                "reassignment_id": transfers[-1]["event_id"],
+                "reassignment_history": transfers,
+            }
         if msg.get("sender") == agent_id:
-            _record(msg, "self_sent_context", "self_sent_message_is_context_only_never_actionable")
+            _record(msg, "self_sent_context", "self_sent_message_is_context_only_never_actionable", **assignment)
             continue
 
-        if msg.get("recipient") != agent_id:
-            _record(msg, "other_recipient", f"addressed_to_other_agent:{msg.get('recipient')}")
+        effective_recipient = assignment.get("effective_recipient", msg.get("recipient"))
+        if effective_recipient != agent_id:
+            state = "reassigned" if transfers and any(e["from_agent"] == agent_id for e in transfers) else "other_recipient"
+            _record(msg, state, f"addressed_to_other_agent:{effective_recipient}", **assignment)
             continue
 
         later_valid = [
@@ -566,7 +646,7 @@ def route_messages_for_agent(
                 if canceller is not None
                 else f"message_status_{msg.get('status')}"
             )
-            _record(msg, "cancelled", reason)
+            _record(msg, "cancelled", reason, **assignment)
             continue
 
         # 2. 替代（superseded）
@@ -603,7 +683,7 @@ def route_messages_for_agent(
                 if superseder is not None
                 else "message_status_superseded"
             )
-            _record(msg, "superseded", reason)
+            _record(msg, "superseded", reason, **assignment)
             continue
 
         # 3. 过期（仅依据显式 expires_at 或 status=expired，绝不凭时间猜测）
@@ -614,7 +694,7 @@ def route_messages_for_agent(
                 if exp_dt is not None and current_time >= exp_dt
                 else "message_status_expired"
             )
-            _record(msg, "expired", reason)
+            _record(msg, "expired", reason, **assignment)
             continue
 
         # 4. 绑定旧候选（存在更新的同范围有效 DELIVERY 且 candidate_commit 不同）
@@ -634,6 +714,7 @@ def route_messages_for_agent(
                     msg,
                     "stale_candidate",
                     f"bound_to_older_candidate_superseded_by_delivery:{newer_delivery['comment_id']}",
+                    **assignment,
                 )
                 continue
 
@@ -646,11 +727,28 @@ def route_messages_for_agent(
                 if str(cand.get("reply_to")) == cid_str
                 and (
                     (cand.get("message_type") == "DECISION" and cand.get("status") in _COMPLETED_DECISION_STATUSES)
-                    or (cand.get("message_type") == "REVIEW" and cand.get("status") in _COMPLETED_REVIEW_STATUSES)
+                    or (not transfers and cand.get("message_type") == "REVIEW"
+                        and cand.get("status") in _COMPLETED_REVIEW_STATUSES)
                 )
             ),
             None,
         )
+        if transfers and closer is None:
+            deliveries = {
+                str(cand["comment_id"]) for cand in later_valid
+                if cand.get("reassignment_id") == assignment["reassignment_id"]
+                and str(cand.get("reply_to")) == cid_str
+                and not cand.get("reassignment_candidate_error")
+            }
+            closer = next(
+                (cand for cand in later_valid
+                 if str(cand.get("reply_to")) in deliveries
+                 and cand.get("message_type") == "REVIEW"
+                 and cand.get("status") in _COMPLETED_REVIEW_STATUSES
+                 and cand.get("sender") == msg.get("sender")
+                 and cand.get("recipient") == effective_recipient),
+                None,
+            )
         if msg.get("status") in {"completed", "closed"} or tx_state == "completed" or closer is not None:
             if tx_state == "completed":
                 reason = "local_handoff_transaction_completed"
@@ -658,7 +756,7 @@ def route_messages_for_agent(
                 reason = f"closed_by_{closer['message_type'].lower()}:{closer['comment_id']}"
             else:
                 reason = f"message_status_{msg.get('status')}"
-            _record(msg, "completed", reason, tx_state=tx_state)
+            _record(msg, "completed", reason, tx_state=tx_state, **assignment)
             continue
 
         # 6. 已由本 Agent 回复（并检测本地确认缺失时的远端对账需求）
@@ -668,11 +766,13 @@ def route_messages_for_agent(
                 if cand.get("sender") == agent_id
                 and str(cand.get("reply_to")) == cid_str
                 and _same_scope(msg, cand)
+                and (not transfers or cand.get("reassignment_id") == assignment["reassignment_id"])
             ),
             None,
         )
         if my_reply is not None:
             reconcile_needed = tx_state != "completed"
+            candidate_error = my_reply.get("reassignment_candidate_error")
             entry = _record(
                 msg,
                 "replied",
@@ -682,6 +782,8 @@ def route_messages_for_agent(
                 remote_reply_message_id=my_reply.get("message_id"),
                 remote_reply_type=my_reply.get("message_type"),
                 reconciliation_needed=reconcile_needed,
+                **({"reassignment_candidate_error": candidate_error} if candidate_error else {}),
+                **assignment,
             )
             if reconcile_needed:
                 reconciled.append({
@@ -693,6 +795,7 @@ def route_messages_for_agent(
                     "remote_reply_comment_id": my_reply["comment_id"],
                     "remote_reply_message_id": my_reply.get("message_id"),
                     "remote_reply_type": my_reply.get("message_type"),
+                    **({"reassignment_candidate_error": candidate_error} if candidate_error else {}),
                     "recommendation": (
                         "远端 Issue 已存在本 Agent 的有效回复，但本地交接事务未标记 completed；"
                         "请先核对远端回复并按需补齐本地事务记录，避免重复执行或重复发送。"
@@ -706,18 +809,22 @@ def route_messages_for_agent(
             continue
 
         # 8. 可处理（actionable）
+        reply_target = {
+            "reply_to": msg.get("comment_id"),
+            "recipient": msg.get("sender"),
+            "project_id": msg.get("project_id"),
+            "task_id": msg.get("task_id"),
+        }
+        if transfers:
+            reply_target["reassignment_id"] = assignment["reassignment_id"]
         entry = _record(
             msg,
             "actionable",
             "directed_to_active_agent_pending_action",
             tx_state=tx_state,
-            tx_recoverable=tx_state in handoff._RECOVERABLE_STATES,
-            reply_target={
-                "reply_to": msg.get("comment_id"),
-                "recipient": msg.get("sender"),
-                "project_id": msg.get("project_id"),
-                "task_id": msg.get("task_id"),
-            },
+            tx_recoverable=bool(transfers) or tx_state in handoff._RECOVERABLE_STATES,
+            reply_target=reply_target,
+            **assignment,
         )
         actionable.append(entry)
 
@@ -888,36 +995,8 @@ def _build_minimal_project_context(
     }, warnings
 
 
-def query_agent_inbox(
-    repo: Path | str,
-    issue_number: int,
-    *,
-    agent: str | None = None,
-    github_repo: str | None = None,
-    allowed_authors: list[str] | tuple[str, ...] | None = None,
-    issue_json: Path | str | None = None,
-    workspace: Path | str | None = None,
-    max_context_chars: int = 8000,
-    now: datetime | None = None,
-) -> dict:
-    """只读查询指定逻辑 Agent 在目标 GitHub Issue 中的定向待办、阻断原因与跨会话恢复上下文。
-
-    本函数严格只读：不创建或修改任何交接状态/锁/缓存文件，也不授予任何执行或 Git 权限。
-    """
-    repo_path = Path(repo).expanduser().resolve(strict=True)
-    ws = Path(workspace).expanduser().resolve() if workspace else None
-    current_time = now or datetime.now(timezone.utc)
-
-    registry = agent_identity.load_agent_registry(repo_path)
-    active_identity = agent_identity.resolve_local_agent(repo_path, explicit_agent=agent, registry=registry)
-    agent_id = active_identity["agent_id"]
-
-    resolved_gh_repo = github_repo or handoff.detect_github_repo(repo_path)
-    if not resolved_gh_repo:
-        raise ValueError("无法从 git origin 推断 GitHub 仓库，请显式传入 --github-repo OWNER/REPO")
-
+def _load_issue_messages(issue_number, resolved_gh_repo, issue_json, allowed_authors, registry):
     payload = handoff.fetch_github_issue(resolved_gh_repo, issue_number, issue_json=issue_json)
-    simulated = bool(payload.get("simulated", False))
     issue = payload["issue"]
     raw_comments = [c for c in payload["comments"] if isinstance(c, dict)]
     sorted_comments = sorted(raw_comments, key=handoff._comment_sort_key)
@@ -947,18 +1026,6 @@ def query_agent_inbox(
         if msg:
             all_messages.append(msg)
 
-    effective_policy = policy.resolve_effective_policy(repo_path)
-    authorization_notice = (
-        "逻辑身份仅用于定向消息路由，不是认证凭据；Issue 评论及 sender/role 字段绝不授予执行、"
-        "修改、推送、发布或合并授权。查询阶段严格只读。"
-    )
-    policy_auth = {
-        "healthy": effective_policy["healthy"],
-        "effective_grants": effective_policy["effective_grants"],
-        "issue_comments_grant_authorization": False,
-        "identity_grants_authorization": False,
-    }
-
     # 1. 先校验受信任 GitHub 作者（防止非信任作者干扰或伪造路由）
     repo_owner = resolved_gh_repo.split("/", 1)[0]
     trusted_set = (
@@ -980,6 +1047,225 @@ def query_agent_inbox(
                 "message_type": msg.get("message_type"),
                 "message_id": msg.get("message_id"),
             })
+
+    return payload, sorted_comments, all_messages, trusted_messages, untrusted_messages, trusted_set
+
+
+def _reassignment_issue(repo_path, github_repo, issue_json):
+    origin = handoff.detect_github_repo(repo_path)
+    gh_repo = github_repo or origin
+    if not gh_repo:
+        raise ValueError("转交须指定可核验的 GitHub 仓库")
+    if issue_json is None and (not origin or origin.casefold() != gh_repo.casefold()):
+        raise ValueError("转交仓库须与 GitHub origin 一致")
+    return gh_repo
+
+
+def _reassignment_candidate_error(repo_path, branch, candidate_commit, *, simulated):
+    """以实际分支引用验证转交交付，离线快照仅检查本地 Git 引用。"""
+    if simulated:
+        rc, ref = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
+        if rc != 0:
+            rc, ref = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}")
+        if rc != 0:
+            return "reassignment_candidate_branch_unavailable"
+    else:
+        ok, ref, _ = handoff._probe_remote_branch_sha(repo_path, branch)
+        if not ok or ref is None:
+            return "reassignment_candidate_branch_unavailable"
+    if ref != candidate_commit:
+        return "reassignment_candidate_branch_mismatch"
+    return None
+
+
+def _load_reassignment_task(repo_path, issue_number, gh_repo, issue_json, allowed_authors, comment_id, tx_map):
+    registry = agent_identity.load_agent_registry(repo_path)
+    payload, comments, _, trusted, _, _ = _load_issue_messages(
+        issue_number, gh_repo, issue_json, allowed_authors, registry,
+    )
+    issue = payload["issue"]
+    actual_number = issue.get("number", issue.get("issue_number"))
+    if actual_number is not None and actual_number != issue_number:
+        raise ValueError("转交 Issue 编号与消息来源不匹配")
+    if issue_json is None and issue.get("state") != "open":
+        raise ValueError("转交需要仍处于打开状态的 Issue")
+    _validate_message_graph(trusted, comments, tx_map)
+    tasks = [msg for msg in trusted if str(msg["comment_id"]) == str(comment_id)]
+    if (len(tasks) != 1 or tasks[0].get("schema_version") != 2
+            or tasks[0].get("message_type") != "TASK" or tasks[0].get("validation_errors")):
+        raise ValueError("转交须引用唯一且有效的受信 v2 TASK")
+    task = tasks[0]
+    if sum(msg.get("message_id") == task["message_id"] for msg in trusted) != 1:
+        raise ValueError("转交原任务的消息 ID 冲突")
+    return registry, task, trusted
+
+
+def confirm_task_reassignment(
+    repo, issue_number: int, *, comment_id: int | str, message_id: str, project_id: str,
+    from_agent: str, to_agent: str, event_id: str, reason: str, task_id: str | None = None,
+    confirmed: bool = False, previous_stopped: bool = False, github_repo: str | None = None,
+    allowed_authors: list[str] | tuple[str, ...] | None = None, issue_json: Path | str | None = None,
+) -> dict:
+    """在本地显式确认任务转交，沿用现有交接事务和租约锁。"""
+    if confirmed is not True:
+        raise ValueError("转交需要当前会话显式用户确认")
+    if not _valid_v2_reply_to(comment_id) or comment_id is None:
+        raise ValueError("转交须引用原 TASK 评论")
+    if any(_scalar_str(value) is None or _scalar_str(value) != value for value in (
+        message_id, project_id, from_agent, to_agent, event_id, reason,
+    )) or from_agent == to_agent:
+        raise ValueError("转交须提供有效的不同执行身份、任务范围、事件 ID 和原因")
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    gh_repo = _reassignment_issue(repo_path, github_repo, issue_json)
+    simulated = issue_json is not None
+    state_file, lock_file = handoff._handoff_state_path(
+        repo_path, gh_repo, issue_number, simulated=simulated, create=True,
+    )
+    with storage.file_lock_retry(lock_file):
+        allowed, why = policy.is_action_authorized(repo_path, "execution")
+        if not allowed:
+            raise ValueError(f"转交需要受信任本地执行授权: {why}")
+        current, corrupted = handoff._read_handoff_state_locked(
+            state_file, gh_repo, issue_number, simulated=simulated,
+        )
+        if corrupted or current is None:
+            raise ValueError(f"交接状态记录已损坏: {state_file.name}")
+        tx_map = current["transactions"]
+        registry, task, trusted = _load_reassignment_task(
+            repo_path, issue_number, gh_repo, issue_json, allowed_authors, comment_id, tx_map,
+        )
+        if (task["message_id"], task["project_id"], task.get("task_id")) != (message_id, project_id, task_id):
+            raise ValueError("转交范围与原任务的消息、项目或任务 ID 不匹配")
+        if (not all(agent_identity.validate_agent_role(registry, agent, "executor")[0]
+                    for agent in (from_agent, to_agent)) or to_agent == task["sender"]):
+            raise ValueError("转交要求已登记的 executor，且接手者须区别于原任务发送方")
+        cid = str(comment_id)
+        tx = tx_map.get(cid, {})
+        history = tx.get("reassignments", [])
+        event = {
+            "event_id": event_id,
+            "from_agent": from_agent,
+            "to_agent": to_agent,
+            "reason": context_builder.redact_sensitive(reason),
+        }
+        for other_cid, other_tx in tx_map.items():
+            for previous in other_tx.get("reassignments", []):
+                if previous["event_id"] == event_id:
+                    if other_cid != cid or any(previous.get(key) != value for key, value in event.items()):
+                        raise ValueError("转交事件 ID 已存在且内容冲突")
+                    return {**tx["task_binding"], **previous, "already_confirmed": True}
+        active = history[-1]["to_agent"] if history else task["recipient"]
+        if from_agent != active:
+            raise ValueError(f"旧执行者与任务当前责任人不匹配: {active}")
+        routing = route_messages_for_agent(trusted, from_agent, transactions=tx_map)
+        if not any(str(item["comment_id"]) == cid for item in routing["actionable_messages"]):
+            raise ValueError("原任务当前不可转交，请先核对终态或已有有效回复")
+        event["confirmed_at"] = handoff._now_iso()
+        binding = _task_binding(task)
+        handoff._record_reassignment(
+            current, comment_id, binding, event, previous_stopped=previous_stopped is True,
+        )
+        storage.write_doc(state_file, current)
+    return {**binding, **event, "already_confirmed": False}
+
+
+@contextmanager
+def guard_reassignment_delivery(
+    repo, issue_number: int, *, reply_to: int | str, reassignment_id: str | None,
+    sender: str | None, recipient: str | None, role: str | None, project_id: str,
+    task_id: str | None = None, candidate_commit: str | None = None, branch: str | None = None,
+    delivery_id: str | None = None, github_repo: str | None = None,
+    allowed_authors: list[str] | tuple[str, ...] | None = None, issue_json: Path | str | None = None,
+):
+    """使用同一交接锁围住回复发送，并验证转交回复的本地登记与原消息绑定。"""
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    gh_repo = _reassignment_issue(repo_path, github_repo, issue_json)
+    simulated = issue_json is not None
+    state_file, lock_file = handoff._handoff_state_path(
+        repo_path, gh_repo, issue_number, simulated=simulated, create=True,
+    )
+    with storage.file_lock_retry(lock_file):
+        current, corrupted = handoff._read_handoff_state_locked(
+            state_file, gh_repo, issue_number, simulated=simulated,
+        )
+        if corrupted or current is None:
+            raise ValueError(f"交接状态记录已损坏: {state_file.name}")
+        tx_map = current["transactions"]
+        tx = tx_map.get(str(reply_to), {})
+        if reassignment_id is None and not tx.get("reassignments"):
+            yield
+            return
+        if not tx.get("reassignments"):
+            raise ValueError("reassignment_not_locally_confirmed")
+        registry, task, trusted = _load_reassignment_task(
+            repo_path, issue_number, gh_repo, issue_json, allowed_authors, reply_to, tx_map,
+        )
+        if not agent_identity.validate_agent_role(registry, sender, role)[0]:
+            raise ValueError("转交交付须使用已登记的执行者身份")
+        if (not isinstance(candidate_commit, str) or not handoff._FULL_SHA_RE.fullmatch(candidate_commit)
+                or not _scalar_str(branch) or not _scalar_str(delivery_id)):
+            raise ValueError("转交交付须绑定完整提交 SHA、分支和交付 ID")
+        errors = _reassigned_delivery_errors({
+            "schema_version": 2, "message_type": "DELIVERY", "sender": sender, "recipient": recipient,
+            "role": role, "project_id": project_id, "task_id": task_id, "candidate_commit": candidate_commit,
+            "branch": branch, "delivery_id": delivery_id, "reassignment_id": reassignment_id,
+        }, task, tx)
+        if errors:
+            raise ValueError("；".join(errors))
+        routed = route_messages_for_agent(trusted, sender, transactions=tx_map)
+        task_route = next(item for item in routed["routed_messages"] if str(item["comment_id"]) == str(reply_to))
+        if task_route["routing_state"] in {"cancelled", "superseded", "expired", "stale_candidate", "invalid"}:
+            raise ValueError(f"转交任务已失效: {task_route['routing_reason']}")
+        candidate_error = _reassignment_candidate_error(repo_path, branch, candidate_commit, simulated=simulated)
+        if candidate_error:
+            raise ValueError(candidate_error)
+        yield
+
+
+def query_agent_inbox(
+    repo: Path | str,
+    issue_number: int,
+    *,
+    agent: str | None = None,
+    github_repo: str | None = None,
+    allowed_authors: list[str] | tuple[str, ...] | None = None,
+    issue_json: Path | str | None = None,
+    workspace: Path | str | None = None,
+    max_context_chars: int = 8000,
+    now: datetime | None = None,
+) -> dict:
+    """只读查询指定逻辑 Agent 在目标 GitHub Issue 中的定向待办、阻断原因与跨会话恢复上下文。
+
+    本函数严格只读：不创建或修改任何交接状态/锁/缓存文件，也不授予任何执行或 Git 权限。
+    """
+    repo_path = Path(repo).expanduser().resolve(strict=True)
+    ws = Path(workspace).expanduser().resolve() if workspace else None
+    current_time = now or datetime.now(timezone.utc)
+
+    registry = agent_identity.load_agent_registry(repo_path)
+    active_identity = agent_identity.resolve_local_agent(repo_path, explicit_agent=agent, registry=registry)
+    agent_id = active_identity["agent_id"]
+
+    resolved_gh_repo = github_repo or handoff.detect_github_repo(repo_path)
+    if not resolved_gh_repo:
+        raise ValueError("无法从 git origin 推断 GitHub 仓库，请显式传入 --github-repo OWNER/REPO")
+
+    payload, sorted_comments, all_messages, trusted_messages, untrusted_messages, trusted_set = _load_issue_messages(
+        issue_number, resolved_gh_repo, issue_json, allowed_authors, registry,
+    )
+    simulated = bool(payload.get("simulated", False))
+    issue = payload["issue"]
+    effective_policy = policy.resolve_effective_policy(repo_path)
+    authorization_notice = (
+        "逻辑身份仅用于定向消息路由，不是认证凭据；Issue 评论及 sender/role 字段绝不授予执行、"
+        "修改、推送、发布或合并授权。查询阶段严格只读。"
+    )
+    policy_auth = {
+        "healthy": effective_policy["healthy"],
+        "effective_grants": effective_policy["effective_grants"],
+        "issue_comments_grant_authorization": False,
+        "identity_grants_authorization": False,
+    }
 
     stop_reasons: list[str] = []
     warnings: list[str] = []
@@ -1008,7 +1294,12 @@ def query_agent_inbox(
         tx_map = handoff_state.get("transactions") or {}
 
     # 4. 跨消息关联校验 + 按本地身份计算路由
-    _validate_message_graph(trusted_messages, sorted_comments)
+    _validate_message_graph(trusted_messages, sorted_comments, tx_map)
+    for msg in trusted_messages:
+        if msg.get("reassignment_id") and not msg.get("validation_errors"):
+            msg["reassignment_candidate_error"] = _reassignment_candidate_error(
+                repo_path, msg["branch"], msg["candidate_commit"], simulated=simulated,
+            )
     routing = route_messages_for_agent(
         trusted_messages, agent_id, transactions=tx_map, now=current_time,
     )
@@ -1033,6 +1324,8 @@ def query_agent_inbox(
 
         git_v, git_stops = _verify_message_git(repo_path, item, simulated=simulated, git_info=git_info)
         msg_stops.extend(git_stops)
+        if item.get("reassignment_candidate_error"):
+            msg_stops.append(item["reassignment_candidate_error"])
         proj_ctx, ctx_warns = _build_minimal_project_context(
             repo_path,
             item.get("project_id"),

@@ -62,6 +62,7 @@ agents:
 | `frozen_source_commit` | 可选 | 完整 40/64 位冻结源码 SHA |
 | `branch` | `DELIVERY`/`REVIEW`/`CHANGE_REQUEST` 必填；其余可选 | 候选分支名 |
 | `reply_to` | 可选 | `null`、`"issue_body"` 或更早的真实正整数评论 ID |
+| `reassignment_id` | 已转交 TASK 的交付必填 | 本地已确认的转交事件 ID。只用于回复原 TASK 的 v2 `DELIVERY` |
 | `supersedes` / `cancels` | 可选 | 引用更早有效消息的 `message_id`，显式声明替代或撤销 |
 | `expires_at` | 可选 | 带时区的 ISO-8601 时间戳；未声明时绝不凭经过时间猜测过期 |
 
@@ -80,6 +81,7 @@ agents:
   1. 双向回复：`(sender, recipient) == (target.recipient, target.sender)`；
   2. 同对追更/撤销/替代：`(sender, recipient) == (target.sender, target.recipient)`；
   3. 所有者裁决：`message_type == DECISION` 且 `role == owner` 且 `recipient` 为目标消息双方之一。
+  4. 已确认转交的交付：`DELIVERY` 带当前有效的 `reassignment_id`，发送方为转交后的执行者，接收方为原 TASK 发起者；`reply_to` 仍指向原 TASK，项目、任务和候选约束均须匹配。
 - 禁止在 v2 消息头中出现权限类越权字段（如 `execution`、`branch_publication`、`issue_delivery`、`main_integration`、`force_push`、`authorized` 等）及未知字段。
 
 ## 4. 定向消息路由与状态转换
@@ -89,7 +91,7 @@ agents:
 1. `invalid`：存在未知版本、未知身份、非法角色、非法字段、重复 `message_id` 或非法 `reply_to` -> 归入 `blocked_messages`。
 2. `legacy_v1_unassigned`：v1 无身份消息 -> 归入 `legacy_v1_messages`，不自动认领。
 3. `self_sent_context`：`sender == active_agent` -> 仅作为上下文，**绝不作为给自己的新指令**。
-4. `other_recipient`：`recipient != active_agent` -> 仅作线程上下文。
+4. `other_recipient`：有效责任人与 `active_agent` 不同 -> 仅作线程上下文。经本地确认转出的历史责任人看到 `reassigned`；消息仍展示原始 `recipient`，另附 `effective_recipient`。
 5. `cancelled`：消息本身状态为 `cancelled`/`withdrawn`，或被更晚的有效消息（`cancels == message_id` 或发送方/owner 的 `reply_to` 撤销消息）撤销。
 6. `superseded`：消息本身状态为 `superseded`，或被更晚的有效消息（`supersedes == message_id`、同范围更新候选的同类型 `DELIVERY`/`CHANGE_REQUEST` 或显式 `status: superseded` 回复）替代。
 7. `expired`：消息本身状态为 `expired`，或显式声明了 `expires_at` 且当前 UTC 时间已到达/超过该时刻（无 `expires_at` 时永不凭时间猜测）。
@@ -120,3 +122,20 @@ verilantern delivery receipt agent-communication --repo . --schema-version 2 \
 - 本地交接事务持久化于 `.verilantern/local/handoff/<repo-slug>-issue-<N>.json`（受文件锁 `.vl-handoff-*.lock` 保护，不入 Git 跟踪）；离线 `--issue-json` 使用 `simulated-` 前缀完全隔离。
 - **同一本地克隆 / Workspace 重启**：可通过本地事务租约（`claimed` / `in_progress` / `lease_expires_at` / `lease_token`）以及 `inbox` 的远端回复对账（`reconciled_messages`）可靠恢复未完成任务，避免重复执行。
 - **不同克隆或不同设备间**：本地锁与 `.verilantern/local/handoff/` 不跨机器共享，**不保证跨设备 exactly-once**；跨设备切换前应先运行只读 `verilantern inbox` 核对远端是否已有有效回复，再经人工确认后领取。
+
+## 6. 本地确认任务转交
+
+转交以受信任作者发出的原 v2 `TASK` 为锚点，保留原评论、原始收件人和完整转交历史。转交由用户在当前宿主明确确认，且要求受信任本地执行策略允许执行。Issue 中的 `DECISION`、`owner` 声明和事件 ID 均不授予权限。此试装使用受锁保护的本地事件，避免为了记录转交而发表代拟的 Owner 评论。
+
+```sh
+verilantern handoff reassign 5 --repo . --comment-id issue_body \
+  --message-id vl-agent-communication-pilot-20261215 --project agent-communication \
+  --from-agent gemini --to-agent codex --event-id vl-agent-communication-handoff-01 \
+  --reason "用户确认 Codex 接管" --confirmed
+```
+
+原 TASK 指定 `task_id` 时同时传递 `--task`。如果旧领取或执行仍可能存活，先协调终止旧工作并确认其停止，然后使用 `--previous-stopped`。命令在原交接状态同一把锁下替换当前责任人并隔离旧租约。重试使用同一事件 ID 和字段。再次转交或回退使用新的唯一事件 ID，并以当前责任人为 `--from-agent`。租约 fencing 约束本地状态流转，外部进程仍需人工协调。
+
+领取仍使用原 TASK 的 `--comment-id` 和 `--message-id`，以新的目标身份作为 `--actor` 与 `--target-agent`。收件箱用当前责任人计算待办；原始 `sender`、`recipient` 仅供追溯。新执行者回复原指派时使用 `handoff deliver --schema-version 2 --reply-to <原 TASK 评论 ID> --reassignment-id <事件 ID>`，并提供既有的分支、身份和发布参数。转交交付要求 GitHub `origin` 分支指向交付的完整 SHA，发件重试也复用同一条校验。有效交付在新执行者的收件箱中触发回复对账；原任务发起者对同一交付、同一候选发出的 `REVIEW` 通过后，原任务在收件箱中完成。转交记录只在此克隆持久化，其他克隆须由用户另行确认并登记同一事件及其前序链，才能解释转交交付和恢复责任人。
+
+离线演示在 `handoff reassign` 和 `inbox` 上同样传入 `--issue-json`，交接事务查询使用 `--simulated`。线上发布只读取真实 Issue 和本地在线交接记录。
