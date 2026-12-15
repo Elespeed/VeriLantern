@@ -1,7 +1,21 @@
 {
   "schema_version": 1,
   "task_id": "protocol-extension",
-  "revision": 0,
-  "status": "draft",
-  "nodes": {}
+  "revision": 2,
+  "status": "pending_acceptance",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed"
+  },
+  "last_op_id": "3b221bc8fbad4989ab03122c3d8a719c",
+  "updated_at": "2026-12-15",
+  "base_commit": "e53d24da879fb6bb1ce348e27922407841dd0671",
+  "started_upstream_fingerprints": {
+    "identity-registry": "76a530f179aae29d2d739247418ebad053fff0968ca0b3319eeffaa770fe690e"
+  },
+  "evidence": [
+    "evidence/collected.json"
+  ],
+  "reason": "Existing R2 design, implementation and controlled test evidence checked; independent review pending."
 }

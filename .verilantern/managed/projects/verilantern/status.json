@@ -11,21 +11,21 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "348bb7d9b8ab30fd94dd54be326af5483e1b116ce7d8131f5ae87b8d3f14f816",
+  "source_fingerprint": "d731607148b110978dd6144dabe91cbc49255f35131ad0d77be810703e549651",
   "summary": {
     "total_tasks": 39,
     "direct_tasks": 0,
     "descendant_projects": 6,
     "execution_counts": {
-      "completed": 28,
-      "draft": 4,
+      "completed": 29,
+      "draft": 3,
       "pending_acceptance": 7
     },
     "acceptance_counts": {
-      "pass": 18,
+      "pass": 19,
       "pending": 7,
       "recorded_completed": 10,
-      "unknown": 4
+      "unknown": 3
     },
     "integration_counts": {
       "merged": 1,
@@ -37,8 +37,8 @@
     },
     "nodes": {
       "total": 143,
-      "completed": 79,
-      "pending": 64,
+      "completed": 86,
+      "pending": 57,
       "running": 0,
       "blocked": 0,
       "stale": 0,
@@ -98,6 +98,23 @@
       }
     ],
     "evidence_index": [
+      {
+        "project": "agent-communication",
+        "task": "identity-registry",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "protocol-extension",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json"
+        ]
+      },
       {
         "project": "delivery-orchestration",
         "task": "branch-publication",
@@ -412,12 +429,14 @@
         "healthy": true,
         "total_tasks": 5,
         "execution_counts": {
-          "draft": 4,
+          "completed": 1,
+          "draft": 3,
           "pending_acceptance": 1
         },
         "acceptance_counts": {
+          "pass": 1,
           "pending": 1,
-          "unknown": 4
+          "unknown": 3
         },
         "integration_counts": {
           "unknown": 5
@@ -427,8 +446,8 @@
         },
         "nodes": {
           "total": 20,
-          "completed": 0,
-          "pending": 20,
+          "completed": 7,
+          "pending": 13,
           "running": 0,
           "blocked": 0,
           "stale": 0,

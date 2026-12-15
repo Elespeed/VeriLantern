@@ -11,18 +11,20 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "a64e4212d7db8db30bbecbc16478dc0575112d92e26342729c3fe6059abbe28a",
+  "source_fingerprint": "e93ae8ec3d7289e746a23c814aa1ee3365d9f80de96f7928c52535f7688cca9a",
   "summary": {
     "total_tasks": 5,
     "direct_tasks": 5,
     "descendant_projects": 0,
     "execution_counts": {
-      "draft": 4,
+      "completed": 1,
+      "draft": 3,
       "pending_acceptance": 1
     },
     "acceptance_counts": {
+      "pass": 1,
       "pending": 1,
-      "unknown": 4
+      "unknown": 3
     },
     "integration_counts": {
       "unknown": 5
@@ -32,8 +34,8 @@
     },
     "nodes": {
       "total": 20,
-      "completed": 0,
-      "pending": 20,
+      "completed": 7,
+      "pending": 13,
       "running": 0,
       "blocked": 0,
       "stale": 0,
@@ -41,21 +43,41 @@
     },
     "blocked_reasons": [],
     "remaining_items": [],
-    "evidence_index": [],
+    "evidence_index": [
+      {
+        "project": "agent-communication",
+        "task": "identity-registry",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "protocol-extension",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json"
+        ]
+      }
+    ],
     "tasks": {
       "identity-registry": {
         "title": "仓库级共享 Agent 逻辑身份注册表",
-        "status": "pending_acceptance",
+        "status": "completed",
         "depends_on": [],
         "execution": {
-          "status": "pending_acceptance",
+          "status": "completed",
           "source": "state.json",
-          "binding": "unbound_history",
-          "reason": "Existing implementation verified via Gemini Windows L3 receipt; independent GPT review pending"
+          "binding": "unbound_history"
         },
         "acceptance": {
-          "verdict": "pending",
-          "gate_ids": []
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
         },
         "integration": {
           "status": "unknown"
@@ -65,18 +87,23 @@
         },
         "nodes": {
           "total": 4,
-          "completed": 0,
-          "completed_ids": [],
-          "incomplete_ids": [
+          "completed": 4,
+          "completed_ids": [
             "design",
             "implementation",
             "review",
             "verification"
-          ]
+          ],
+          "incomplete_ids": []
         },
         "blockers": [],
         "remaining": [],
-        "evidence": [],
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ],
         "updated_at": "2026-12-15",
         "healthy": true
       },
@@ -158,17 +185,18 @@
       },
       "protocol-extension": {
         "title": "版本化 YAML 消息协议 v2 扩展与校验",
-        "status": "draft",
+        "status": "pending_acceptance",
         "depends_on": [
           "identity-registry"
         ],
         "execution": {
-          "status": "draft",
+          "status": "pending_acceptance",
           "source": "state.json",
-          "binding": "unbound"
+          "binding": "unbound_history",
+          "reason": "Existing R2 design, implementation and controlled test evidence checked; independent review pending."
         },
         "acceptance": {
-          "verdict": "unknown",
+          "verdict": "pending",
           "gate_ids": []
         },
         "integration": {
@@ -179,19 +207,22 @@
         },
         "nodes": {
           "total": 4,
-          "completed": 0,
-          "completed_ids": [],
-          "incomplete_ids": [
+          "completed": 3,
+          "completed_ids": [
             "design",
             "implementation",
-            "review",
             "verification"
+          ],
+          "incomplete_ids": [
+            "review"
           ]
         },
         "blockers": [],
         "remaining": [],
-        "evidence": [],
-        "updated_at": null,
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json"
+        ],
+        "updated_at": "2026-12-15",
         "healthy": true
       },
       "regression-acceptance": {
