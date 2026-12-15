@@ -9,18 +9,20 @@
     "tasks/protocol-extension/state.json",
     "tasks/regression-acceptance/state.json"
   ],
-  "status": "planned",
+  "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "dfaa82ebe072432b1f23cf4e8dc870129171d26fa2f54dde140c26980f599410",
+  "source_fingerprint": "40fb00407dbf1d9a7de314a185e6bb3e62801ff80487e4321102a7f25bda8a7a",
   "summary": {
     "total_tasks": 5,
     "direct_tasks": 5,
     "descendant_projects": 0,
     "execution_counts": {
-      "draft": 5
+      "draft": 4,
+      "pending_acceptance": 1
     },
     "acceptance_counts": {
-      "unknown": 5
+      "pending": 1,
+      "unknown": 4
     },
     "integration_counts": {
       "unknown": 5
@@ -43,15 +45,16 @@
     "tasks": {
       "identity-registry": {
         "title": "仓库级共享 Agent 逻辑身份注册表",
-        "status": "draft",
+        "status": "pending_acceptance",
         "depends_on": [],
         "execution": {
-          "status": "draft",
+          "status": "pending_acceptance",
           "source": "state.json",
-          "binding": "unbound"
+          "binding": "unbound_history",
+          "reason": "Existing implementation verified via Gemini Windows L3 receipt; independent GPT review pending"
         },
         "acceptance": {
-          "verdict": "unknown",
+          "verdict": "pending",
           "gate_ids": []
         },
         "integration": {
@@ -74,7 +77,7 @@
         "blockers": [],
         "remaining": [],
         "evidence": [],
-        "updated_at": null,
+        "updated_at": "2026-12-15",
         "healthy": true
       },
       "inbox-and-recovery": {

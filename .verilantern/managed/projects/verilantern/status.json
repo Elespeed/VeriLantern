@@ -11,21 +11,21 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "db6a2b67cac7cbab5da6a8172d2d4d759f1139681ec9fde3e398a29551a4a83d",
+  "source_fingerprint": "954b5e9cfde25a902a1c6cff3b02500bae5341e234b32a3f3c384da4e0d553af",
   "summary": {
     "total_tasks": 39,
     "direct_tasks": 0,
     "descendant_projects": 6,
     "execution_counts": {
       "completed": 28,
-      "draft": 5,
-      "pending_acceptance": 6
+      "draft": 4,
+      "pending_acceptance": 7
     },
     "acceptance_counts": {
       "pass": 18,
-      "pending": 6,
+      "pending": 7,
       "recorded_completed": 10,
-      "unknown": 5
+      "unknown": 4
     },
     "integration_counts": {
       "merged": 1,
@@ -408,14 +408,16 @@
     "children": {
       "agent-communication": {
         "title": "Agent Communication — 逻辑身份、定向消息路由与跨会话恢复",
-        "status": "planned",
+        "status": "pending_acceptance",
         "healthy": true,
         "total_tasks": 5,
         "execution_counts": {
-          "draft": 5
+          "draft": 4,
+          "pending_acceptance": 1
         },
         "acceptance_counts": {
-          "unknown": 5
+          "pending": 1,
+          "unknown": 4
         },
         "integration_counts": {
           "unknown": 5

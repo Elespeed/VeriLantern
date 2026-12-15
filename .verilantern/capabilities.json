@@ -8,9 +8,15 @@
       "design_files": [],
       "dimensions": {
         "environment": {
-          "skipped_notes": [],
+          "skipped_notes": [
+            "agent-communication/identity-registry: receipt.json 跳过 20 项",
+            "agent-communication/identity-registry: receipt.json 跳过 5 项"
+          ],
           "uvm_home_configured": false,
-          "verified_os": [],
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
           "verilator_verified": false
         },
         "freshness": "unknown",
@@ -18,7 +24,7 @@
         "interface": "declared",
         "review": "unknown",
         "source": "present",
-        "test_coverage": "declared_unverified",
+        "test_coverage": "verified_dual_env",
         "version_binding": "unknown"
       },
       "domain": "delivery",
@@ -60,9 +66,15 @@
       "design_files": [],
       "dimensions": {
         "environment": {
-          "skipped_notes": [],
+          "skipped_notes": [
+            "agent-communication/inbox-and-recovery: receipt.json 跳过 20 项",
+            "agent-communication/inbox-and-recovery: receipt.json 跳过 5 项"
+          ],
           "uvm_home_configured": false,
-          "verified_os": [],
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
           "verilator_verified": false
         },
         "freshness": "unknown",
@@ -70,7 +82,7 @@
         "interface": "declared",
         "review": "unknown",
         "source": "present",
-        "test_coverage": "declared_unverified",
+        "test_coverage": "verified_dual_env",
         "version_binding": "unknown"
       },
       "domain": "delivery",
@@ -119,9 +131,15 @@
       "design_files": [],
       "dimensions": {
         "environment": {
-          "skipped_notes": [],
+          "skipped_notes": [
+            "agent-communication/message-routing: receipt.json 跳过 20 项",
+            "agent-communication/message-routing: receipt.json 跳过 5 项"
+          ],
           "uvm_home_configured": false,
-          "verified_os": [],
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
           "verilator_verified": false
         },
         "freshness": "unknown",
@@ -129,7 +147,7 @@
         "interface": "declared",
         "review": "unknown",
         "source": "present",
-        "test_coverage": "declared_unverified",
+        "test_coverage": "verified_dual_env",
         "version_binding": "unknown"
       },
       "domain": "delivery",
@@ -172,9 +190,15 @@
       "design_files": [],
       "dimensions": {
         "environment": {
-          "skipped_notes": [],
+          "skipped_notes": [
+            "agent-communication/protocol-extension: receipt.json 跳过 20 项",
+            "agent-communication/protocol-extension: receipt.json 跳过 5 项"
+          ],
           "uvm_home_configured": false,
-          "verified_os": [],
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
           "verilator_verified": false
         },
         "freshness": "unknown",
@@ -182,7 +206,7 @@
         "interface": "declared",
         "review": "unknown",
         "source": "present",
-        "test_coverage": "declared_unverified",
+        "test_coverage": "verified_dual_env",
         "version_binding": "unknown"
       },
       "domain": "delivery",
@@ -228,9 +252,15 @@
       "design_files": [],
       "dimensions": {
         "environment": {
-          "skipped_notes": [],
+          "skipped_notes": [
+            "agent-communication/regression-acceptance: receipt.json 跳过 20 项",
+            "agent-communication/regression-acceptance: receipt.json 跳过 5 项"
+          ],
           "uvm_home_configured": false,
-          "verified_os": [],
+          "verified_os": [
+            "posix",
+            "windows"
+          ],
           "verilator_verified": false
         },
         "freshness": "unknown",
@@ -238,7 +268,7 @@
         "interface": "declared",
         "review": "unknown",
         "source": "present",
-        "test_coverage": "declared_unverified",
+        "test_coverage": "verified_dual_env",
         "version_binding": "unknown"
       },
       "domain": "delivery",
@@ -1297,28 +1327,28 @@
   "definition_fingerprint": "a62e54adf2e0e5b6f8411167773cead6d5ffd9c250c88e9d542afdbc0b0fbf5b",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "35fe4b7061f0703c554658aa8fb6d2fa1b41d0e4ee7e13b266ebf4f5f784b117",
+  "source_fingerprint": "3b11b0d4849dbd16cba0c977805c39f03d9c6e47da4c9151458c4accbc6f2a42",
   "task_fingerprints": {
-    "agent-communication/identity-registry": "cca4127cd206f110a34ae1fdbb1aafdc1491f73dd2d6a1b8921c34c08740252d",
-    "agent-communication/inbox-and-recovery": "68f359ed51267a35575571f3ef1cb0cb121cda411e0464c4fbfbe48a1816a548",
-    "agent-communication/message-routing": "73f3b851130c786672200e66f4124b28ec262b14a8d247c50ba443354581b7bc",
-    "agent-communication/protocol-extension": "f83e08faea080f668902b9a4201e6b3a3dda49bbf1e8992051094790e501774f",
-    "agent-communication/regression-acceptance": "d5233be59100fda55caf476df2cca9795247e106c3c4c6af987b5a9954afd13d",
-    "delivery-orchestration/branch-publication": "f1c6b6880fbeb640047d0da2d443d17d14bb7070eaf8260b1de3bae5587c01b0",
-    "delivery-orchestration/capability-registry": "4f05ec678e81ee9066d806285346d7eee80931dbf10ba1445bf6e23b86c7a59a",
-    "delivery-orchestration/delivery-acceptance": "b18eb13f7b5355cb9e5e73d197f905ac40ba249f107c4269c1a91bfda6b8a1c4",
-    "delivery-orchestration/delivery-receipt": "5338c40f53dabe6d98a7fb7bccb69e12dbb14b0f5eb42d66b8350b943a5b90ec",
-    "delivery-orchestration/github-handoff": "9cabd4ec540b93fe79bc875fd0dc64b5706342422f6232ff467cbe4395097a2f",
-    "delivery-orchestration/global-policy": "17f7cdcd8b11f33851f68b7135c42edfb9f7ef5741d0e043aa7db8bd0e37ab14",
-    "delivery-orchestration/review-protocol": "4e740d3414fe2e53d5a383fbe1c492eeeff8e0abb8017a00e474b0c479570209",
-    "workflow-automation/agent-budget": "8a3645a802f19e43bf197ecadb2b23114c36abafb04dbe60fed8dd3c9b59c292",
-    "workflow-automation/automation-acceptance": "9401d7e289a08d770a1fe176ef06db785a563781aecd4374f2340e23610f9e09",
-    "workflow-automation/context-builder": "528fd56de5756f08393795dfa1e5382ffa6a325055a3bc50b036fa924e92038c",
-    "workflow-automation/dependency-scheduler": "b5f25160f916dd300e1371de1e311c65bb7b502a4f42e52170ddcaa4707a36ed",
-    "workflow-automation/lifecycle-automation": "f3090243e03170dd636c83e6582c687d041454bce3608322a9e15626297401ec",
-    "workflow-automation/state-aggregation": "56d33c490b7e17b9b0aad2cd16ee96a3003f84d6e4dc7de82c5a72de112d62f0",
-    "workflow-efficiency/model-policy": "98877e9fe449e56fad6cb5d66ff23085893c2af09412de8b9fee261a3cb82492",
-    "workflow-efficiency/verification-efficiency": "95286f9f9bd097149a271237448c4fe4ba158e390ab47f940403669f6069c220",
-    "workflow-efficiency/verification-policy": "3b34c4bab3225436f3124b5e595b6f487bbf9f691f013e27a0dc24ecef4c2c32"
+    "agent-communication/identity-registry": "16badab75b38ea3d36d00d39e088e4fef8f5fc4d217bfd59680ba73f49f3bfde",
+    "agent-communication/inbox-and-recovery": "3d658aded047dc151d3be907356c49acbfc4a8ae45bcab5e484f81b726896be9",
+    "agent-communication/message-routing": "88e2e699a8e4f8cbecfd4756a0a0d14dc6e207d67845d36e4cec3778bef2a168",
+    "agent-communication/protocol-extension": "a890f7e6e47d4ab614219cd9d9ac3db8cb9ace953cc56a2fca7d489c82c09b0e",
+    "agent-communication/regression-acceptance": "f9b3f17597b5a560db5e210d3ac776f2b6dee59c95c020c711b907a72b425b0a",
+    "delivery-orchestration/branch-publication": "b43331b679dbe49b8d6a92cdf9dcf6c84992667805754ecb9a2459e414d16126",
+    "delivery-orchestration/capability-registry": "77f48102299bafd78a36a9cd562393bce65060ce6fb0cd50eb65fdc701a80aa6",
+    "delivery-orchestration/delivery-acceptance": "32f9c5d3630836e842037aa1e01fa544c4a22655fc7113b63c06340030d12d96",
+    "delivery-orchestration/delivery-receipt": "532b892e9f5d381b9566f707805ffd30c853dcb1bdaa4c36d81ffae4fbe08d9f",
+    "delivery-orchestration/github-handoff": "3e9cfb13d1fbaad59643ba95d0134a8264950f5419cc4697d3156424f6ae74c7",
+    "delivery-orchestration/global-policy": "8d294fd0bf2c90edd0b3ce60bc689c81e79e12d7df853abb9a2019aff83ec6c9",
+    "delivery-orchestration/review-protocol": "0e9beaf4f5f993a6e8e5af2f0053457eb008a7328571b9eb8b9e3142887d273a",
+    "workflow-automation/agent-budget": "5b7c6a646ca75ab82be7fcafda2425d538b72ba5fd8138c889cdd723ca5faf26",
+    "workflow-automation/automation-acceptance": "9d2cf223a792cbc997adbf6abaff14d4115a5804429ff5eeca3d34d5ac2c31bd",
+    "workflow-automation/context-builder": "5e36e9196c84e54bcada7080571308771adacabbd7d0a00478ffdf7fd5591162",
+    "workflow-automation/dependency-scheduler": "af83921fa6afc2d66ce448924be1aa60ae94b9554228ca706717946d76dbbfd3",
+    "workflow-automation/lifecycle-automation": "d7c25a512cbedb455706e33dfe364eb52439e91b72692b306c523447c14111fd",
+    "workflow-automation/state-aggregation": "f7ba6dda055019b92742cbda242b0b7ac614e28d5470a8f8ac4eefa56bcdb830",
+    "workflow-efficiency/model-policy": "430c09362f052eff0823d378f08ee9b9b6bc9c021d92c429ca3a9f411d07b833",
+    "workflow-efficiency/verification-efficiency": "3512f16bf89cd650fa3c0e0974dda28d7ab7e87e5c6222c8ddf9ca8da4b95e21",
+    "workflow-efficiency/verification-policy": "20b8d4aea0712b67aad13e376030feba4e18c9330e04dd03930347516d70079e"
   }
 }
