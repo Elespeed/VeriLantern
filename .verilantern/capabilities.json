@@ -77,13 +77,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "unknown",
+        "freshness": "fresh",
         "integration": "unknown",
         "interface": "declared",
-        "review": "unknown",
+        "review": "pass",
         "source": "present",
         "test_coverage": "verified_dual_env",
-        "version_binding": "unknown"
+        "version_binding": "bound"
       },
       "domain": "delivery",
       "entry_points": [
@@ -107,7 +107,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "partial",
+      "readiness": "verified",
       "shared_dependencies": [
         "src/verilantern/core/context_builder.py",
         "src/verilantern/core/policy.py"
@@ -143,13 +143,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "unknown",
+        "freshness": "fresh",
         "integration": "unknown",
         "interface": "declared",
-        "review": "unknown",
+        "review": "pass",
         "source": "present",
         "test_coverage": "verified_dual_env",
-        "version_binding": "unknown"
+        "version_binding": "bound"
       },
       "domain": "delivery",
       "entry_points": [
@@ -166,7 +166,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "partial",
+      "readiness": "verified",
       "shared_dependencies": [
         "src/verilantern/core/agent_identity.py"
       ],
@@ -202,13 +202,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "unknown",
+        "freshness": "fresh",
         "integration": "unknown",
         "interface": "declared",
-        "review": "unknown",
+        "review": "pass",
         "source": "present",
         "test_coverage": "verified_dual_env",
-        "version_binding": "unknown"
+        "version_binding": "bound"
       },
       "domain": "delivery",
       "entry_points": [
@@ -229,7 +229,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "partial",
+      "readiness": "verified",
       "shared_dependencies": [
         "src/verilantern/core/agent_identity.py",
         "src/verilantern/core/storage.py"
@@ -264,13 +264,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "unknown",
+        "freshness": "fresh",
         "integration": "unknown",
         "interface": "declared",
-        "review": "unknown",
+        "review": "pass",
         "source": "present",
         "test_coverage": "verified_dual_env",
-        "version_binding": "unknown"
+        "version_binding": "bound"
       },
       "domain": "delivery",
       "entry_points": [
@@ -294,7 +294,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "partial",
+      "readiness": "verified",
       "shared_dependencies": [
         ".verilantern/agents.yaml"
       ],
@@ -1330,28 +1330,28 @@
   "definition_fingerprint": "b0151de20434c5e4c59e6accd4bf063dbe78afe1bbea221713bd5bcdaebb986d",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "c522de89c5c4504b8d74844811a2505a8615d765dbb9f0e6e07769b565da2ae8",
+  "source_fingerprint": "9e93cd80fc1bdacc20cb39f99edbbb861ce42b667438b603d2687221b98ece26",
   "task_fingerprints": {
-    "agent-communication/identity-registry": "529d0a609e5d8932f740f2bbcb59e2d3c89dbb992d7119c4993f0612b0316f98",
-    "agent-communication/inbox-and-recovery": "7cf2c89fd81a021e589bf2651dd79e5618c9953c4944a31de29c8079e9e0c242",
-    "agent-communication/message-routing": "c0c3e5fb7a126c1f8c19c483bb79771ca9be310a8e67b8b2b23690716adf8b7e",
-    "agent-communication/protocol-extension": "90fb1fedef9dc16c40469d4efb50d1013ea0a0b88c3e76d19453007a5854a4de",
-    "agent-communication/regression-acceptance": "7ab34145f7696ccf591a2324f820c519d8e9cf784f57a27de0bce18fa2d93b71",
-    "delivery-orchestration/branch-publication": "32eae51942997e82dc32e4bbe1fffa0287a07a9a893d1883fe660e8ad5d318c5",
-    "delivery-orchestration/capability-registry": "86722d259fc2fc7b9adb6aba5e468d5c0d0db00e7007cc095a5fdc95fd1c3e5a",
-    "delivery-orchestration/delivery-acceptance": "1f9f47842225235a83299da149b99705b85f87ffec52d91d0c452899f1fda9e8",
-    "delivery-orchestration/delivery-receipt": "b1a8b83c42199a0c9fd243046bd1140961b15eb38137d977b577e182409728ce",
-    "delivery-orchestration/github-handoff": "bbd5bb1c0fc6f57a9e4f42c4cafa2d6d2bf34a880a35db67f6f4dad0cc848c8e",
-    "delivery-orchestration/global-policy": "8ca852f3088494b97e6ba23fcdbd7a9a1f868380084eba262e3e5d57cf66cd2a",
-    "delivery-orchestration/review-protocol": "5342f48a759c16c9549116358a83ac4175432e63735216fe92d5ff40271dfaf1",
-    "workflow-automation/agent-budget": "efc09df8fa515e9cfadde62d004baeba6c60a7df29189c13262f1b4f3251c72e",
-    "workflow-automation/automation-acceptance": "e14b0d8528f979fc9b155e95f31d15855a6707ece3a23ddf75664c6b5f00bf91",
-    "workflow-automation/context-builder": "607ce6dea599330a410541aad7f8934ef3f88995b5fb4894aee2ec012fdc6de6",
-    "workflow-automation/dependency-scheduler": "0388dfbd8d209d7ed7a61bba92860603219d636f39362c0b7f36fea7fb0077df",
-    "workflow-automation/lifecycle-automation": "61ea852ef3f941c7bb0ac2e131eb0277dd48fea5dfad5f55b5836eb0537a747d",
-    "workflow-automation/state-aggregation": "163c841caf043e4c3c86236a4a4788d41b3338e32e22aa18cc62aca422ea6288",
-    "workflow-efficiency/model-policy": "77d2ff366176cc8d5eec2f662362fd044f59ca692d3d01f704d82856552c288e",
-    "workflow-efficiency/verification-efficiency": "d446355d8e60be3f8b8d06ff124d4e2af4159a2748a6b56dc88ea22180c26d9d",
-    "workflow-efficiency/verification-policy": "8d7634493af70fdf610c5f4ad298fd27fc94efcb185ce2889261d081ce7cf875"
+    "agent-communication/identity-registry": "7da26f29b75d8dcf12b7164b440539b1e3036478c5f82d760d2c379d7027fec8",
+    "agent-communication/inbox-and-recovery": "b475c4e767be01dc36438759c39f283d4aa9642e227d057eb345ec1f38ca795b",
+    "agent-communication/message-routing": "6e9ed47b37293492e615ed954c2311e9202124fd36fa5556d74657792b05d7ba",
+    "agent-communication/protocol-extension": "cafa539ca515fdba827eb014ccc9dcab127440ee4fa733a0733a921cebeec683",
+    "agent-communication/regression-acceptance": "a93e7c7bb1f1e0a2425eff24e4650dd82e0adad9415867b98dd0c8ed877f3c22",
+    "delivery-orchestration/branch-publication": "121c25ad7edd9ad0c275dc7fc91837fd96039a2335ba84396ffb288d720d6e27",
+    "delivery-orchestration/capability-registry": "ba54465fc05a8e122ff5e3b13133d58d954bb332fe248bb454f305478417fbfa",
+    "delivery-orchestration/delivery-acceptance": "ad00fa37c3bda8d16080e8f5c42265a73b3b626d813a7f80e4fefc87861e08e3",
+    "delivery-orchestration/delivery-receipt": "e115bb6862e664ad23f01711ff5cf2e59da97f977007b523f86dfc79d8278cb4",
+    "delivery-orchestration/github-handoff": "af161b3cd10d2d335a2fe5ec57bb333ec64bc560f7a55bc7b66c7f6fffcc9540",
+    "delivery-orchestration/global-policy": "8a727613523c5ba96360bd2531c04167692490ce209bb9f0b0d84305ad97faa6",
+    "delivery-orchestration/review-protocol": "5c89c383e74dc6be7489f6537123ca627e35227e5f1e81c7d9ab71b492ea63aa",
+    "workflow-automation/agent-budget": "ca8f572aed4f745086d0fa8b9acd2d658bae9d665cc6a4cf3bc966be8d0bf75e",
+    "workflow-automation/automation-acceptance": "210a7e95f0f1ef9a423b658a862d3cea3f7f44d87f88529efdcfdb280a95e87a",
+    "workflow-automation/context-builder": "bf0e0ebcfb3b60a10b56be8613b66dfb4bd44138061a0e64d4a3f79b2d2b3532",
+    "workflow-automation/dependency-scheduler": "048ebcf9a18a0d7a9fd53704cbea0513f015033d2f26fc6e5ff61604c05f1c11",
+    "workflow-automation/lifecycle-automation": "cbd4d12b9f33f24764ba8b321147c0f325522ab2360068aff8db9534a295ed6a",
+    "workflow-automation/state-aggregation": "8ee21b1efc7a2415a9a7ad55564042bb251f29c9c57ec45d1a20ac9d88f421ba",
+    "workflow-efficiency/model-policy": "924680a088ede8009fe7e762bbc6a6a408ace3b16ea358411be7e91328d27aba",
+    "workflow-efficiency/verification-efficiency": "3bb8751fa47158a5ca37ffd5be9d1cc5f266708fd2414a6fbbc1218636778b75",
+    "workflow-efficiency/verification-policy": "0bd74f5351f4b8fbd8777083be0b94f8ae1841eb7ddef9c05f548369ba5ce24f"
   }
 }

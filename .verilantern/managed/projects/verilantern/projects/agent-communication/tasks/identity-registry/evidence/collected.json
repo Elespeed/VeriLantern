@@ -2,34 +2,18 @@
   "schema_version": 1,
   "project_id": "agent-communication",
   "task_id": "identity-registry",
-  "collected_at": "2026-12-15T15:30:35.179634+00:00",
+  "collected_at": "2026-12-16T05:51:17.170367+00:00",
   "git": {
-    "head_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
-    "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
-    "candidate_tree": "606a1f9ba59d1b768603ea1900addd1368434b2b",
-    "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+    "head_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+    "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+    "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+    "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
     "branch": "gemini/agent-communication-pilot",
-    "clean": false,
+    "clean": true,
     "source_clean": true,
-    "dirty_paths": [
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-r2-replay.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json"
-    ],
+    "dirty_paths": [],
     "dirty_source_paths": [],
-    "dirty_delivery_paths": [
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/codex-r2-replay.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/pytest.txt",
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json"
-    ],
+    "dirty_delivery_paths": [],
     "status_ok": true
   },
   "tests": {
@@ -37,16 +21,16 @@
     "evidence_mode": "current_executed",
     "verified_execution": true,
     "trust_boundary": "local_engine_controlled_process",
-    "run_id": "20261215T151212-c350399550",
+    "run_id": "20261216T034714-da0d935dfa",
     "runner_kind": "pytest",
     "tier": "L3_full",
     "exit_code": 0,
     "source": "junit.xml",
-    "junit_sha256": "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef",
+    "junit_sha256": "e6b913d4c83f20e2c3965d538a4a7a9efd1e9519b2f7c541e3a76663ff293a1a",
     "stale_for_candidate_commit": false,
-    "command": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe -B -m pytest -q -p no:cacheprovider -rs --junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261215T151212-c350399550\\junit.xml -- tests",
-    "total": 452,
-    "passed": 432,
+    "command": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe -B -m pytest -q -p no:cacheprovider -rs --junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261216T034714-da0d935dfa\\junit.xml -- tests",
+    "total": 453,
+    "passed": 433,
     "failed": 0,
     "errors": 0,
     "skipped": 20,
@@ -59,8 +43,8 @@
       "details": {
         "tests/unit/test_agent_communication.py": {
           "module_prefix": "tests.unit.test_agent_communication",
-          "total": 26,
-          "passed": 26,
+          "total": 28,
+          "passed": 28,
           "failed": 0,
           "errors": 0,
           "skipped": 0,
@@ -71,15 +55,15 @@
     },
     "execution_receipts": [
       {
-        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T151212-c350399550/receipt.json",
-        "sha256": "e166ec98a7b63ac7348c168830e02dd68b21b2c39073b8f9e7008ee8567885a6",
-        "run_id": "20261215T151212-c350399550",
+        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T034714-da0d935dfa/receipt.json",
+        "sha256": "2bc6edae9e34e18697e69c0c7a68e10c4aa18eb00c01beff114a6ba2a2d55730",
+        "run_id": "20261216T034714-da0d935dfa",
         "runner_kind": "pytest",
         "isolated_snapshot": true,
         "tier": "L3_full",
         "evidence_mode": "current_executed",
-        "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
-        "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+        "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
         "exit_code": 0,
         "timed_out": false,
         "passed": true,
@@ -95,7 +79,7 @@
           "-p",
           "no:cacheprovider",
           "-rs",
-          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261215T151212-c350399550\\junit.xml",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\agent-communication\\tasks\\regression-acceptance\\evidence\\runs\\20261216T034714-da0d935dfa\\junit.xml",
           "--",
           "tests"
         ],
@@ -113,9 +97,9 @@
         },
         "tests": {
           "source": "junit.xml",
-          "junit_sha256": "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef",
-          "total": 452,
-          "passed": 432,
+          "junit_sha256": "e6b913d4c83f20e2c3965d538a4a7a9efd1e9519b2f7c541e3a76663ff293a1a",
+          "total": 453,
+          "passed": 433,
           "failed": 0,
           "errors": 0,
           "skipped": 20,
@@ -204,20 +188,20 @@
           "all_passed": true
         },
         "artifacts": {
-          "log": "21ed7f07e1a47ec17a3b760b5208e7c47cb8a1f0c7dc805ce8bd9f7920c20e2c",
-          "junit": "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef"
+          "log": "cb96f72307c2e5b18aa221087dd250a8a1393cdf5414a8408eff63730b99cb73",
+          "junit": "e6b913d4c83f20e2c3965d538a4a7a9efd1e9519b2f7c541e3a76663ff293a1a"
         }
       },
       {
-        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/receipt.json",
-        "sha256": "95c25eb13bf08c4d318dae2e2ba6fa8a85c489621ffb26055ed5d4739d55fdf2",
-        "run_id": "20261215T152737-37a94bfa97",
+        "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/receipt.json",
+        "sha256": "fbe90958f6e2afb791f258037910727058bfe2f8b35c7fdd29082f0347f67d0f",
+        "run_id": "20261216T035958-d9fd490fe8",
         "runner_kind": "pytest",
         "isolated_snapshot": true,
         "tier": "L3_full",
         "evidence_mode": "current_executed",
-        "candidate_commit": "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
-        "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+        "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
         "exit_code": 0,
         "timed_out": false,
         "passed": true,
@@ -233,7 +217,7 @@
           "-p",
           "no:cacheprovider",
           "-rs",
-          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261215T152737-37a94bfa97/junit.xml",
+          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/junit.xml",
           "--",
           "tests"
         ],
@@ -251,9 +235,9 @@
         },
         "tests": {
           "source": "junit.xml",
-          "junit_sha256": "e29d51dcfd1bc7da9d5a10f5facca2a8614630c77c51da819cd3b5fd96f96eab",
-          "total": 452,
-          "passed": 447,
+          "junit_sha256": "341922c413f0153936b0a368f7bf6d57a1990efebbcbec8609929f372592c366",
+          "total": 453,
+          "passed": 448,
           "failed": 0,
           "errors": 0,
           "skipped": 5,
@@ -282,22 +266,48 @@
           "all_passed": true
         },
         "artifacts": {
-          "log": "64f04cff05ed27c2b8fc91b136c57b43643d5af3d6d5c44ac631b89c6d783eea",
-          "junit": "e29d51dcfd1bc7da9d5a10f5facca2a8614630c77c51da819cd3b5fd96f96eab"
+          "log": "b3ca27855251c436f6fb05aa4d39f1f5c5927d0554e9c175be96a9ceb874521d",
+          "junit": "341922c413f0153936b0a368f7bf6d57a1990efebbcbec8609929f372592c366"
         }
       }
     ]
   },
-  "files": [],
+  "files": [
+    {
+      "path": "evidence/collected.json",
+      "exists": true,
+      "bytes": 14481,
+      "sha256": "6a9ef017127a042cca1507dce5a2beb8629c12238f3739a2fa183c6bdc52bd60"
+    },
+    {
+      "path": "evidence/review.json",
+      "exists": true,
+      "bytes": 2157,
+      "sha256": "2b101dad06af241b57633a42d2bcf115cdcba7ad9dd4f7a7145bee49550cacb1"
+    },
+    {
+      "path": "evidence/review-history.jsonl",
+      "exists": true,
+      "bytes": 1851,
+      "sha256": "c1ae6fcaf897cc95f4a616f17abf324036f86b29bdfe8d7188b43c7e05576516"
+    },
+    {
+      "path": "evidence/issue-5-review-7741071753.md",
+      "exists": true,
+      "bytes": 2974,
+      "sha256": "49e6206be05332fb9d6daced2f682478983f9eb80b5aa32c58f4e7fba97ce88f"
+    }
+  ],
   "scoped_source_sha256": {
     ".verilantern/agents.yaml": "220b3cf3448d694ab9a0d87f1b7397d24be50c9f2997f9c813db9d5324b5d92e",
     "src/verilantern/cli.py": "c5c1a5c9a62cadd48f9cc00d802c65b4e0b48ef88030af66f412cf81b3e9d688",
     "src/verilantern/core/agent_identity.py": "7d64d0060f72ca312756304d261585f480783a510cfb2b8265821cb8c290bab8",
     "src/verilantern/core/storage.py": "553a3559f277de54628d54e977f54c13d236bac01f8a062dd9dbbbd6fe036e02",
-    "tests/unit/test_agent_communication.py": "7fce22b531ca3a1b47a91f5d2e3de716452d539919cbfa3e1a412b06805f297a"
+    "tests/unit/test_agent_communication.py": "a80f15490a771a182011894e36badfee2c50e7cacf95179c38561357e54bd781"
   },
   "junit_snapshot_history": {
     "fcfae8bc9bd9d96882c49ddac87c34f23ba0143c85b07c442f961ba8706cae6f": "1c96cb63d21ecd122fb7c06101e229eeaedfd350ba33df49a2a5e516b42bf5b0",
-    "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa"
+    "3f85263be1e1746ff670a8029633e794d065b4896ba7ab07146a81e0e6cee7ef": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+    "e6b913d4c83f20e2c3965d538a4a7a9efd1e9519b2f7c541e3a76663ff293a1a": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4"
   }
 }

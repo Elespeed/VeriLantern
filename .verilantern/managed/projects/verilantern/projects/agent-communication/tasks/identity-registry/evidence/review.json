@@ -10,35 +10,48 @@
   "resolved_findings": [],
   "open_blocking_count": 0,
   "limitations": [
-    "审核人远程复核源码和已提交证据，未独立重跑测试或访问本地运行账本。保留 Windows 20 项、WSL 5 项跳过。",
     "IR-01 非阻断：doctor 应报告注册表路径异常，即使加载结果 present=false。"
   ],
   "evidence_sha256": {
-    "evidence/collected.json": "6a9ef017127a042cca1507dce5a2beb8629c12238f3739a2fa183c6bdc52bd60",
-    "evidence/issue-5-review-7741071753.md": "49e6206be05332fb9d6daced2f682478983f9eb80b5aa32c58f4e7fba97ce88f"
+    "evidence/collected.json": "b552eae9adbe7d285d321421af0313b65f5684b387ceebbf8c487804c1514661",
+    "evidence/issue-5-review-7759506213.md": "006829de16deedb5cf9d68192b34e7023a471112ece663ff9c37591174622a70"
   },
-  "summary": "转录独立审核 https://github.com/Elespeed/VeriLantern/issues/5#issuecomment-7741071753。候选 e53d24da879fb6bb1ce348e27922407841dd0671，冻结源码 e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d。design、implementation、verification 与 review 通过，仅限 identity-registry。",
+  "summary": "转录 Issue #5 独立审核 7759506213 的身份注册任务结论。",
   "git": {
-    "head_commit": "e53d24da879fb6bb1ce348e27922407841dd0671",
-    "candidate_commit": "e53d24da879fb6bb1ce348e27922407841dd0671",
-    "candidate_tree": "854660dfba9f24a7142a01c5b316e5f2e5ec0496",
-    "source_snapshot_sha256": "3f5935b0a202901c2008f8f6488c6e9e19010c0e7610221236b029ddff0470fa",
+    "head_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+    "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+    "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+    "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
     "branch": "gemini/agent-communication-pilot",
     "clean": false,
     "source_clean": true,
     "dirty_paths": [
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-closeout-prompt.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-directed-checks.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-review-7759506213.md"
     ],
     "dirty_source_paths": [],
     "dirty_delivery_paths": [
-      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/issue-5-review-7759506213.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-closeout-prompt.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-directed-checks.md",
+      ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-review-7759506213.md"
     ],
     "status_ok": true
   },
-  "recorded_at": "2026-12-15T16:09:40.215410+00:00",
+  "recorded_at": "2026-12-16T05:52:15.396787+00:00",
   "authoritative_source": "evidence/review-history.jsonl",
   "history_status": "complete",
-  "event_count": 1,
-  "latest_event_id": "vl-agent-communication-r2-identity-review-20261215",
-  "review_round": 1
+  "event_count": 2,
+  "latest_event_id": "vl-issue5-r3-7759506213-identity-registry",
+  "review_round": 2
 }

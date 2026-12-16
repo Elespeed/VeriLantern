@@ -11,21 +11,19 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "d731607148b110978dd6144dabe91cbc49255f35131ad0d77be810703e549651",
+  "source_fingerprint": "21294f4196361447d44d6c6cc41af3044a7bfce5ec7369b3aef5d3bcb9d10552",
   "summary": {
     "total_tasks": 39,
     "direct_tasks": 0,
     "descendant_projects": 6,
     "execution_counts": {
-      "completed": 29,
-      "draft": 3,
-      "pending_acceptance": 7
+      "completed": 33,
+      "pending_acceptance": 6
     },
     "acceptance_counts": {
-      "pass": 19,
-      "pending": 7,
-      "recorded_completed": 10,
-      "unknown": 3
+      "pass": 23,
+      "pending": 6,
+      "recorded_completed": 10
     },
     "integration_counts": {
       "merged": 1,
@@ -37,8 +35,8 @@
     },
     "nodes": {
       "total": 143,
-      "completed": 86,
-      "pending": 57,
+      "completed": 99,
+      "pending": 44,
       "running": 0,
       "blocked": 0,
       "stale": 0,
@@ -105,14 +103,50 @@
           "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
           "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
           "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7759506213.md",
           "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "inbox-and-recovery",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "message-routing",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/issue-5-review-7759506213.md"
         ]
       },
       {
         "project": "agent-communication",
         "task": "protocol-extension",
         "paths": [
-          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json"
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "regression-acceptance",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-fresh-session.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-directed-checks.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review-history.jsonl"
         ]
       },
       {
@@ -425,18 +459,14 @@
     "children": {
       "agent-communication": {
         "title": "Agent Communication — 逻辑身份、定向消息路由与跨会话恢复",
-        "status": "pending_acceptance",
+        "status": "completed",
         "healthy": true,
         "total_tasks": 5,
         "execution_counts": {
-          "completed": 1,
-          "draft": 3,
-          "pending_acceptance": 1
+          "completed": 5
         },
         "acceptance_counts": {
-          "pass": 1,
-          "pending": 1,
-          "unknown": 3
+          "pass": 5
         },
         "integration_counts": {
           "unknown": 5
@@ -446,8 +476,8 @@
         },
         "nodes": {
           "total": 20,
-          "completed": 7,
-          "pending": 13,
+          "completed": 20,
+          "pending": 0,
           "running": 0,
           "blocked": 0,
           "stale": 0,
