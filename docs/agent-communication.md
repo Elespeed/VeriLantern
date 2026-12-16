@@ -49,7 +49,7 @@ agents:
 | --- | --- | --- |
 | `schema_version` | 必填（`2`） | 严格整数 `2`；未知版本安全阻断并报告 |
 | `message_type` | 必填 | `TASK`、`DELIVERY`、`REVIEW`、`CHANGE_REQUEST`、`QUESTION`、`DECISION` |
-| `message_id` | 必填 | 当前 Issue 内唯一非空标识；重复或冲突 ID 安全阻断 |
+| `message_id` | 必填 | 当前 Issue 内唯一非空标识；重复与冲突按下述规则处理 |
 | `sender` | 必填 | 发送方逻辑 ID，须在 `.verilantern/agents.yaml` 中注册 |
 | `recipient` | 必填 | 接收方逻辑 ID，须在 `.verilantern/agents.yaml` 中注册 |
 | `role` | 必填 | 发送方本次发言角色，须属于 `sender` 已注册的 `roles` 集合 |
@@ -57,7 +57,7 @@ agents:
 | `task_id` | 可选 | 可选托管任务 ID |
 | `status` | 必填 | 受各消息类型允许状态集合约束（见下表） |
 | `reply_required` | 必填 | 严格布尔值（`true` / `false`） |
-| `delivery_id` | `DELIVERY` 必填 | 交付唯一标识 |
+| `delivery_id` | `DELIVERY` 及直接回复交付的 `REVIEW`/`CHANGE_REQUEST` 必填 | 交付唯一标识 |
 | `candidate_commit` | `DELIVERY`/`REVIEW`/`CHANGE_REQUEST` 必填；`TASK`/`QUESTION`/`DECISION` 可选 | 完整 40/64 位十六进制 SHA；初始 `TASK` 可为 `null` 或省略，不得伪造 |
 | `frozen_source_commit` | 可选 | 完整 40/64 位冻结源码 SHA |
 | `branch` | `DELIVERY`/`REVIEW`/`CHANGE_REQUEST` 必填；其余可选 | 候选分支名 |
@@ -77,11 +77,15 @@ agents:
 #### `reply_to` 与关联校验
 - 必须严格指向时间/序号早于本消息的 `"issue_body"` 或真实评论 ID，拒绝自引用、前向引用与不存在引用。
 - 跨项目（`project_id` 不一致）或跨任务（`task_id` 冲突）引用将被阻断。
+- 在作者可信且通过单条消息校验的 v2 消息中，同一 `message_id` 的等价重发以最早通过关联校验的一条为准，后续重复项被阻断。等价要求规范化的完整 YAML 头及其余 Markdown 内容一致。若该组内容冲突，则整组消息及引用这些消息的关联均被阻断。
+- `cancels`、`supersedes` 和通过 `reply_to` 发出的撤销或替代须指向更早的有效 v2 消息，精确匹配 `project_id` 和 `task_id`（双方都省略任务 ID 也视为匹配）。原发送方须沿用原接收方。已注册的 `owner` 可用发给目标消息任一方的 `DECISION` 声明撤销或替代。
 - v2 消息回复 v2 消息时，要求身份匹配以下之一：
   1. 双向回复：`(sender, recipient) == (target.recipient, target.sender)`；
   2. 同对追更/撤销/替代：`(sender, recipient) == (target.sender, target.recipient)`；
   3. 所有者裁决：`message_type == DECISION` 且 `role == owner` 且 `recipient` 为目标消息双方之一。
   4. 已确认转交的交付：`DELIVERY` 带当前有效的 `reassignment_id`，发送方为转交后的执行者，接收方为原 TASK 发起者；`reply_to` 仍指向原 TASK，项目、任务和候选约束均须匹配。
+- `REVIEW` 或 `CHANGE_REQUEST` 直接回复 `DELIVERY` 时，须由该交付的接收方以 `reviewer` 角色发给交付发送方，并精确匹配交付的 `project_id`、`task_id`、`delivery_id`、`branch` 和 `candidate_commit`。
+- 执行者可回复改动请求，提交绑定新 `candidate_commit` 的修正交付。绑定候选的消息须经 Git 核验其提交属于声明分支，才能通过关联影响其他消息的路由状态。历史审核仍绑定其原交付及候选，领取当前候选时仍须核验分支当前指向与候选精确一致。
 - 禁止在 v2 消息头中出现权限类越权字段（如 `execution`、`branch_publication`、`issue_delivery`、`main_integration`、`force_push`、`authorized` 等）及未知字段。
 
 ## 4. 定向消息路由与状态转换
@@ -93,9 +97,9 @@ agents:
 3. `self_sent_context`：`sender == active_agent` -> 仅作为上下文，**绝不作为给自己的新指令**。
 4. `other_recipient`：有效责任人与 `active_agent` 不同 -> 仅作线程上下文。经本地确认转出的历史责任人看到 `reassigned`；消息仍展示原始 `recipient`，另附 `effective_recipient`。
 5. `cancelled`：消息本身状态为 `cancelled`/`withdrawn`，或被更晚的有效消息（`cancels == message_id` 或发送方/owner 的 `reply_to` 撤销消息）撤销。
-6. `superseded`：消息本身状态为 `superseded`，或被更晚的有效消息（`supersedes == message_id`、同范围更新候选的同类型 `DELIVERY`/`CHANGE_REQUEST` 或显式 `status: superseded` 回复）替代。
+6. `superseded`：消息本身状态为 `superseded`，或被更晚的有效消息经 `supersedes` 或显式 `status: superseded` 回复替代。较晚的有效交付也可替代旧交付，但须使用不同的 `candidate_commit`，匹配项目、任务、分支及双方身份方向，并通过回复链、共享的非空回复目标、显式 `supersedes` 或同一非空 `delivery_id` 关联。
 7. `expired`：消息本身状态为 `expired`，或显式声明了 `expires_at` 且当前 UTC 时间已到达/超过该时刻（无 `expires_at` 时永不凭时间猜测）。
-8. `stale_candidate`：消息绑定了 `candidate_commit`，但同范围存在更新的有效 `DELIVERY` 且指向不同 `candidate_commit`。
+8. `stale_candidate`：较晚的有效 `DELIVERY` 使用不同的 `candidate_commit`，与改动请求属于同一项目、任务和分支，双方身份方向相反，且交付的回复链经过该请求。候选更新后仍保留先前审核，审核结果只适用于原交付与候选。
 9. `completed`：本地交接事务状态为 `completed`，或消息本身为 `completed`/`closed`，或存在针对该消息的更晚有效 `DECISION`（`approved`/`closed`/`completed`/`accepted`）或 `REVIEW`（`approved`/`pass`）。
 10. `replied`：存在更晚的有效消息由 `active_agent` 发出且 `reply_to` 指向该消息。若本地事务尚未标记 `completed`，自动加入 `reconciled_messages` 提示优先核对/对账，避免重复工作或重复发送。
 11. `no_action_required`：`reply_required: false` 的纯告知类 `REVIEW`/`DECISION`/`QUESTION`。

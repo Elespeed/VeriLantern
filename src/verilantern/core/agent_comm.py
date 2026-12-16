@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -50,6 +51,7 @@ _FORBIDDEN_AUTHORITY_FIELDS = frozenset({
 })
 
 _CANCELLED_STATUSES = frozenset({"cancelled", "withdrawn"})
+_TERMINAL_RELATION_STATUSES = _CANCELLED_STATUSES | {"superseded"}
 _COMPLETED_DECISION_STATUSES = frozenset({"approved", "closed", "completed", "accepted"})
 _COMPLETED_REVIEW_STATUSES = frozenset({"approved", "pass"})
 
@@ -327,6 +329,21 @@ def _extract_protocol_message(
         ):
             errors.append("invalid_reassignment_delivery")
 
+        # 去除 YAML 排版差异，用完整内容比较重复 ID，避免脱敏或截断后误判为等价。
+        semantic_header = {
+            key: value.strip() if isinstance(value, str) else value
+            for key, value in doc.items() if value is not None
+        }
+        parsed_expiry = _parse_iso_utc(expires_at) if expires_at else None
+        if parsed_expiry is not None:
+            semantic_header["expires_at"] = parsed_expiry.isoformat()
+        semantic_body = "\n".join(
+            part for part in (body[:match.start()].strip(), after_yaml) if part
+        ).replace("\r\n", "\n")
+        semantic_fingerprint = hashlib.sha256(
+            json.dumps([semantic_header, semantic_body], sort_keys=True).encode("utf-8")
+        ).hexdigest()
+
         return {
             "comment_id": comment_id,
             "is_body": is_body,
@@ -335,6 +352,7 @@ def _extract_protocol_message(
             "schema_version": 2,
             "directed": True,
             "source_fingerprint": hashlib.sha256(body.encode("utf-8")).hexdigest(),
+            "semantic_fingerprint": semantic_fingerprint,
             "message_type": mtype_clean,
             "message_id": message_id,
             "delivery_id": delivery_id,
@@ -399,121 +417,149 @@ def _reassigned_delivery_errors(msg: dict, task: dict, tx: dict) -> list[str]:
     return errors
 
 
+def _message_endpoints(msg: dict) -> tuple[str | None, str | None]:
+    return msg.get("sender"), msg.get("recipient")
+
+
+def _owner_decision_for(msg: dict, target: dict) -> bool:
+    return (
+        msg.get("message_type") == "DECISION"
+        and msg.get("role") == "owner"
+        and msg.get("recipient") in _message_endpoints(target)
+    )
+
+
+def _terminal_relation_errors(msg: dict, target: dict | None, field: str, reference) -> list[str]:
+    """撤销与替代要求可信的同范围原发信者或显式所有者裁决。"""
+    if target is None or target.get("schema_version") != 2 or target.get("validation_errors"):
+        return [f"invalid_{field}_reference:{reference}"]
+    errors = []
+    for scope in ("project", "task"):
+        key = f"{scope}_id"
+        if msg.get(key) != target.get(key):
+            errors.append(f"{field}_{scope}_mismatch:{reference}")
+    if _message_endpoints(msg) != _message_endpoints(target) and not _owner_decision_for(msg, target):
+        errors.append(f"{field}_identity_mismatch:{reference}")
+    return errors
+
+
+def _reply_relation_errors(
+    msg: dict, target: dict | None, target_tx: dict, *, untrusted_target: bool,
+) -> list[str]:
+    reply_to = msg["reply_to"]
+    directed = msg.get("schema_version") == 2
+    transferred_delivery = bool(target_tx.get("reassignments")) and msg.get("message_type") == "DELIVERY"
+    errors = []
+    if directed and (untrusted_target or (target and target.get("validation_errors"))):
+        errors.append(f"invalid_reply_to_target:{reply_to}")
+    if (directed and target and target.get("schema_version") == 2
+            and msg.get("message_id") == target.get("message_id")):
+        errors.append(f"invalid_reply_to_reference:{reply_to}")
+    if directed and msg.get("status") in _TERMINAL_RELATION_STATUSES:
+        errors.extend(_terminal_relation_errors(msg, target, "terminal_reply", reply_to))
+    if target is None:
+        if transferred_delivery:
+            errors.append("reassignment_task_binding_mismatch")
+        return errors
+
+    for scope in ("project", "task"):
+        key = f"{scope}_id"
+        actual, expected = msg.get(key), target.get(key)
+        if actual and expected and actual != expected:
+            errors.append(f"reply_to_{scope}_mismatch:target={expected},actual={actual}")
+
+    if transferred_delivery:
+        errors.extend(_reassigned_delivery_errors(msg, target, target_tx))
+    elif directed and target.get("schema_version") == 2:
+        endpoints = _message_endpoints(msg)
+        origin = _message_endpoints(target)
+        if endpoints not in (origin, origin[::-1]) and not _owner_decision_for(msg, target):
+            errors.append(
+                f"reply_to_identity_mismatch:msg={endpoints[0]}->{endpoints[1]},"
+                f"target={origin[0]}->{origin[1]}"
+            )
+        if target.get("message_type") == "DELIVERY" and msg.get("message_type") in {"REVIEW", "CHANGE_REQUEST"}:
+            prefix = "reassignment_review" if target.get("reassignment_id") else "delivery_review"
+            if endpoints != origin[::-1] or msg.get("role") != "reviewer":
+                errors.append(f"{prefix}_identity_mismatch")
+            if any(msg.get(key) != target.get(key) for key in (
+                "project_id", "task_id", "candidate_commit", "branch", "delivery_id",
+            )):
+                errors.append(f"{prefix}_candidate_or_scope_mismatch")
+    return errors
+
+
 def _validate_message_graph(
     trusted_messages: list[dict], sorted_comments: list[dict], transactions: dict | None = None,
+    *, untrusted_comment_ids: set[str] | None = None,
 ) -> None:
-    """对可信消息序列执行跨消息关联校验：唯一 message_id、reply_to、supersedes 与 cancels。"""
-    seen_message_ids: dict[str, dict] = {}
-    by_comment_id: dict[str, dict] = {}
+    """筛选关系成立的消息，再阻断 ID 冲突并向后传播无效关系。"""
     tx_map = transactions or {}
-    # 全部已出现的评论 ID（含无协议块的普通评论），用于合法 reply_to 存在性与先后顺序判定
-    all_comment_keys: list[tuple[tuple[int, str, int], str]] = [((0, "", 0), "issue_body")]
-    for item in sorted_comments:
-        cid = item.get("id")
-        if cid is not None:
-            all_comment_keys.append(((1, *handoff._comment_sort_key(item)), str(cid)))
-
-    for msg in trusted_messages:
+    untrusted_comment_ids = untrusted_comment_ids or set()
+    comment_order = {"issue_body": (0, "", 0)}
+    comment_order.update({
+        str(item["id"]): (1, *handoff._comment_sort_key(item))
+        for item in sorted_comments if item.get("id") is not None
+    })
+    ordered = sorted(trusted_messages, key=_msg_order_key)
+    for msg in ordered:
         errors = msg.setdefault("validation_errors", [])
-        cid_str = str(msg["comment_id"])
-        mkey = _msg_order_key(msg)
-        own_tx = tx_map.get(cid_str, {})
+        own_tx = tx_map.get(str(msg["comment_id"]), {})
         if own_tx.get("reassignments") and (
             msg.get("message_type") != "TASK" or own_tx["task_binding"] != _task_binding(msg)
         ):
             errors.append("reassignment_task_binding_mismatch")
-
-        # 1. message_id 唯一性与冲突检测
-        mid = msg.get("message_id")
-        if mid is not None:
-            if mid in seen_message_ids:
-                prev = seen_message_ids[mid]
-                same_core = (
-                    prev.get("message_type") == msg.get("message_type")
-                    and prev.get("sender") == msg.get("sender")
-                    and prev.get("recipient") == msg.get("recipient")
-                    and prev.get("project_id") == msg.get("project_id")
-                )
-                errors.append(f"duplicate_message_id:{mid}")
-                if not same_core:
-                    errors.append(f"conflicting_message_id:{mid}")
-            else:
-                seen_message_ids[mid] = msg
-
-        # 2. reply_to 先后顺序、跨任务与身份一致性校验
-        reply_to = msg.get("reply_to")
-        target_tx = tx_map.get(str(reply_to), {})
-        transferred_reply = bool(target_tx.get("reassignments")) and msg.get("message_type") == "DELIVERY"
-        if msg.get("reassignment_id") and not transferred_reply:
+        if (msg.get("reassignment_id")
+                and not tx_map.get(str(msg.get("reply_to")), {}).get("reassignments")):
             errors.append("reassignment_not_locally_confirmed")
-        if reply_to is not None and not msg.get("invalid_reply_to"):
-            target_cid = str(reply_to)
-            earlier_ids = {
-                eid for ekey, eid in all_comment_keys
-                if ekey < mkey and eid != cid_str
-            }
-            if target_cid not in earlier_ids:
-                errors.append(f"invalid_reply_to_reference:{reply_to}")
-            else:
-                target_msg = by_comment_id.get(target_cid)
-                if transferred_reply and target_msg is None:
-                    errors.append("reassignment_task_binding_mismatch")
-                if target_msg is not None:
-                    if (msg.get("project_id") and target_msg.get("project_id")
-                            and msg["project_id"] != target_msg["project_id"]):
-                        errors.append(
-                            f"reply_to_project_mismatch:target={target_msg['project_id']},actual={msg['project_id']}"
-                        )
-                    if (msg.get("task_id") and target_msg.get("task_id")
-                            and msg["task_id"] != target_msg["task_id"]):
-                        errors.append(
-                            f"reply_to_task_mismatch:target={target_msg['task_id']},actual={msg['task_id']}"
-                        )
-                    if transferred_reply:
-                        errors.extend(_reassigned_delivery_errors(msg, target_msg, target_tx))
-                    elif msg.get("schema_version") == 2 and target_msg.get("schema_version") == 2:
-                        m_pair = (msg.get("sender"), msg.get("recipient"))
-                        t_pair = (target_msg.get("sender"), target_msg.get("recipient"))
-                        t_rev = (target_msg.get("recipient"), target_msg.get("sender"))
-                        owner_decision = (
-                            msg.get("message_type") == "DECISION"
-                            and msg.get("role") == "owner"
-                            and msg.get("recipient") in {target_msg.get("sender"), target_msg.get("recipient")}
-                        )
-                        if m_pair != t_rev and m_pair != t_pair and not owner_decision:
-                            errors.append(
-                                f"reply_to_identity_mismatch:msg={msg.get('sender')}->{msg.get('recipient')},"
-                                f"target={target_msg.get('sender')}->{target_msg.get('recipient')}"
-                            )
-                    if target_msg.get("reassignment_id") and msg.get("message_type") in {"REVIEW", "CHANGE_REQUEST"}:
-                        if target_msg.get("validation_errors"):
-                            errors.append("unverified_reassignment_delivery_reference")
-                        if (msg.get("sender"), msg.get("recipient"), msg.get("role")) != (
-                            target_msg.get("recipient"), target_msg.get("sender"), "reviewer",
-                        ):
-                            errors.append("reassignment_review_identity_mismatch")
-                        if any(msg.get(key) != target_msg.get(key) for key in (
-                            "project_id", "task_id", "candidate_commit", "branch",
-                        )) or msg.get("delivery_id") not in (None, target_msg.get("delivery_id")):
-                            errors.append("reassignment_review_candidate_or_scope_mismatch")
-
-        # 3. supersedes / cancels 引用校验（必须指向更早的有效消息且同项目/同任务）
-        for rel_field in ("supersedes", "cancels"):
-            ref_mid = msg.get(rel_field)
-            if ref_mid is None:
+    def validate_relations(*, deduplicate: bool) -> dict[str, list[dict]]:
+        by_comment: dict[str, dict] = {}
+        by_message_id: dict[str, list[dict]] = {}
+        for msg in ordered:
+            cid = str(msg["comment_id"])
+            by_comment[cid] = msg
+            errors = msg["validation_errors"]
+            if errors:
                 continue
-            target_ref = seen_message_ids.get(ref_mid)
-            if target_ref is None or str(target_ref["comment_id"]) == cid_str:
-                errors.append(f"invalid_{rel_field}_reference:{ref_mid}")
-            else:
-                if (msg.get("project_id") and target_ref.get("project_id")
-                        and msg["project_id"] != target_ref["project_id"]):
-                    errors.append(f"{rel_field}_project_mismatch:{ref_mid}")
-                if (msg.get("task_id") and target_ref.get("task_id")
-                        and msg["task_id"] != target_ref["task_id"]):
-                    errors.append(f"{rel_field}_task_mismatch:{ref_mid}")
+            reply_to = msg.get("reply_to")
+            if reply_to is not None and not msg.get("invalid_reply_to"):
+                target_cid = str(reply_to)
+                target_order = comment_order.get(target_cid)
+                if target_order is None or target_cid == cid or target_order >= _msg_order_key(msg):
+                    errors.append(f"invalid_reply_to_reference:{reply_to}")
+                else:
+                    errors.extend(_reply_relation_errors(
+                        msg, by_comment.get(target_cid), tx_map.get(target_cid, {}),
+                        untrusted_target=target_cid in untrusted_comment_ids,
+                    ))
 
-        by_comment_id[cid_str] = msg
+            if msg.get("schema_version") != 2:
+                continue
+            mid = msg.get("message_id")
+            for field in ("supersedes", "cancels"):
+                reference = msg.get(field)
+                if reference is None:
+                    continue
+                targets = (by_message_id.get(reference) if reference != mid else None) or [None]
+                candidate_errors = [_terminal_relation_errors(msg, target, field, reference) for target in targets]
+                if all(candidate_errors):
+                    errors.extend(candidate_errors[0])
+
+            if mid and not errors:
+                members = by_message_id.setdefault(mid, [])
+                if deduplicate and members:
+                    errors.append(f"duplicate_message_id:{mid}")
+                else:
+                    members.append(msg)
+        return by_message_id
+
+    # 首次遍历仅判断关联是否可能成立。发生冲突后，所有指向冲突 ID 的关联都会失效。
+    groups = validate_relations(deduplicate=False)
+    for mid, members in groups.items():
+        if len({member["semantic_fingerprint"] for member in members}) > 1:
+            for member in members:
+                member["validation_errors"].append(f"conflicting_message_id:{mid}")
+    validate_relations(deduplicate=True)
 
 
 def _same_scope(a: dict, b: dict) -> bool:
@@ -536,10 +582,52 @@ def route_messages_for_agent(
     current_time = now or datetime.now(timezone.utc)
     tx_map = transactions or {}
 
+    def effective_candidate(message: dict) -> bool:
+        if message.get("candidate_effect_error"):
+            return False
+        expires_at = _parse_iso_utc(message["expires_at"]) if message.get("expires_at") else None
+        return expires_at is None or current_time < expires_at
+
     valid_v2 = [
         m for m in trusted_messages
-        if m.get("schema_version") == 2 and not m.get("validation_errors")
+        if m.get("schema_version") == 2 and not m.get("validation_errors") and effective_candidate(m)
     ]
+    by_comment = {str(m["comment_id"]): m for m in valid_v2}
+
+    def replies_through(message: dict, target: dict) -> bool:
+        previous = by_comment.get(str(message.get("reply_to")))
+        while previous is not None and _msg_order_key(previous) < _msg_order_key(message):
+            if previous is target:
+                return True
+            message = previous
+            previous = by_comment.get(str(message.get("reply_to")))
+        return False
+
+    def is_delivery_update(message: dict, delivery: dict) -> bool:
+        if (delivery.get("message_type") != "DELIVERY"
+                or delivery.get("status") in _CANCELLED_STATUSES | {"superseded"}
+                or not message.get("candidate_commit")
+                or message.get("candidate_commit") == delivery.get("candidate_commit")
+                or not delivery.get("candidate_commit")
+                or message.get("branch") != delivery.get("branch")
+                or message.get("project_id") != delivery.get("project_id")
+                or message.get("task_id") != delivery.get("task_id")):
+            return False
+        if message["message_type"] == "CHANGE_REQUEST":
+            return (
+                message.get("sender") == delivery.get("recipient")
+                and message.get("recipient") == delivery.get("sender")
+                and replies_through(delivery, message)
+            )
+        if (message["message_type"] != "DELIVERY" or message.get("sender") != delivery.get("sender")
+                or message.get("recipient") != delivery.get("recipient")):
+            return False
+        return (
+            replies_through(delivery, message)
+            or (message.get("reply_to") is not None and message.get("reply_to") == delivery.get("reply_to"))
+            or (message.get("message_id") is not None and delivery.get("supersedes") == message.get("message_id"))
+            or (message.get("delivery_id") is not None and message.get("delivery_id") == delivery.get("delivery_id"))
+        )
 
     routed: list[dict] = []
     actionable: list[dict] = []
@@ -570,6 +658,8 @@ def route_messages_for_agent(
             "status": msg.get("status"),
             **({"reassignment_candidate_error": msg["reassignment_candidate_error"]}
                if msg.get("reassignment_candidate_error") else {}),
+            **({"candidate_effect_error": msg["candidate_effect_error"]}
+               if msg.get("candidate_effect_error") else {}),
             "reply_required": msg.get("reply_required"),
             "created_at": msg.get("created_at"),
             "author": msg.get("author"),
@@ -630,7 +720,7 @@ def route_messages_for_agent(
             (
                 cand for cand in later_valid
                 if (
-                    cand.get("cancels") == msg.get("message_id")
+                    (msg.get("message_id") is not None and cand.get("cancels") == msg.get("message_id"))
                     or (
                         str(cand.get("reply_to")) == cid_str
                         and cand.get("status") in _CANCELLED_STATUSES
@@ -654,25 +744,12 @@ def route_messages_for_agent(
             (
                 cand for cand in later_valid
                 if (
-                    cand.get("supersedes") == msg.get("message_id")
+                    (msg.get("message_id") is not None and cand.get("supersedes") == msg.get("message_id"))
                     or (
                         str(cand.get("reply_to")) == cid_str
                         and cand.get("status") == "superseded"
                     )
-                    or (
-                        msg.get("message_type") in {"DELIVERY", "CHANGE_REQUEST"}
-                        and cand.get("message_type") == msg.get("message_type")
-                        and cand.get("sender") == msg.get("sender")
-                        and cand.get("recipient") == msg.get("recipient")
-                        and _same_scope(msg, cand)
-                        and (
-                            cand.get("candidate_commit") != msg.get("candidate_commit")
-                            or (
-                                cand.get("delivery_id") is not None
-                                and cand.get("delivery_id") != msg.get("delivery_id")
-                            )
-                        )
-                    )
+                    or (msg.get("message_type") == "DELIVERY" and is_delivery_update(msg, cand))
                 )
             ),
             None,
@@ -697,15 +774,12 @@ def route_messages_for_agent(
             _record(msg, "expired", reason, **assignment)
             continue
 
-        # 4. 绑定旧候选（存在更新的同范围有效 DELIVERY 且 candidate_commit 不同）
+        # 4. 只有同一协作链上明确关联的新交付才能替换整改消息的候选。
         if msg.get("candidate_commit") is not None:
             newer_delivery = next(
                 (
                     cand for cand in later_valid
-                    if cand.get("message_type") == "DELIVERY"
-                    and _same_scope(msg, cand)
-                    and cand.get("candidate_commit") is not None
-                    and cand.get("candidate_commit") != msg.get("candidate_commit")
+                    if is_delivery_update(msg, cand)
                 ),
                 None,
             )
@@ -726,8 +800,15 @@ def route_messages_for_agent(
                 cand for cand in later_valid
                 if str(cand.get("reply_to")) == cid_str
                 and (
-                    (cand.get("message_type") == "DECISION" and cand.get("status") in _COMPLETED_DECISION_STATUSES)
-                    or (not transfers and cand.get("message_type") == "REVIEW"
+                    (cand.get("message_type") == "DECISION" and cand.get("role") == "owner"
+                     and cand.get("project_id") == msg.get("project_id")
+                     and cand.get("task_id") == msg.get("task_id")
+                     and (cand.get("candidate_commit") is None
+                          or (cand.get("candidate_commit") == msg.get("candidate_commit")
+                              and cand.get("branch") == msg.get("branch")))
+                     and cand.get("status") in _COMPLETED_DECISION_STATUSES)
+                    or (not transfers and msg.get("message_type") == "DELIVERY"
+                        and not msg.get("candidate_effect_error") and cand.get("message_type") == "REVIEW"
                         and cand.get("status") in _COMPLETED_REVIEW_STATUSES)
                 )
             ),
@@ -738,7 +819,6 @@ def route_messages_for_agent(
                 str(cand["comment_id"]) for cand in later_valid
                 if cand.get("reassignment_id") == assignment["reassignment_id"]
                 and str(cand.get("reply_to")) == cid_str
-                and not cand.get("reassignment_candidate_error")
             }
             closer = next(
                 (cand for cand in later_valid
@@ -836,6 +916,39 @@ def route_messages_for_agent(
         "reconciled_messages": reconciled,
         "state_counts": state_counts,
     }
+
+
+def _verify_candidate_effects(repo_path: Path, messages: list[dict], *, simulated: bool) -> None:
+    """允许历史候选对其交付链生效，但要求提交可核验且仍属于声明分支。"""
+    branch_tips = {}
+    ancestry = {}
+    for message in messages:
+        commit = message.get("candidate_commit")
+        branch = message.get("branch")
+        if not commit or message.get("validation_errors") or message.get("schema_version") != 2:
+            continue
+        if not branch:
+            message["candidate_effect_error"] = "candidate_effect_missing_branch"
+            continue
+        if branch not in branch_tips:
+            if simulated:
+                rc, tip = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"refs/remotes/origin/{branch}^{{commit}}")
+                if rc != 0:
+                    rc, tip = lifecycle._git_run(repo_path, "rev-parse", "--verify", f"refs/heads/{branch}^{{commit}}")
+                branch_tips[branch] = tip if rc == 0 else None
+            else:
+                ok, tip, _ = handoff._probe_remote_branch_sha(repo_path, branch)
+                branch_tips[branch] = tip if ok else None
+        tip = branch_tips[branch]
+        if not tip:
+            message["candidate_effect_error"] = "candidate_effect_branch_unavailable"
+            continue
+        key = commit, tip
+        if key not in ancestry:
+            rc, _ = lifecycle._git_run(repo_path, "merge-base", "--is-ancestor", commit, tip)
+            ancestry[key] = rc == 0
+        if not ancestry[key]:
+            message["candidate_effect_error"] = "candidate_effect_not_on_declared_branch"
 
 
 def _verify_message_git(
@@ -1080,7 +1193,7 @@ def _reassignment_candidate_error(repo_path, branch, candidate_commit, *, simula
 
 def _load_reassignment_task(repo_path, issue_number, gh_repo, issue_json, allowed_authors, comment_id, tx_map):
     registry = agent_identity.load_agent_registry(repo_path)
-    payload, comments, _, trusted, _, _ = _load_issue_messages(
+    payload, comments, _, trusted, untrusted, _ = _load_issue_messages(
         issue_number, gh_repo, issue_json, allowed_authors, registry,
     )
     issue = payload["issue"]
@@ -1089,7 +1202,11 @@ def _load_reassignment_task(repo_path, issue_number, gh_repo, issue_json, allowe
         raise ValueError("转交 Issue 编号与消息来源不匹配")
     if issue_json is None and issue.get("state") != "open":
         raise ValueError("转交需要仍处于打开状态的 Issue")
-    _validate_message_graph(trusted, comments, tx_map)
+    _validate_message_graph(
+        trusted, comments, tx_map,
+        untrusted_comment_ids={str(message["comment_id"]) for message in untrusted},
+    )
+    _verify_candidate_effects(repo_path, trusted, simulated=bool(payload.get("simulated")))
     tasks = [msg for msg in trusted if str(msg["comment_id"]) == str(comment_id)]
     if (len(tasks) != 1 or tasks[0].get("schema_version") != 2
             or tasks[0].get("message_type") != "TASK" or tasks[0].get("validation_errors")):
@@ -1294,7 +1411,11 @@ def query_agent_inbox(
         tx_map = handoff_state.get("transactions") or {}
 
     # 4. 跨消息关联校验 + 按本地身份计算路由
-    _validate_message_graph(trusted_messages, sorted_comments, tx_map)
+    _validate_message_graph(
+        trusted_messages, sorted_comments, tx_map,
+        untrusted_comment_ids={str(message["comment_id"]) for message in untrusted_messages},
+    )
+    _verify_candidate_effects(repo_path, trusted_messages, simulated=simulated)
     for msg in trusted_messages:
         if msg.get("reassignment_id") and not msg.get("validation_errors"):
             msg["reassignment_candidate_error"] = _reassignment_candidate_error(

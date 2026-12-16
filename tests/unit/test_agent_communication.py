@@ -508,12 +508,21 @@ def test_non_reexecution_states_cancelled_superseded_expired_stale_and_completed
             }),
         },
         {
+            "id": 109, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T01:07:30Z",
+            "body": _yaml_msg({
+                "schema_version": 2, "message_type": "DELIVERY", "message_id": "m-parallel-delivery",
+                "delivery_id": "del-parallel", "sender": "dave", "recipient": "bob", "role": "executor",
+                "project_id": "comm-demo", "candidate_commit": sha2, "branch": "gemini/pilot",
+                "status": "ready_for_review", "reply_required": True,
+            }),
+        },
+        {
             "id": 108, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T01:08:00Z",
             "body": _yaml_msg({
                 "schema_version": 2, "message_type": "DELIVERY", "message_id": "m-new-del",
                 "delivery_id": "del-sha2", "sender": "carol", "recipient": "bob", "role": "executor",
                 "project_id": "comm-demo", "candidate_commit": sha2, "branch": "gemini/pilot",
-                "status": "ready_for_review", "reply_required": True,
+                "reply_to": 107, "status": "ready_for_review", "reply_required": True,
             }),
         },
     ]
@@ -537,6 +546,9 @@ def test_non_reexecution_states_cancelled_superseded_expired_stale_and_completed
     assert by_id[106] == "completed"
     assert by_id[107] == "stale_candidate"
     assert by_id[108] == "self_sent_context"
+    assert by_id[109] == "other_recipient"
+    change_request = next(m for m in rep["routed_messages"] if m["comment_id"] == 107)
+    assert change_request["routing_reason"] == "bound_to_older_candidate_superseded_by_delivery:108"
     assert [m["comment_id"] for m in rep["actionable_messages"]] == [104]
 
 
@@ -594,18 +606,66 @@ def test_invalid_protocol_messages_and_security_guards(comm_repo, tmp_path):
     snap = _write_issue(tmp_path, "invalid.json", body, comments)
     rep = agent_comm.query_agent_inbox(comm_repo, 5, agent="carol", issue_json=snap)
 
-    # 非信任作者被过滤，无法撤销 m-root
+    # 非信任作者被过滤，受信冲突 ID 的消息均不可领取。
     assert len(rep["security"]["untrusted_messages_ignored"]) == 1
     assert rep["security"]["untrusted_messages_ignored"][0]["author"] == "evil-outsider"
-    assert [m["comment_id"] for m in rep["actionable_messages"]] == ["issue_body"]
+    assert not rep["actionable_messages"]
 
     blocked = {m["comment_id"]: m["validation_errors"] for m in rep["blocked_messages"]}
     assert any("unsupported_schema_version:9" in e for e in blocked[201])
     assert any("unknown_sender:ghost" in e for e in blocked[202])
     assert any("forbidden_authority_field:main_integration" in e for e in blocked[202])
     assert any("invalid_role_for_agent:dave:owner" in e for e in blocked[203])
-    assert any("duplicate_message_id:m-root" in e for e in blocked[204])
+    assert any("conflicting_message_id:m-root" in e for e in blocked["issue_body"])
+    assert any("conflicting_message_id:m-root" in e for e in blocked[204])
     assert any("reply_to_identity_mismatch" in e for e in blocked[205])
+
+
+def test_historical_delivery_review_survives_branch_advance(comm_repo, tmp_path):
+    """已有合法审核在候选分支前进后仍可对原交付生效。"""
+    candidate = _git(comm_repo, "rev-parse", "HEAD")
+    (comm_repo / "work.txt").write_text("next candidate\n", encoding="utf-8")
+    _commit_all(comm_repo, "new candidate")
+    current = _git(comm_repo, "rev-parse", "HEAD")
+    delivery_scope = {
+        "schema_version": 2, "project_id": "comm-demo", "branch": "gemini/pilot",
+    }
+    comments = [
+        {
+            "id": 301, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T03:01:00Z",
+            "body": _yaml_msg(delivery_scope | {
+                "message_type": "DELIVERY", "message_id": "historical-delivery",
+                "delivery_id": "delivery-301", "candidate_commit": candidate,
+                "sender": "carol", "recipient": "bob", "role": "executor",
+                "status": "ready_for_review", "reply_required": True,
+            }),
+        },
+        {
+            "id": 302, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T03:02:00Z",
+            "body": _yaml_msg(delivery_scope | {
+                "message_type": "REVIEW", "message_id": "historical-review",
+                "delivery_id": "delivery-301", "candidate_commit": candidate,
+                "sender": "bob", "recipient": "carol", "role": "reviewer",
+                "reply_to": 301, "status": "pass", "reply_required": False,
+            }),
+        },
+        {
+            "id": 303, "user": {"login": "Elespeed"}, "created_at": "2026-12-15T03:03:00Z",
+            "body": _yaml_msg(delivery_scope | {
+                "message_type": "DELIVERY", "message_id": "independent-delivery",
+                "delivery_id": "delivery-303", "candidate_commit": current,
+                "sender": "dave", "recipient": "bob", "role": "executor",
+                "status": "ready_for_review", "reply_required": True,
+            }),
+        },
+    ]
+    snapshot = _write_issue(tmp_path, "historical-delivery-review.json", "", comments)
+    inbox = agent_comm.query_agent_inbox(comm_repo, 5, agent="bob", issue_json=snapshot)
+    routes = {item["comment_id"]: item for item in inbox["routed_messages"]}
+    assert routes[301]["routing_state"] == "completed"
+    assert routes[301]["routing_reason"] == "closed_by_review:302"
+    assert routes[303]["routing_state"] == "actionable"
+    assert inbox["actionable_messages"][0]["ready_to_claim"]
 
 
 def test_legacy_v1_isolated_in_directed_mode_and_preserved_in_v1_cli(comm_repo, tmp_path, monkeypatch, capsys):
