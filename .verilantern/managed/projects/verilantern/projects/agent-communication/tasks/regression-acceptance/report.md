@@ -9,7 +9,7 @@
 - 集成状态：`unknown`
 - 资源状态：`unrecorded`
 - 操作日志记录数：0（未提交异常：0，已按修订对账：0）
-- Git 基线：branch=`gemini/agent-communication-pilot` candidate=`e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d` source_clean=`True` clean=`False` snapshot=`3f5935b0a202`
-- 自动化测试：total=452 passed=432 failed=0 errors=0 skipped=20 all_passed=True origin=`engine_executed` run_id=`20261215T151212-c350399550`（来源：`junit.xml`）
+- Git 基线：branch=`gemini/agent-communication-pilot` candidate=`741a3ad520c1bce2ff6b1aa70a03a079280478a6` source_clean=`True` clean=`False` snapshot=`28f66db15475`
+- 自动化测试：total=453 passed=433 failed=0 errors=0 skipped=20 all_passed=True origin=`engine_executed` run_id=`20261216T034714-da0d935dfa`（来源：`junit.xml`）
 - 源码作用域映射文件数：14
 <!-- verilantern:report-auto:end -->
