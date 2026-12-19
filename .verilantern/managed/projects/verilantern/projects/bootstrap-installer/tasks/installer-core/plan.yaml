@@ -1,0 +1,15 @@
+schema_version: 1
+task_id: installer-core
+project_id: bootstrap-installer
+nodes:
+- id: design-and-implement
+  title: 实现核心安装器模块、CLI 入口与文档
+  depends_on: []
+  verification:
+  - pytest tests/unit/test_installer.py tests/integration/test_installer_cli.py
+- id: verify-and-review
+  title: 执行定向回归、跨平台验证与独立审核
+  depends_on:
+  - design-and-implement
+  verification:
+  - verilantern project verify bootstrap-installer --repo . --tier l2 --task installer-core

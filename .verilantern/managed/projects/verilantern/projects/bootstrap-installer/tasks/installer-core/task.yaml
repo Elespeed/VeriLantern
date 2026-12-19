@@ -1,0 +1,28 @@
+schema_version: 1
+kind: documentation-task
+id: installer-core
+project_id: bootstrap-installer
+title: Bootstrap Installer 核心实现与验收
+depends_on: []
+prompt: prompt.md
+state: state.json
+plan: plan.yaml
+report: report.md
+objectives:
+- 实现 `vl install` 标准化工程接入、只读 `--dry-run`、无损 `--adopt` 与只读 `--check` 入口，保留 `vl init --repo` 向后兼容。
+- 落实官方固定提交同源校验、共享/本地元数据分离（`.verilantern/install.yaml` 与 `.verilantern/local/install.json`）、外部工作区绑定、幂等边界区块写入与故障回滚。
+- 编写覆盖全新/已有/Electrix-3D 风格 fixture、冲突、越界、回滚、空格路径与真实 CLI 冒烟的自动化测试与使用文档。
+exit_criteria:
+- "`vl install`（含 `--dry-run`/`--adopt`/`--check`）在 Windows 与 WSL 下测试通过，真实 CLI 冒烟与独立审核通过。"
+implementation_files:
+- src/verilantern/core/installer.py
+- src/verilantern/cli.py
+- docs/bootstrap-installer.md
+interface_files:
+- src/verilantern/cli.py
+test_files:
+- tests/unit/test_installer.py
+- tests/integration/test_installer_cli.py
+shared_dependencies:
+- src/verilantern/core/storage.py
+- src/verilantern/core/policy.py

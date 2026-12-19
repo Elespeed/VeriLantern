@@ -19,13 +19,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -44,7 +44,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/storage.py"
       ],
@@ -77,13 +77,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -107,7 +107,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/context_builder.py",
         "src/verilantern/core/policy.py"
@@ -143,13 +143,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -166,7 +166,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/agent_identity.py"
       ],
@@ -202,13 +202,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -229,7 +229,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         "src/verilantern/core/agent_identity.py",
         "src/verilantern/core/storage.py"
@@ -264,13 +264,13 @@
           ],
           "verilator_verified": false
         },
-        "freshness": "fresh",
+        "freshness": "stale",
         "integration": "unknown",
         "interface": "declared",
         "review": "pass",
-        "source": "present",
+        "source": "drifted",
         "test_coverage": "verified_dual_env",
-        "version_binding": "bound"
+        "version_binding": "drifted"
       },
       "domain": "delivery",
       "entry_points": [
@@ -294,7 +294,7 @@
       "missing_paths": [],
       "outputs": [],
       "protected_files": [],
-      "readiness": "verified",
+      "readiness": "stale",
       "shared_dependencies": [
         ".verilantern/agents.yaml"
       ],
@@ -1330,28 +1330,28 @@
   "definition_fingerprint": "b0151de20434c5e4c59e6accd4bf063dbe78afe1bbea221713bd5bcdaebb986d",
   "issues": [],
   "schema_version": 1,
-  "source_fingerprint": "9e93cd80fc1bdacc20cb39f99edbbb861ce42b667438b603d2687221b98ece26",
+  "source_fingerprint": "99fbc9822e32b8f858c80171c14869f282964dceafce9293161cd8dd83314e32",
   "task_fingerprints": {
-    "agent-communication/identity-registry": "7da26f29b75d8dcf12b7164b440539b1e3036478c5f82d760d2c379d7027fec8",
-    "agent-communication/inbox-and-recovery": "b475c4e767be01dc36438759c39f283d4aa9642e227d057eb345ec1f38ca795b",
-    "agent-communication/message-routing": "6e9ed47b37293492e615ed954c2311e9202124fd36fa5556d74657792b05d7ba",
-    "agent-communication/protocol-extension": "cafa539ca515fdba827eb014ccc9dcab127440ee4fa733a0733a921cebeec683",
-    "agent-communication/regression-acceptance": "a93e7c7bb1f1e0a2425eff24e4650dd82e0adad9415867b98dd0c8ed877f3c22",
-    "delivery-orchestration/branch-publication": "121c25ad7edd9ad0c275dc7fc91837fd96039a2335ba84396ffb288d720d6e27",
-    "delivery-orchestration/capability-registry": "ba54465fc05a8e122ff5e3b13133d58d954bb332fe248bb454f305478417fbfa",
-    "delivery-orchestration/delivery-acceptance": "ad00fa37c3bda8d16080e8f5c42265a73b3b626d813a7f80e4fefc87861e08e3",
-    "delivery-orchestration/delivery-receipt": "e115bb6862e664ad23f01711ff5cf2e59da97f977007b523f86dfc79d8278cb4",
-    "delivery-orchestration/github-handoff": "af161b3cd10d2d335a2fe5ec57bb333ec64bc560f7a55bc7b66c7f6fffcc9540",
-    "delivery-orchestration/global-policy": "8a727613523c5ba96360bd2531c04167692490ce209bb9f0b0d84305ad97faa6",
-    "delivery-orchestration/review-protocol": "5c89c383e74dc6be7489f6537123ca627e35227e5f1e81c7d9ab71b492ea63aa",
-    "workflow-automation/agent-budget": "ca8f572aed4f745086d0fa8b9acd2d658bae9d665cc6a4cf3bc966be8d0bf75e",
-    "workflow-automation/automation-acceptance": "210a7e95f0f1ef9a423b658a862d3cea3f7f44d87f88529efdcfdb280a95e87a",
-    "workflow-automation/context-builder": "bf0e0ebcfb3b60a10b56be8613b66dfb4bd44138061a0e64d4a3f79b2d2b3532",
-    "workflow-automation/dependency-scheduler": "048ebcf9a18a0d7a9fd53704cbea0513f015033d2f26fc6e5ff61604c05f1c11",
-    "workflow-automation/lifecycle-automation": "cbd4d12b9f33f24764ba8b321147c0f325522ab2360068aff8db9534a295ed6a",
-    "workflow-automation/state-aggregation": "8ee21b1efc7a2415a9a7ad55564042bb251f29c9c57ec45d1a20ac9d88f421ba",
-    "workflow-efficiency/model-policy": "924680a088ede8009fe7e762bbc6a6a408ace3b16ea358411be7e91328d27aba",
-    "workflow-efficiency/verification-efficiency": "3bb8751fa47158a5ca37ffd5be9d1cc5f266708fd2414a6fbbc1218636778b75",
-    "workflow-efficiency/verification-policy": "0bd74f5351f4b8fbd8777083be0b94f8ae1841eb7ddef9c05f548369ba5ce24f"
+    "agent-communication/identity-registry": "39fd26f7e13fd8f57c0a3735478a4e7fffc68973fc518ad779c49fdd39cb6bb3",
+    "agent-communication/inbox-and-recovery": "c6218aa7017776f986379e2628f4cc352a591864386d72ddb54b59d134d8ce12",
+    "agent-communication/message-routing": "8459076570249cd6534b89dd702e6b2dd350b9b94ea901e4ff0c8c8d92e56656",
+    "agent-communication/protocol-extension": "2fdd2e79a5456dea48fc0e4c498fb94c39c4eec761d72a3d3a5dac2036f6d45c",
+    "agent-communication/regression-acceptance": "47a85bad4b9f85bb093fd440b573f0a7074ed5291587b5b5f3277b2fd29de3c4",
+    "delivery-orchestration/branch-publication": "89ea369994c26eb4fe45b054111e7d6fb9178720769685cf8d153ae715620f92",
+    "delivery-orchestration/capability-registry": "3fca48ff39b7671c794e05bc3ca1a1728a0b20a8852ef05da77e51f1c8484657",
+    "delivery-orchestration/delivery-acceptance": "94dfab4c25f8fa50838786e3f06ac3aed1eb4f39b647ba5b0141f153330f42e2",
+    "delivery-orchestration/delivery-receipt": "11744ef7acf021ffc46864b6b71bfe0ef6b68bfe973e490b7541236e355a9bfa",
+    "delivery-orchestration/github-handoff": "3631eac9482ea114340c25a8f391712ebd0641ee6b7e35c1d4e1ad03f5e5fe02",
+    "delivery-orchestration/global-policy": "079ed3d4805b61c2771307659416304e483df3e0193923f77d5fa15e4552214c",
+    "delivery-orchestration/review-protocol": "4b70c7ced644762569aa894310be5d66739ad0887ce22c78906d8d1eb3c05f79",
+    "workflow-automation/agent-budget": "529aa80dec3c7e2adc93ff797a63d84ed33f848e82325af9b2a2a589c94dde95",
+    "workflow-automation/automation-acceptance": "54006b7620945d8f59469407d8ea2eb3d7adafc8a067107d526f748f95f2f9a8",
+    "workflow-automation/context-builder": "4a07b170ac889c1791df6548cd6b02d0a834911a222446b9048672da81f23c66",
+    "workflow-automation/dependency-scheduler": "758a929153fc795b5f7751e9cf888d3b60513c3a14c5f9cb9916372663713a86",
+    "workflow-automation/lifecycle-automation": "e24e3c7119b4628b9a81e1a8c4866687bc3168e60f563ce8cba0b4e347016457",
+    "workflow-automation/state-aggregation": "65bd2cb77339d85df076870bc436b24851c7948f0c506bea7a9efee8b186bd7a",
+    "workflow-efficiency/model-policy": "090609807ff0cbf97f9438625b31907400e603a732662d31ec5fc947a28e3de5",
+    "workflow-efficiency/verification-efficiency": "d9c77cfe8fa314072bf7edc0fbd3f26ba521b769a21f3d71ece0f39934209bbc",
+    "workflow-efficiency/verification-policy": "f9b8ba1d2d4877d2c60fc42d806ac56d82096a336c2c4ef05eff052370a59226"
   }
 }

@@ -26,6 +26,16 @@ def _parser() -> argparse.ArgumentParser:
             lifecycle.add_argument("--rebuild", action="store_true", help="忽略既有派生状态，从子级权威记录全量重建")
             lifecycle.add_argument("--update-readme", action="store_true", help="同步更新 README 自动状态区域")
 
+    install = commands.add_parser("install", help="Bootstrap a managed Git repository")
+    install.add_argument("--repo", type=Path, default=Path.cwd())
+    install.add_argument("--profile", choices=("general", "software", "digital_ic"), default="general")
+    install.add_argument("--workspace", type=Path)
+    install.add_argument("--project")
+    install.add_argument("--dry-run", action="store_true")
+    install.add_argument("--adopt", action="store_true")
+    install.add_argument("--check", action="store_true")
+    install.add_argument("--format", choices=("json", "text"), default="json")
+
     run = commands.add_parser("run", help="Build and run a configured target")
     run.add_argument("target")
     run.add_argument("--config", type=Path, default=Path("verilantern.toml"))
@@ -69,9 +79,17 @@ def _parser() -> argparse.ArgumentParser:
 def main() -> int:
     args = _parser().parse_args()
     try:
+        if args.command == "install":
+            from .core.installer import format_install_text, run_install
+            result = run_install(
+                args.repo, profile=args.profile, workspace=args.workspace, project=args.project,
+                dry_run=args.dry_run, adopt=args.adopt, check=args.check,
+            )
+            print(json.dumps(result, indent=2) if args.format == "json" else format_install_text(result))
+            return result["exit_code"]
         if args.command in {"init", "status", "doctor"}:
-            from .core import storage
-            from .task_cli import _doctor
+            from .core import installer, storage
+            from .task_cli import _doctor, _managed_repo_from
             if args.command == "init":
                 if args.repo:
                     root = storage.init_managed(args.repo)
@@ -80,11 +98,15 @@ def main() -> int:
                     result = {"workspace": str(storage.init_workspace(args.path))}
                 print(json.dumps(result, indent=2))
                 return 0
+            candidate = _managed_repo_from(args.path) or args.path.expanduser().resolve()
+            workspace = os.environ.get("VERILANTERN_WORKSPACE")
+            if workspace is None:
+                workspace = installer.resolve_installed_workspace(candidate)
             if args.command == "status":
                 from .task_cli import _discover_status
                 result = _discover_status(
                     args.path,
-                    os.environ.get("VERILANTERN_WORKSPACE"),
+                    workspace,
                     write=args.write or args.rebuild,
                     rebuild=args.rebuild,
                     update_readme=args.update_readme,
@@ -95,17 +117,13 @@ def main() -> int:
                     return 3
                 return 0
             else:
-                candidate = args.path.expanduser().resolve()
-                candidate = next((parent for parent in (candidate, *candidate.parents)
-                                  if (parent / ".verilantern" / "managed.yaml").is_file()), candidate)
                 if (candidate / ".verilantern" / "managed.yaml").is_file():
                     from .core.lifecycle import inspect_oplog
                     from .core.state_aggregator import aggregate_repository
                     from .core import agent_identity, capability_registry, policy as vl_policy
                     from .task_cli import _discover_status
-                    ws_env = os.environ.get("VERILANTERN_WORKSPACE")
-                    status = _discover_status(candidate, ws_env)
-                    agg = aggregate_repository(candidate, workspace=ws_env, write=False)
+                    status = _discover_status(candidate, workspace)
+                    agg = aggregate_repository(candidate, workspace=workspace, write=False)
                     error_issues = [item for item in agg["issues"] if item["severity"] == "error"]
                     stale_derived = sorted({
                         pid for root in agg["roots"] for pid in root.get("stale_derived_projects", [])
@@ -117,7 +135,7 @@ def main() -> int:
                     cap_def = candidate / capability_registry.CAPABILITIES_DEF_REL
                     cap_idx = candidate / capability_registry.CAPABILITIES_INDEX_REL
                     capability_check = (
-                        capability_registry.check_capability_registry(candidate, workspace=ws_env)
+                        capability_registry.check_capability_registry(candidate, workspace=workspace)
                         if (cap_def.is_file() or cap_idx.is_file())
                         else None
                     )

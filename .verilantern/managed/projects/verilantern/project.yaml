@@ -12,3 +12,4 @@ projects:
 - projects/delivery-orchestration/project.yaml
 - projects/workflow-efficiency/project.yaml
 - projects/agent-communication/project.yaml
+- projects/bootstrap-installer/project.yaml
