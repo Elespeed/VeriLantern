@@ -1,0 +1,5 @@
+............................s........................................... [ 88%]
+.........                                                                [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\unit\test_installer.py:260: 当前环境无法创建符号链接: [WinError 1314] 客户端没有所需的特权。: 'C:\\Users\\123\\AppData\\Local\\Temp\\pytest-of-123\\pytest-353\\test_reject_links_managed_file0\\outside\\sentinel.yaml' -> 'C:\\Users\\123\\AppData\\Local\\Temp\\pytest-of-123\\pytest-353\\test_reject_links_managed_file0\\Example Software\\.verilantern\\managed.yaml'
+80 passed, 1 skipped in 150.13s (0:02:30)

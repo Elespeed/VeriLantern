@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "kind": "verification_run",
+  "runner_kind": "pytest",
+  "evidence_origin": "engine_executed",
+  "trust_boundary": "local_engine_controlled_process",
+  "isolated_snapshot": true,
+  "run_id": "20261219T033455-eca888faf2",
+  "tier": "L2_targeted",
+  "project_id": "bootstrap-installer",
+  "task_id": "installer-core",
+  "selected_targets": [
+    "tests/integration/test_installer_cli.py",
+    "tests/unit/test_installer.py"
+  ],
+  "started_at": "2026-12-19T03:34:55.925088+00:00",
+  "finished_at": "2026-12-19T03:37:31.124043+00:00",
+  "command": [
+    "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-rs",
+    "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\bootstrap-installer\\tasks\\installer-core\\evidence\\runs\\20261219T033455-eca888faf2\\junit.xml",
+    "--",
+    "tests/integration/test_installer_cli.py",
+    "tests/unit/test_installer.py"
+  ],
+  "cwd": ".",
+  "environment": {
+    "os_name": "nt",
+    "system": "Windows",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.13.3",
+    "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+    "pytest_version": "9.2.0",
+    "verilator_requested": "verilator",
+    "verilator_available": false,
+    "verilator_version": null,
+    "uvm_home_configured": false
+  },
+  "start_git": {
+    "head_commit": "31eb4e3d98af0f2874a8e6a6571cc76013ac8359",
+    "candidate_commit": "31eb4e3d98af0f2874a8e6a6571cc76013ac8359",
+    "candidate_tree": "aff4793994b663138a4a1961552c3120340ce9b7",
+    "source_snapshot_sha256": "a560644d0a0b1dfc2775b5e38f78a2fd5cd7952819f4d9455d7916439936390a",
+    "branch": "feat/bootstrap-installer",
+    "clean": true,
+    "source_clean": true,
+    "dirty_paths": [],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [],
+    "status_ok": true
+  },
+  "end_git": {
+    "head_commit": "31eb4e3d98af0f2874a8e6a6571cc76013ac8359",
+    "candidate_commit": "31eb4e3d98af0f2874a8e6a6571cc76013ac8359",
+    "candidate_tree": "aff4793994b663138a4a1961552c3120340ce9b7",
+    "source_snapshot_sha256": "a560644d0a0b1dfc2775b5e38f78a2fd5cd7952819f4d9455d7916439936390a",
+    "branch": "feat/bootstrap-installer",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/receipt.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/receipt.json"
+    ],
+    "status_ok": true
+  },
+  "source_drifted_during_run": false,
+  "drift_reasons": [],
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 150.458,
+  "launch_error": null,
+  "junit_parse_error": null,
+  "tests": {
+    "source": "junit.xml",
+    "junit_sha256": "8099220ff96736bd4404f59abac5a2d11fb819a375a47af7fed85e6b329aa2ce",
+    "total": 81,
+    "passed": 80,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 1,
+    "skip_reasons": [
+      {
+        "case": "tests.unit.test_installer::test_reject_links[managed-file]",
+        "reason": "当前环境无法创建符号链接: [WinError 1314] 客户端没有所需的特权。: 'C:\\\\Users\\\\123\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-123\\\\pytest-353\\\\test_reject_links_managed_file0\\\\outside\\\\sentinel.yaml' -> 'C:\\\\Users\\\\123\\\\AppData\\\\Local\\\\Temp\\\\pytest-of-123\\\\pytest-353\\\\test_reject_links_managed_file0\\\\Example Software\\\\.verilantern\\\\managed.yaml'"
+      }
+    ],
+    "all_passed": true
+  },
+  "artifacts": {
+    "log": {
+      "path": ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/pytest.txt",
+      "exists": true,
+      "bytes": 693,
+      "sha256": "f6f855ab1bbed8c976cb90ace56461bba472cf7abb720cf922ea3e20cc19bdfc"
+    },
+    "junit": {
+      "path": ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/installer-core/evidence/runs/20261219T033455-eca888faf2/junit.xml",
+      "exists": true,
+      "bytes": 11805,
+      "sha256": "8099220ff96736bd4404f59abac5a2d11fb819a375a47af7fed85e6b329aa2ce"
+    }
+  },
+  "all_passed": true
+}
