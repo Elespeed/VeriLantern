@@ -268,8 +268,8 @@ def add_commands(commands):
                     command.add_argument("--task", dest="budget_task", help="按指定任务查询预算状态")
                 elif action == "verify":
                     command.add_argument("--repo", type=Path, help="托管文档所在仓库")
-                    command.add_argument("--tier", choices=("l1", "l2", "l3", "L1_smoke", "L2_targeted", "L3_full"),
-                                         required=True, help="分层回归级别：l1（冒烟）/l2（针对性）/l3（全量）")
+                    command.add_argument("--tier", choices=("l0", "l1", "l2", "l3", "L0_static", "L1_smoke", "L2_targeted", "L3_full"),
+                                         required=True, help="分层回归级别：l0（静态预检）/l1（冒烟）/l2（针对性）/l3（全量）")
                     command.add_argument("--task", dest="verify_task", help="关联任务 ID（L2 必填或用于归档回执）")
                     command.add_argument("--target", action="append", default=[], help="额外 pytest 目标路径")
                     command.add_argument("--timeout", type=float, default=None,
@@ -285,6 +285,8 @@ def add_commands(commands):
                     command.add_argument("--target-commit", help="待核验的候选/交付提交 SHA")
                     command.add_argument("--mode", choices=("fast", "balanced", "strict"), default=None,
                                          help="验证强度模式：fast/balanced/strict（省略时遵循仓库 policy 默认模式）")
+                    command.add_argument("--require-full-regression", action="store_true",
+                                         help="显式要求完整 L3 回归门禁（用于独立回归专项或发布前全量核验）")
                 elif action == "preflight":
                     command.add_argument("--repo", type=Path, help="托管文档所在仓库")
                     command.add_argument("--branch", help="待扫描分支（默认当前分支）")
@@ -1085,7 +1087,8 @@ def dispatch(args):
                 verilator=args.verilator,
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
-            return 0 if result["receipt"].get("all_passed") else 1
+            passed = result["receipt"].get("all_passed") if isinstance(result.get("receipt"), dict) else result.get("passed")
+            return 0 if passed else 1
         if args.command == "project" and args.action == "audit":
             project_repo = getattr(args, "repo", None)
             if project_repo is None and args.workspace is None:
@@ -1105,6 +1108,7 @@ def dispatch(args):
                 workspace=args.workspace or os.environ.get("ELANTIO_WORKSPACE"),
                 target_commit=args.target_commit,
                 verification_mode=eff_mode,
+                require_full_regression=bool(getattr(args, "require_full_regression", False)),
             )
             print(json.dumps(result, indent=2, ensure_ascii=False))
             return 0 if result["passed"] else 3

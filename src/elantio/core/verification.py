@@ -169,6 +169,9 @@ L1_SMOKE_TARGETS: tuple[str, ...] = (
 )
 
 TIER_ALIASES: dict[str, str] = {
+    "l0": "L0_static",
+    "l0_static": "L0_static",
+    "static": "L0_static",
     "l1": "L1_smoke",
     "l1_smoke": "L1_smoke",
     "smoke": "L1_smoke",
@@ -1312,6 +1315,10 @@ def resolve_tier_targets(
     """解析分层回归（L1_smoke / L2_targeted / L3_full）对应的既有 pytest 目标列表。"""
     norm_tier = TIER_ALIASES.get(tier.strip().lower(), tier)
     repo_path = Path(repo).expanduser().resolve(strict=True)
+    if norm_tier == "L0_static":
+        if extra_targets:
+            raise ValueError("L0_static 使用仓库预检，无需 pytest 目标")
+        return norm_tier, []
     if norm_tier == "L1_smoke":
         targets = list(L1_SMOKE_TARGETS)
     elif norm_tier == "L2_targeted":
@@ -1328,7 +1335,7 @@ def resolve_tier_targets(
     elif norm_tier == "L3_full":
         targets = ["tests"]
     else:
-        raise ValueError(f"未知分层回归级别: {tier!r}（支持 l1/l2/l3）")
+        raise ValueError(f"未知分层回归级别: {tier!r}（支持 l0/l1/l2/l3）")
 
     if norm_tier != "L2_targeted":
         for item in extra_targets:
@@ -1357,6 +1364,9 @@ def run_tiered_verification(
     norm_tier, targets = resolve_tier_targets(
         repo_path, project_id, tier=tier, task_id=task_id, extra_targets=extra_targets, workspace=workspace,
     )
+    if norm_tier == "L0_static":
+        preflight = run_preflight_checks(repo_path, project_id)
+        return {**preflight, "tier": norm_tier}
     effective_timeout = default_timeout_for_tier(norm_tier) if timeout is None else float(timeout)
     if task_id is None:
         pdir = storage.managed_project_dir(repo_path, project_id)
@@ -1431,6 +1441,83 @@ def normalize_verification_mode(mode: str | None) -> str:
     return norm
 
 
+def verification_failed(receipt: dict) -> bool:
+    """检查执行退出码及失败或错误计数。"""
+    counts = receipt.get("tests")
+    if not isinstance(counts, dict):
+        counts = receipt
+    exit_code = receipt.get("exit_code")
+    return (
+        (exit_code is not None and exit_code != 0)
+        or any(isinstance(counts.get(key), int) and counts[key] > 0 for key in ("failed", "errors"))
+        or receipt.get("timed_out") is True
+        or receipt.get("passed") is False
+        or receipt.get("all_passed") is False
+        or receipt.get("verification_passed") is False
+    )
+
+
+def can_reuse_verification_evidence(receipt, *, current_commit, current_tree_sha, current_env, required_targets) -> bool:
+    """核对已核验回执的源码身份、环境和选测范围。"""
+    if not isinstance(receipt, dict) or verification_failed(receipt):
+        return False
+    start_git = receipt.get("start_git") or {}
+    if not isinstance(start_git, dict):
+        return False
+    commit = receipt.get("candidate_commit") or start_git.get("candidate_commit")
+    tree = receipt.get("candidate_tree") or start_git.get("candidate_tree")
+    selected = receipt.get("selected_targets")
+    if (
+        not current_commit or commit != current_commit
+        or not current_tree_sha or tree != current_tree_sha
+        or not isinstance(current_env, dict) or not current_env or receipt.get("environment") != current_env
+        or not isinstance(selected, (list, tuple)) or not selected
+        or not isinstance(required_targets, (list, tuple, set, frozenset))
+    ):
+        return False
+    if not all(isinstance(target, str) and target.strip() for target in (*selected, *required_targets)):
+        return False
+    return all(any(
+        target == item or target.startswith((f"{item}::", f"{item.rstrip('/')}/"))
+        for item in selected
+    ) for target in required_targets)
+
+
+_HIGH_RISK_PATH = re.compile(
+    r"(?:^|[/_.-])(?:migrat\w*|storage|data[_-]?integrity|policy|security|evidence|"
+    r"saniti[sz]\w*|agent[_-]?(?:comm\w*|messag\w*)|communication|handoff|rollback|recover\w*)(?:$|[/_.-])"
+)
+
+
+def high_risk_targeted_gate(paths, required_targets, runs) -> dict:
+    """高风险变更需要候选源码上通过的 L2 定向覆盖。"""
+    risky = sorted({path for path in paths if _HIGH_RISK_PATH.search(path.lower().replace(chr(92), "/"))
+                    or path.lower().replace(chr(92), "/").startswith(("src/elantio/core/", "src/elantio/agents/"))})
+    covered = {
+        target for run in runs
+        if run.get("tier") == "L2_targeted" and run.get("trusted_as_engine_executed")
+        and run.get("verification_passed") and run.get("matches_candidate")
+        and run.get("evidence_mode") not in {"scope_inherited", "invalid"}
+        for target in run.get("covered_target_files", ())
+    }
+    missing = sorted(set(required_targets) - covered) if risky else []
+    return {"required": bool(risky), "paths": risky, "missing_targets": missing,
+            "passed": not risky or (bool(required_targets) and not missing)}
+
+
+def full_regression_status(runs, *, required: bool, dual_env_ok: bool = True) -> str:
+    """仅用绑定候选源码的可信 L3 回执确定全量状态。"""
+    l3 = [run for run in runs if run.get("tier") == "L3_full" and run.get("matches_candidate")]
+    if any(verification_failed(run) for run in l3):
+        return "failed"
+    if dual_env_ok and any(
+        run.get("trusted_as_engine_executed") and run.get("verification_passed")
+        and run.get("evidence_mode") not in {"scope_inherited", "invalid"} for run in l3
+    ):
+        return "passed"
+    return "pending" if required else "deferred"
+
+
 def audit_project_self_hosting(
     repo,
     project_id: str,
@@ -1439,16 +1526,26 @@ def audit_project_self_hosting(
     target_commit: str | None = None,
     verification_mode: str = "fast",
     require_dual_env_l3: bool | None = None,
+    require_full_regression: bool = False,
     require_historical_baseline: bool = True,
     require_local_ledger: bool = True,
 ) -> dict:
     """对真实托管项目执行工程自举门禁审计：聚合、调度、证据快照绑定、按模式核验 L3、作用域、日志与历史基线保护。"""
-    from . import lifecycle
+    from . import delivery_receipt, lifecycle, policy, review_protocol
 
     mode = normalize_verification_mode(verification_mode)
     effective_dual_env_l3 = (mode == "strict") if require_dual_env_l3 is None else bool(require_dual_env_l3)
 
     repo_path = Path(repo).expanduser().resolve(strict=True)
+    git = lifecycle._git_info(repo_path)
+    if target_commit is not None:
+        snapshot = lifecycle._source_snapshot_for_commit(repo_path, target_commit)
+        git.update(candidate_commit=snapshot["commit"], candidate_tree=snapshot["tree"],
+                   source_snapshot_sha256=snapshot["source_snapshot_sha256"])
+    full_required = effective_dual_env_l3 or policy.verification_requires_full(
+        mode, require_full_regression=require_full_regression,
+    )
+    all_runs: list[dict] = []
     ws = Path(workspace).expanduser().resolve() if workspace else None
     repo_agg = agg.aggregate_repository(repo_path, workspace=ws, write=False)
     proj_agg = agg.aggregate_project(repo_path, project_id, workspace=ws, write=False)
@@ -1494,6 +1591,27 @@ def audit_project_self_hosting(
                     elif env_sys in {"linux", "darwin"} or os_name == "posix":
                         l3_envs_by_snapshot.setdefault(snap, set()).add("posix")
 
+        task_dir = storage.safe_path(storage.managed_project_dir(repo_path, project_id), f"tasks/{tid}")
+        runs, _, _ = delivery_receipt._task_evidence(
+            repo_path, task_dir, project_id, tid, git, scope_test_targets(scope),
+        )
+        all_runs.extend(runs)
+        gate = delivery_receipt._task_verification_gate(repo_path, task_dir, scope, runs, git)
+        failures = any(
+            verification_failed(run) or run.get("trust_level") == review_protocol.TRUST_TAMPERED
+            for run in runs
+        )
+        delivery_tier_ok = any(
+            rec.get("tier") in {"L2_targeted", "L3_full"}
+            for rec in binding_check.get("execution_receipts", ())
+        )
+        if failures:
+            blocking_issues.append(f"{project_id}/{tid}: verification_failed")
+        if binding_check.get("valid") and not delivery_tier_ok:
+            blocking_issues.append(f"{project_id}/{tid}: missing_targeted_or_full_verification")
+        if not gate["passed"]:
+            blocking_issues.append(f"{project_id}/{tid}: high_risk_targeted_gate")
+
         scope_ok = bool(scope["all_paths"]) and not scope["missing_paths"] and not scope["invalid_paths"]
         task_ok = (
             t_summary["status"] == "completed"
@@ -1503,6 +1621,7 @@ def audit_project_self_hosting(
             and tid not in sched.get("stale_downstream", {})
             and tid not in sched.get("source_drifted", {})
             and scope_ok
+            and not failures and gate["passed"] and delivery_tier_ok
         )
         if not task_ok:
             reasons = []
@@ -1522,7 +1641,8 @@ def audit_project_self_hosting(
                 reasons.append(f"missing_scope_paths:{scope['missing_paths']}")
             if scope["invalid_paths"]:
                 reasons.append(f"invalid_scope_paths:{scope['invalid_paths']}")
-            blocking_issues.append(f"{project_id}/{tid}: {', '.join(reasons)}")
+            if reasons:
+                blocking_issues.append(f"{project_id}/{tid}: {', '.join(reasons)}")
 
         tasks_audit[tid] = {
             "status": t_summary["status"],
@@ -1532,6 +1652,7 @@ def audit_project_self_hosting(
             "invalid_scope_paths": scope["invalid_paths"],
             "test_files_count": len(scope["categories"].get("test_files", [])),
             "binding": binding_check,
+            "high_risk_targeted_gate": gate,
             "oplog_consistent": oplog.get("consistent"),
             "stale_reasons": sched.get("stale_downstream", {}).get(tid, []),
             "source_drifted": sched.get("source_drifted", {}).get(tid, []),
@@ -1550,7 +1671,13 @@ def audit_project_self_hosting(
     if effective_dual_env_l3 and not dual_env_l3_ok:
         blocking_issues.append(f"missing_dual_env_l3_receipts:found={l3_envs_found}")
 
-    # 核查其他项目历史 pending_acceptance 任务是否保持未静默升级（相对 main 基线对账）
+    full_status = full_regression_status(
+        all_runs, required=full_required, dual_env_ok=not effective_dual_env_l3 or dual_env_l3_ok,
+    )
+    if full_required and full_status != "passed" and (not effective_dual_env_l3 or dual_env_l3_ok):
+        blocking_issues.append("missing_full_regression_receipt")
+
+    # 从 main 基线核对历史待验收任务。
     pending_history: list[str] = []
     manifest = storage.managed_manifest(repo_path)
     managed = storage.managed_root(repo_path)
@@ -1596,6 +1723,9 @@ def audit_project_self_hosting(
         "project_id": project_id,
         "verification_mode": mode,
         "require_dual_env_l3": effective_dual_env_l3,
+        "require_full_regression": full_required,
+        "full_regression_status": full_status,
+        "verification_scope": "full_verified" if full_status == "passed" else "lightweight_candidate",
         "passed": len(blocking_issues) == 0,
         "healthy": bool(proj_agg.get("healthy") and repo_agg.get("healthy")),
         "schedule_valid": bool(sched.get("valid")),
@@ -1635,11 +1765,8 @@ def _task_yaml_rel_from_commit(repo_path: Path, commit_sha: str, project_id: str
     """从不可变 Git 提交树的 .elantio/managed.yaml 解析任务声明相对路径，不信任可变工作树。"""
     from . import lifecycle
 
-    rc, tree = lifecycle._git_run(repo_path, "ls-tree", "--name-only", commit_sha, "--",
-                                  layout.METADATA_DIR, layout.LEGACY_METADATA_DIR)
-    if rc != 0:
-        raise ValueError(f"无法读取提交 {commit_sha[:12]} 的元数据路径")
-    base = layout.METADATA_DIR if layout.METADATA_DIR in tree.splitlines() else layout.LEGACY_METADATA_DIR
+    rc, _ = lifecycle._git_run(repo_path, "cat-file", "-e", f"{commit_sha}:{layout.METADATA_DIR}")
+    base = layout.METADATA_DIR if rc == 0 else layout.LEGACY_METADATA_DIR
     location = f"{commit_sha}:{base}/managed.yaml"
     rc, body = lifecycle._git_run_raw(repo_path, "show", location)
     if rc != 0 or not body:
@@ -1730,6 +1857,31 @@ def _ancestor_python_inits(paths: list[str]) -> set[str]:
             inits.add((parent / "__init__.py").as_posix())
             parent = parent.parent
     return inits
+
+
+def current_pytest_environment(repo: Path, run_environment: dict | None) -> dict:
+    """使用当前宿主重新核验 pytest 运行环境。"""
+    requested = (run_environment or {}).get("verilator_requested", "verilator")
+    return _probe_environment(repo, verilator=requested)
+
+
+def scope_test_targets(scope: dict) -> list[str]:
+    return sorted(set(scope["categories"].get("test_files", [])) |
+                  set(scope["runtime_paths"].get("tests", [])))
+
+
+def dual_env_full_verified(runs) -> bool:
+    envs = set()
+    for run in runs:
+        if full_regression_status([run], required=True) != "passed":
+            continue
+        system = str(run.get("system") or "").lower()
+        os_name = str(run.get("os_name") or "").lower()
+        if system == "windows" or os_name == "nt":
+            envs.add("windows")
+        elif system in {"linux", "darwin"} or os_name == "posix":
+            envs.add("posix")
+    return envs == {"windows", "posix"}
 
 
 def _check_inheritance_environment(

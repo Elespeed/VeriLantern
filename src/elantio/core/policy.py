@@ -21,6 +21,11 @@ FORBIDDEN_ACTIONS = frozenset({"force_push"})
 BUILTIN_PROTECTED_BRANCHES = frozenset({"main", "master"})
 VERIFICATION_MODES = ("fast", "balanced", "strict")
 
+# ?????????????????????????
+def verification_requires_full(mode: str, *, require_full_regression: bool = False) -> bool:
+    return mode == "strict" or require_full_regression
+
+
 _LOCK_REL = ".elantio/local/policy.lock"
 _DEFAULTS = {
     "default_remote": "origin",

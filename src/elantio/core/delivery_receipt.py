@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from ..agents import budget
-from . import lifecycle, publication, review_protocol, state_aggregator, storage, verification
+from . import lifecycle, policy, publication, regression_backlog, review_protocol, scheduler, state_aggregator, storage, verification
 
 
 _COUNTS = ("passed", "failed", "errors", "skipped", "total")
@@ -54,7 +54,7 @@ def _bound_to_candidate(repo: Path, commit: str | None, snapshot: str | None, gi
     return True
 
 
-def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: dict) -> dict:
+def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: dict, required_targets) -> tuple[dict, dict | None]:
     raw: dict = {}
     raw_sha256 = None
     verified: dict = {}
@@ -88,6 +88,23 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
     verified_env = verified.get("environment") if isinstance(verified.get("environment"), dict) else None
     environment = _fields(verified_env or {}, _ENVIRONMENT)
     counts = _fields(verified.get("tests") or {}, _COUNTS)
+    matches_candidate = _bound_to_candidate(
+        repo, verified.get("candidate_commit"), verified.get("source_snapshot_sha256"), git,
+    )
+    covered_targets = []
+    if (required_targets and matches_candidate and verified.get("passed")
+            and verified.get("tier") == "L2_targeted" and verified.get("parsed_junit")):
+        coverage = verification.check_aggregated_coverage([verified["parsed_junit"]], required_targets)
+        # 回执保留实际运行的提交；纯交付记录提交另行核验源码绑定。
+        source = lifecycle._source_snapshot_for_commit(repo, verified["candidate_commit"])
+        current_env = verification.current_pytest_environment(repo, verified_env)
+        covered_targets = [
+            target for target, detail in coverage["details"].items()
+            if detail["covered_passed"] and verification.can_reuse_verification_evidence(
+                verified, current_commit=source["commit"], current_tree_sha=source["tree"],
+                current_env=current_env, required_targets=[target],
+            )
+        ]
     return {
         "receipt_path": rel,
         "source_raw_receipt_sha256": raw_sha256,
@@ -95,14 +112,14 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
         **environment, **counts,
         **_fields(trust, ("trust_level", "trusted_as_engine_executed")),
         "verification_passed": verified.get("passed"),
-        "matches_candidate": _bound_to_candidate(
-            repo, verified.get("candidate_commit"), verified.get("source_snapshot_sha256"), git,
-        ),
+        "matches_candidate": matches_candidate,
+        "matches_exact_commit": bool(matches_candidate and verified.get("candidate_commit") == git["candidate_commit"]),
+        "covered_target_files": covered_targets,
         "uvm_skipped_warning": environment["uvm_home_configured"] is False and (counts["skipped"] or 0) > 0,
     }, verified_env
 
 
-def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, git: dict) -> tuple[list, list, str | None]:
+def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, git: dict, required_targets=()) -> tuple[list, list, str | None]:
     collected_path = storage.safe_path(task_dir, "evidence/collected.json")
     invalid_collected = False
     try:
@@ -134,7 +151,7 @@ def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, gi
         refs.setdefault(path.relative_to(repo).as_posix(), set()).add(digest if isinstance(digest, str) else None)
     run_dir = storage.safe_path(task_dir, "evidence/runs")
     paths = refs.keys() | {path.relative_to(repo).as_posix() for path in run_dir.glob("*/receipt.json")}
-    run_pairs = [_run(repo, project_id, task_id, rel, refs.get(rel, set()), git) for rel in sorted(paths)]
+    run_pairs = [_run(repo, project_id, task_id, rel, refs.get(rel, set()), git, required_targets) for rel in sorted(paths)]
     runs = [item[0] for item in run_pairs]
     verified_env_by_path = {item[0]["receipt_path"]: item[1] for item in run_pairs}
     entry_by_path: dict[str, dict] = {}
@@ -199,6 +216,13 @@ def _task_evidence(repo: Path, task_dir: Path, project_id: str, task_id: str, gi
         limitations.append(
             f"测试证据为作用域级继承（来自提交 {inh_commit}），非当前提交完整重跑"
         )
+    if verification.verification_failed(tests):
+        runs.append({
+            "receipt_path": collected_path.relative_to(repo).as_posix(),
+            "trust_level": review_protocol.TRUST_IMPORTED_UNVERIFIED,
+            "trusted_as_engine_executed": False,
+            "verification_passed": False,
+        })
     if tests.get("evidence_origin") == review_protocol.TRUST_IMPORTED_UNVERIFIED:
         runs.append({
             "receipt_path": collected_path.relative_to(repo).as_posix(),
@@ -324,16 +348,32 @@ def _budget(repo: Path, project_id: str, task_id: str | None, workspace) -> dict
     return result
 
 
+def _task_verification_gate(repo: Path, directory: Path, scope: dict, runs: list, git: dict) -> dict:
+    state = storage.read_doc(storage.safe_path(directory, "state.json"))
+    paths = set(scope["all_paths"]) | set(scope["missing_paths"]) | set(git.get("dirty_source_paths", ()))
+    base = state.get("base_commit")
+    if base and git["candidate_commit"] and base != git["candidate_commit"]:
+        if not isinstance(base, str) or publication._SHA.fullmatch(base) is None:
+            return {"required": True, "passed": False, "reason": "invalid_task_base_commit"}
+        try:
+            paths.update(lifecycle._git_diff_paths(repo, base, git["candidate_commit"]))
+        except ValueError:
+            return {"required": True, "passed": False, "reason": "unverifiable_task_diff"}
+    return verification.high_risk_targeted_gate(paths, verification.scope_test_targets(scope), runs)
+
+
 def _delivery_status(facts: dict, scoped: bool) -> str:
     tasks = facts["tasks"]
+    if (facts["require_full_regression"] and facts["full_regression_status"] != "passed"):
+        return "blocked"
     if facts["git"]["frozen_source_binding"] == "mismatch" or (
         not scoped and not facts["project"]["healthy"]
     ) or any(
-        not task["healthy"] or task["execution"]["status"] in state_aggregator.BLOCKED_STATUSES
+        not task["high_risk_targeted_gate"]["passed"] or not task["healthy"] or task["execution"]["status"] in state_aggregator.BLOCKED_STATUSES
         or task["acceptance"]["verdict"] in {"fail", "conflict"}
         or task["review"].get("verdict") in {"fail", "change_requested"}
         or (task["review"].get("open_blocking_count") or 0) > 0
-        or any(run.get("verification_passed") is False or run["trust_level"] == review_protocol.TRUST_TAMPERED
+        or any(verification.verification_failed(run) or run["trust_level"] == review_protocol.TRUST_TAMPERED
                for run in task["verification_runs"])
         for task in tasks
     ):
@@ -347,7 +387,8 @@ def _delivery_status(facts: dict, scoped: bool) -> str:
         task["execution"]["status"] in {"pending_acceptance", "completed"}
         and not task["remaining_count"] and not task["review"].get("invalid") and not task["limitations"]
         and any(run.get("verification_passed") and run["trusted_as_engine_executed"]
-                and run.get("matches_candidate") for run in task["verification_runs"])
+                and run.get("matches_candidate") and run.get("tier") in {"L2_targeted", "L3_full"}
+                for run in task["verification_runs"])
         for task in tasks
     ):
         return "ready_for_review"
@@ -360,7 +401,8 @@ def build_delivery_receipt(
     semantic_notes: dict | str | None = None, frozen_source_commit: str | None = None,
     schema_version: int = 1, sender: str | None = None, recipient: str | None = None,
     role: str | None = None, message_id: str | None = None, reply_required: bool | None = None,
-    reassignment_id: str | None = None,
+    reassignment_id: str | None = None, verification_mode: str | None = None,
+    require_full_regression: bool = False,
 ) -> dict:
     """读取指定交付范围的客观记录，计算摘要，并附带独立的语义说明。"""
     if type(schema_version) is not int or schema_version not in (1, 2):
@@ -377,6 +419,11 @@ def build_delivery_receipt(
     ):
         raise ValueError("reassignment_id 仅用于关联原 TASK 的 v2 DELIVERY")
     repo = Path(repo).expanduser().resolve(strict=True)
+    mode = verification.normalize_verification_mode(
+        verification_mode if verification_mode is not None else
+        policy.resolve_effective_policy(repo)["defaults"]["default_verification_mode"],
+    )
+    full_required = policy.verification_requires_full(mode, require_full_regression=require_full_regression)
     if schema_version == 2:
         from . import agent_identity
         reg = agent_identity.load_agent_registry(repo)
@@ -412,13 +459,17 @@ def build_delivery_receipt(
             if task_id is not None and (pid, tid) != (project_id, task_id):
                 continue
             directory = storage.safe_path(storage.managed_root(repo), f'{item["path"]}/tasks/{tid}')
-            runs, limitations, frozen = _task_evidence(repo, directory, pid, tid, git_info)
+            scope = scheduler.resolve_task_scope(repo, pid, tid, workspace=workspace, strict=False)
+            runs, limitations, frozen = _task_evidence(
+                repo, directory, pid, tid, git_info, verification.scope_test_targets(scope),
+            )
             if frozen:
                 frozen_candidates.add(frozen)
             tasks.append({
                 "project_id": pid, "task_id": tid,
                 **_fields(task, ("execution", "acceptance", "integration", "resources", "healthy")),
                 "nodes": _fields(task["nodes"], ("completed", "total")), "remaining_count": len(task["remaining"]),
+                "high_risk_targeted_gate": _task_verification_gate(repo, directory, scope, runs, git_info),
                 "review": _review(repo, pid, tid), "verification_runs": runs, "limitations": limitations,
             })
     verified_runs = [
@@ -441,7 +492,22 @@ def build_delivery_receipt(
             binding = "mismatch"
         else:
             binding = "verified" if verified_runs else "ancestor_only"
+    all_runs = [run for task in tasks for run in task["verification_runs"]]
+    full_status = verification.full_regression_status(
+        all_runs, required=full_required,
+        dual_env_ok=mode != "strict" or verification.dual_env_full_verified(all_runs),
+    )
+    verification_fields = {
+        "verification_mode": mode,
+        "require_full_regression": full_required,
+        "full_regression_status": full_status,
+        "verification_scope": "full_verified" if full_status == "passed" else "lightweight_candidate",
+        "regression_backlog_summary": regression_backlog.summarize_backlog(
+            repo, source_tasks={f"{task['project_id']}/{task['task_id']}" for task in tasks},
+        ),
+    }
     facts = {
+        **verification_fields,
         "origin": "engine_derived",
         "git": {**_fields(git_info, ("branch", "candidate_commit", "source_clean", "clean")),
                 "frozen_source_commit": frozen, "frozen_source_binding": binding},
@@ -460,7 +526,7 @@ def build_delivery_receipt(
         "delivery_id": delivery_id or f"delivery-{project_id}-{digest[:16]}",
         "project_id": project_id, "task_id": task_id, "reply_to": reply_to,
         "delivery_status": _delivery_status(facts, task_id is not None),
-        "content_sha256": digest, "objective_facts": facts,
+        "content_sha256": digest, "objective_facts": facts, **verification_fields,
     }
     if schema_version == 2:
         receipt.update(
@@ -518,6 +584,10 @@ def render_delivery_markdown(receipt: dict) -> str:
         header["reassignment_id"] = receipt["reassignment_id"]
     header["objective_sha256"] = receipt["content_sha256"]
     lines = ["```yaml", *(f"{key}: {json.dumps(value)}" for key, value in header.items()), "```", "",
+             "### 验证范围与回归积压", "",
+             f"- 验证范围 {_cell(receipt.get('verification_scope'))}，"
+             f"全量回归状态 {_cell(receipt.get('full_regression_status'))}",
+             f"- 回归积压 {_cell(json.dumps(receipt.get('regression_backlog_summary', {}), ensure_ascii=False))}", "",
              "### Git 与发布核验", "",
              f"- 分支 {_cell(git['branch'])}，候选 SHA {_cell(git['candidate_commit'])}，"
              f"冻结源码 SHA {_cell(git['frozen_source_commit'])}",

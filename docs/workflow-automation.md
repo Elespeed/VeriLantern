@@ -47,7 +47,7 @@
    - 任务源码作用域映射由 `task.yaml`（`implementation_files`、`interface_files`、`test_files`、`shared_dependencies`、`protected_files`、可选 `capability_id`）与 `binding.json` 统一声明，并经 `scheduler.resolve_task_scope` 暴露供阶段 B `capability-registry` 直接复用，避免重复登记路径。
    - 每次合法状态变更均在操作日志（`oplog`）记录 `started` / `committed` / `derived_refreshed`（或失败状态），支持 `reconcile_task`（`task recover --reconcile-only`）补齐中断的祖先刷新、`idempotency_key` 幂等防重与租约过期异常退出恢复，并由 `doctor` 统一检出日志与派生状态不一致。
 6. **分层回归、自举门禁与阶段 B 交付编排（`verification.py`、`policy.py`、`publication.py`、`review_protocol.py`、`delivery_receipt.py`、`handoff.py`、`capability_registry.py`）**
-   - 复用既有 pytest / Verilator 运行入口提供 L1 smoke、L2 targeted 与 L3 full 受控执行回执，明确记录缺失环境（如 `UVM_HOME`/Verilator）导致的跳过原因，绝不把 skip 当 pass；`project audit` 一次性核验全项目聚合健康度、调度、快照绑定、证据链、作用域、oplog 与历史 `pending_acceptance` 只读保护。
+   - 复用既有 pytest / Verilator 运行入口提供 L0 静态预检和 L1 smoke、L2 targeted 与 L3 full 受控执行回执，明确记录缺失环境（如 `UVM_HOME`/Verilator）导致的跳过原因，绝不把 skip 当 pass；`project audit` 一次性核验全项目聚合健康度、调度、快照绑定、证据链、作用域、oplog 与历史 `pending_acceptance` 只读保护。
    - **仓库级统一策略（`core/policy.py`）**：严格隔离候选配置（`.elantio/policy.yaml`）与受信任本地授权（`.elantio/local/policy.json`，绑定仓库身份指纹）；候选分支不可自行扩大权限，`main_integration` 默认关闭，`force_push` 永久禁用；与 `scheduler`/`lifecycle`/`publication`/`handoff`/`doctor` 门禁一致。
    - **安全分支发布（`core/publication.py`）**：非强制推送候选开发分支，禁止推送受保护分支与 `force_push`，核验完整远端 SHA、远端分叉冲突、敏感信息与发布范围，持久化发布回执并支持独立安全重试。
    - **审核事件协议与跨机器证据信任等级（`core/review_protocol.py`）**：`evidence/review-history.jsonl` 为唯一权威事件流并确定性派生 `evidence/review.json`；针对跨机器/重新 clone 本地运行账本缺失场景，明确区分 `local_ledger_verified`、`external_attestation_verified`、`unverified_portable_claim`、`imported_unverified` 与 `tampered`，绝不将未验证便携 JSON 升格为已核验 `engine_executed`。
@@ -94,8 +94,10 @@ elantio project budget subproj --repo . --task task-a
 # 8. 分层回归验证（生成 engine_executed 受控执行回执）与工程自举审计
 elantio project verify subproj --repo . --tier l1
 elantio project verify subproj --repo . --tier l2 --task task-a --require-clean-source
-elantio project verify subproj --repo . --tier l3 --require-clean-source
 elantio project audit subproj --repo .
+# 独立回归项目在固定候选提交的干净快照上运行 L3
+elantio project verify regression --repo . --tier l3 --require-clean-source
+elantio project audit regression --repo . --mode strict
 
 # 9. 跨会话人工触发 Issue 交接、策略、分支发布、审核协议、交付回执与能力地图
 elantio policy show --repo . --format text
@@ -112,6 +114,21 @@ elantio capability list --repo . --format text
 elantio capability check --repo .
 elantio capability rebuild --repo .
 ```
+
+
+## 交付验证与独立回归
+
+| 模式 | 验证范围 |
+| --- | --- |
+| Fast（默认） | L0 静态、lint、schema 和语法预检，按影响执行 L2 定向回归，按需补 L1 快速冒烟。 |
+| Balanced | L0、L1、L2 和受影响的集成测试。普通功能、Task/Project 交付和批量集成均可延期 L3。 |
+| Strict | 显式全量发布验收，要求冻结源码上的 Windows 与 POSIX L3 回执。独立 Regression Project 可执行 L3，核心 API 可用 `require_full_regression=True` 显式要求 L3。 |
+
+迁移、数据完整性、策略与安全、证据与脱敏、Agent 通信与交接、回滚和核心共享模块触发 `high_risk_targeted_gate`。候选源码上的可信 L2 必须覆盖任务声明的测试。测试失败或非零退出码始终阻断交付。复用回执需核对提交、Git 树、配置、运行环境和覆盖。纯交付记录提交可通过源码快照绑定，回执仍保留实际运行提交。历史作用域继承保留来源。
+
+普通交付回执标记 `lightweight_candidate`，缺少 L3 时报告 `deferred`，显式要求 L3 时报告 `pending` 并阻断。候选源码上成功执行的可信 L3 可产生 `full_verified`。`regression_backlog_summary` 汇总交付来源任务的积压状态。
+
+在 `core.regression_backlog` 中，`record_backlog_item` 登记尚未执行的范围，`list_backlog_items` 按状态或候选 SHA 查询。`plan_regression_batch` 按完整候选 SHA 将共享模块或测试路径的条目分到不同批次，批次内在独立工作区并行。`mark_backlog_resolved` 校验同一 SHA 的真实 L3 回执，保存路径及哈希。积压文件保存在仓库本地元数据 `.elantio/local/managed/regression-backlog.json`，写入时保持候选源码快照干净。
 
 ## 5. 历史工程迁移方案
 

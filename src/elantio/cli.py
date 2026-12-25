@@ -95,6 +95,29 @@ def _parser() -> argparse.ArgumentParser:
     inbox.add_argument("--format", choices=("json", "text"), default="text", help="输出格式")
     inbox.add_argument("--include-history", action="store_true", help="文本输出中附加全部历史/非待办消息路由摘要")
 
+    backlog = commands.add_parser("backlog", help="Manage deferred regression backlog items")
+    backlog_sub = backlog.add_subparsers(dest="backlog_action", required=True)
+    bl_list = backlog_sub.add_parser("list", help="List regression backlog items")
+    bl_list.add_argument("--repo", type=Path, default=Path.cwd())
+    bl_list.add_argument("--status", choices=("pending", "scheduled", "completed", "superseded"))
+    bl_list.add_argument("--commit", dest="candidate_commit")
+    bl_record = backlog_sub.add_parser("record", help="Record or merge a deferred regression item")
+    bl_record.add_argument("--repo", type=Path, default=Path.cwd())
+    bl_record.add_argument("--module", dest="affected_modules", action="append", required=True)
+    bl_record.add_argument("--target", dest="test_targets", action="append", required=True)
+    bl_record.add_argument("--source-task", required=True)
+    bl_record.add_argument("--commit", dest="candidate_commit", required=True)
+    bl_record.add_argument("--software-version", required=True)
+    bl_record.add_argument("--rationale", required=True)
+    bl_record.add_argument("--risk", dest="risk_level", choices=("low", "medium", "high"), default="medium")
+    bl_plan = backlog_sub.add_parser("plan", help="Plan non-conflicting regression groups for a pinned SHA")
+    bl_plan.add_argument("--repo", type=Path, default=Path.cwd())
+    bl_plan.add_argument("--commit", dest="pinned_commit", required=True)
+    bl_resolve = backlog_sub.add_parser("resolve", help="Mark a backlog item resolved using a verified L3 receipt")
+    bl_resolve.add_argument("--repo", type=Path, default=Path.cwd())
+    bl_resolve.add_argument("item_id")
+    bl_resolve.add_argument("--receipt", type=Path, required=True)
+
     from .task_cli import add_commands
     add_commands(commands)
 
@@ -141,6 +164,22 @@ def main() -> int:
     try:
         if args.command in {"version", "versions", "update", "upgrade", "rollback"}:
             return _launcher_command(args)
+        if args.command == "backlog":
+            from .core import regression_backlog as bl
+            if args.backlog_action == "list":
+                result = {"items": bl.list_backlog_items(args.repo, status=args.status, candidate_commit=args.candidate_commit)}
+            elif args.backlog_action == "record":
+                result = bl.record_backlog_item(
+                    args.repo, affected_modules=args.affected_modules, test_targets=args.test_targets,
+                    source_task=args.source_task, candidate_commit=args.candidate_commit,
+                    software_version=args.software_version, rationale=args.rationale, risk_level=args.risk_level,
+                )
+            elif args.backlog_action == "plan":
+                result = bl.plan_regression_batch(args.repo, pinned_commit=args.pinned_commit)
+            else:
+                result = bl.mark_backlog_resolved(args.repo, args.item_id, receipt_path=args.receipt)
+            print(json.dumps(result, indent=2, ensure_ascii=False))
+            return 0
         if args.command == "install":
             from .core.installer import format_install_text, run_install
             result = run_install(
