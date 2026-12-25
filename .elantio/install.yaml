@@ -1,6 +1,6 @@
 schema_version: 2
 software_version: 0.1.0
-commit_sha: 628586703fe3a828b9c325d962803c9beb894c99
+commit_sha: 2e78bed580386267c3c392cba2f714006d33c99b
 source_origin: git@github.com:Elespeed/Elantio.git
-digest_sha256: 54c51b22add788eb9505ed52b5a41eaf36b15acbce617608470a79947bf91ae3
-release_status: candidate
+digest_sha256: abc0a7d956c8322490048122dfec1a79cf9f0ea01bc98e659098d896cd384995
+release_status: official

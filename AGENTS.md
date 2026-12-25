@@ -29,7 +29,7 @@
 - 每次委派记录请求模型、实际模型、请求/实际思考等级、后端、任务范围、可获取用量；不可观测记 `unknown`。不声称框架能拦截宿主内部行为。
 - Skill/交接上下文继续引用 `AGENTS.md`，不重复维护模型表。
 <!-- ELANTIO:BOOTSTRAP:BEGIN -->
-Elantio commit: 628586703fe3a828b9c325d962803c9beb894c99
+Elantio commit: 2e78bed580386267c3c392cba2f714006d33c99b
 PowerShell: $r = Get-Content -Raw -Encoding UTF8 .elantio/local/install.json | ConvertFrom-Json; $exe, $rest = $r.cli_invocation; & $exe @rest install --check
 Linux/WSL (Bash): mapfile -t vl_argv < <(jq -r '.cli_invocation[]' .elantio/local/install.json); "${vl_argv[@]}" install --check
 核对固定提交与 Skills 来源，再读取 skills/elantio/SKILL.md。
