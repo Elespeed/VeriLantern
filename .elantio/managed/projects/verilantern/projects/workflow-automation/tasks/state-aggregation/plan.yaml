@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: state-aggregation
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计权威来源与派生索引协议、递归聚合算法、损坏/冲突检测及 README 自动区域更新规则。
+- id: implementation
+  depends_on: [design]
+  objective: 实现 core/state_aggregator.py 并集成至 status、sync、doctor 与项目状态重建接口。
+- id: verification
+  depends_on: [implementation]
+  gate: 单元测试与集成测试覆盖多层嵌套、幂等无 Diff、全量重建、历史待验收保护、损坏报告与并发安全。
+- id: review
+  depends_on: [verification]
+  gate: 独立子 Agent 审核实现、边界条件与证据记录。

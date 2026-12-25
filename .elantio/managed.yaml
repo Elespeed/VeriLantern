@@ -1,0 +1,10 @@
+schema_version: 1
+projects:
+  self-hosting: projects/verilantern/projects/self-hosting/project.yaml
+  v1: projects/verilantern/projects/v1/project.yaml
+  workflow-automation: projects/verilantern/projects/workflow-automation/project.yaml
+  delivery-orchestration: projects/verilantern/projects/delivery-orchestration/project.yaml
+  workflow-efficiency: projects/verilantern/projects/workflow-efficiency/project.yaml
+  agent-communication: projects/verilantern/projects/agent-communication/project.yaml
+  bootstrap-installer: projects/verilantern/projects/bootstrap-installer/project.yaml
+  elantio-productization: projects/verilantern/projects/elantio-productization/project.yaml

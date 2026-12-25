@@ -1,0 +1,11 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p7
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 运行 C01–C10 基准及负例；验证可信注册命令、可用商业工具、非 HDL fixture、wheel 包外运行；两条真实 Agent 任务；逐项报告 A01–A15 的证据、来源和限制
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: A01–A15 逐项报告，列真实/模拟/未验证结果

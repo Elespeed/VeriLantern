@@ -1,0 +1,166 @@
+{
+    "simulated":  true,
+    "original_comments":  [
+                              "issue_body",
+                              7738023757,
+                              7739142852
+                          ],
+    "synthesized_comments":  [
+                                 7739142853,
+                                 7739142854
+                             ],
+    "candidate_commit":  "e53b0fd673f74a7c2b6ea2a522a98ce780c7e23d",
+    "reassignment":  {
+                         "message_id":  "vl-agent-communication-pilot-20261215",
+                         "project_id":  "agent-communication",
+                         "task_id":  null,
+                         "sender":  "chatgpt",
+                         "recipient":  "gemini",
+                         "author":  "Elespeed",
+                         "candidate_commit":  null,
+                         "delivery_id":  null,
+                         "branch":  null,
+                         "comment_id":  "issue_body",
+                         "fingerprint":  "1a2d504577abfb5e07b3f3a30ce9ba0994676587c8edfa019a58d333499a9b46",
+                         "event_id":  "offline-r2-pilot-transfer",
+                         "from_agent":  "gemini",
+                         "to_agent":  "codex",
+                         "reason":  "离线试验",
+                         "confirmed_at":  "2026-12-15T15:13:59.634201+00:00",
+                         "already_confirmed":  false
+                     },
+    "stages":  {
+                   "previous-recipient":  {
+                                              "agent":  "gemini",
+                                              "status":  "idle",
+                                              "routed":  [
+                                                             {
+                                                                 "comment_id":  "issue_body",
+                                                                 "routing_state":  "reassigned",
+                                                                 "routing_reason":  "addressed_to_other_agent:codex",
+                                                                 "effective_recipient":  "codex"
+                                                             }
+                                                         ],
+                                              "actionable":  [
+
+                                                             ],
+                                              "reconciled":  [
+
+                                                             ]
+                                          },
+                   "new-recipient-fresh-process":  {
+                                                       "agent":  "codex",
+                                                       "status":  "actionable",
+                                                       "routed":  [
+                                                                      {
+                                                                          "comment_id":  "issue_body",
+                                                                          "routing_state":  "actionable",
+                                                                          "routing_reason":  "directed_to_active_agent_pending_action",
+                                                                          "effective_recipient":  "codex"
+                                                                      }
+                                                                  ],
+                                                       "actionable":  [
+                                                                          {
+                                                                              "comment_id":  "issue_body",
+                                                                              "ready_to_claim":  true,
+                                                                              "candidate_binding":  "not_required_for_initial_task"
+                                                                          }
+                                                                      ],
+                                                       "reconciled":  [
+
+                                                                      ]
+                                                   },
+                   "reviewer-fresh-process":  {
+                                                  "agent":  "chatgpt",
+                                                  "status":  "actionable",
+                                                  "routed":  [
+                                                                 {
+                                                                     "comment_id":  "issue_body",
+                                                                     "routing_state":  "self_sent_context",
+                                                                     "routing_reason":  "self_sent_message_is_context_only_never_actionable",
+                                                                     "effective_recipient":  "codex"
+                                                                 },
+                                                                 {
+                                                                     "comment_id":  7739142853,
+                                                                     "routing_state":  "actionable",
+                                                                     "routing_reason":  "directed_to_active_agent_pending_action",
+                                                                     "effective_recipient":  null
+                                                                 }
+                                                             ],
+                                                  "actionable":  [
+                                                                     {
+                                                                         "comment_id":  7739142853,
+                                                                         "ready_to_claim":  true,
+                                                                         "candidate_binding":  "verified"
+                                                                     }
+                                                                 ],
+                                                  "reconciled":  [
+
+                                                                 ]
+                                              },
+                   "delivery-reconciliation":  {
+                                                   "agent":  "codex",
+                                                   "status":  "reconciled",
+                                                   "routed":  [
+                                                                  {
+                                                                      "comment_id":  "issue_body",
+                                                                      "routing_state":  "replied",
+                                                                      "routing_reason":  "replied_by_self_comment:7739142853",
+                                                                      "effective_recipient":  "codex"
+                                                                  },
+                                                                  {
+                                                                      "comment_id":  7739142853,
+                                                                      "routing_state":  "self_sent_context",
+                                                                      "routing_reason":  "self_sent_message_is_context_only_never_actionable",
+                                                                      "effective_recipient":  null
+                                                                  }
+                                                              ],
+                                                   "actionable":  [
+
+                                                                  ],
+                                                   "reconciled":  [
+                                                                      {
+                                                                          "comment_id":  "issue_body",
+                                                                          "message_id":  "vl-agent-communication-pilot-20261215",
+                                                                          "project_id":  "agent-communication",
+                                                                          "task_id":  null,
+                                                                          "local_tx_state":  "blocked",
+                                                                          "remote_reply_comment_id":  7739142853,
+                                                                          "remote_reply_message_id":  "offline-r2-pilot-delivery",
+                                                                          "remote_reply_type":  "DELIVERY",
+                                                                          "recommendation":  "远端 Issue 已存在本 Agent 的有效回复，但本地交接事务未标记 completed；请先核对远端回复并按需补齐本地事务记录，避免重复执行或重复发送。"
+                                                                      }
+                                                                  ]
+                                               },
+                   "approved-task-closure":  {
+                                                 "agent":  "codex",
+                                                 "status":  "idle",
+                                                 "routed":  [
+                                                                {
+                                                                    "comment_id":  "issue_body",
+                                                                    "routing_state":  "completed",
+                                                                    "routing_reason":  "closed_by_review:7739142854",
+                                                                    "effective_recipient":  "codex"
+                                                                },
+                                                                {
+                                                                    "comment_id":  7739142853,
+                                                                    "routing_state":  "self_sent_context",
+                                                                    "routing_reason":  "self_sent_message_is_context_only_never_actionable",
+                                                                    "effective_recipient":  null
+                                                                },
+                                                                {
+                                                                    "comment_id":  7739142854,
+                                                                    "routing_state":  "no_action_required",
+                                                                    "routing_reason":  "reply_required_false_informational_message",
+                                                                    "effective_recipient":  null
+                                                                }
+                                                            ],
+                                                 "actionable":  [
+
+                                                                ],
+                                                 "reconciled":  [
+
+                                                                ]
+                                             }
+               }
+}

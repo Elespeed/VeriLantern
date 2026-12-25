@@ -1,0 +1,422 @@
+{
+  "schema_version": 1,
+  "project_id": "agent-communication",
+  "verification_mode": "strict",
+  "require_dual_env_l3": true,
+  "passed": true,
+  "healthy": true,
+  "schedule_valid": true,
+  "stale_derived_projects": [],
+  "completed_tasks": [
+    "identity-registry",
+    "protocol-extension",
+    "message-routing",
+    "inbox-and-recovery",
+    "regression-acceptance"
+  ],
+  "blocked_tasks": {},
+  "stale_downstream": {},
+  "source_drifted": {},
+  "dual_env_l3_verified": true,
+  "l3_environments_verified": [
+    "posix",
+    "windows"
+  ],
+  "tasks": {
+    "identity-registry": {
+      "status": "completed",
+      "acceptance": {
+        "verdict": "pass",
+        "gate_ids": [
+          "verification",
+          "review"
+        ]
+      },
+      "scoped_paths_count": 5,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 1,
+      "binding": {
+        "valid": true,
+        "legacy": false,
+        "status": "verified",
+        "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
+        "verified_target_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "post_freeze_delivery_paths": [],
+        "evidence_origin": "engine_executed",
+        "execution_receipts": [
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T034714-da0d935dfa/receipt.json",
+            "run_id": "20261216T034714-da0d935dfa",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "nt",
+              "system": "Windows",
+              "platform": "Windows-11-10.0.26300-SP0",
+              "python_version": "3.13.3",
+              "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "verilator",
+              "verilator_available": false,
+              "verilator_version": null,
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          },
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/receipt.json",
+            "run_id": "20261216T035958-d9fd490fe8",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "posix",
+              "system": "Linux",
+              "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+              "python_version": "3.10.12",
+              "python_executable": "/usr/bin/python3",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "/usr/local/bin/verilator",
+              "verilator_available": true,
+              "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          }
+        ]
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": true
+    },
+    "inbox-and-recovery": {
+      "status": "completed",
+      "acceptance": {
+        "verdict": "pass",
+        "gate_ids": [
+          "verification",
+          "review"
+        ]
+      },
+      "scoped_paths_count": 10,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 3,
+      "binding": {
+        "valid": true,
+        "legacy": false,
+        "status": "verified",
+        "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
+        "verified_target_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "post_freeze_delivery_paths": [],
+        "evidence_origin": "engine_executed",
+        "execution_receipts": [
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T034714-da0d935dfa/receipt.json",
+            "run_id": "20261216T034714-da0d935dfa",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "nt",
+              "system": "Windows",
+              "platform": "Windows-11-10.0.26300-SP0",
+              "python_version": "3.13.3",
+              "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "verilator",
+              "verilator_available": false,
+              "verilator_version": null,
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          },
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/receipt.json",
+            "run_id": "20261216T035958-d9fd490fe8",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "posix",
+              "system": "Linux",
+              "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+              "python_version": "3.10.12",
+              "python_executable": "/usr/bin/python3",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "/usr/local/bin/verilator",
+              "verilator_available": true,
+              "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          }
+        ]
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": true
+    },
+    "message-routing": {
+      "status": "completed",
+      "acceptance": {
+        "verdict": "pass",
+        "gate_ids": [
+          "verification",
+          "review"
+        ]
+      },
+      "scoped_paths_count": 6,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 3,
+      "binding": {
+        "valid": true,
+        "legacy": false,
+        "status": "verified",
+        "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
+        "verified_target_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "post_freeze_delivery_paths": [],
+        "evidence_origin": "engine_executed",
+        "execution_receipts": [
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T034714-da0d935dfa/receipt.json",
+            "run_id": "20261216T034714-da0d935dfa",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "nt",
+              "system": "Windows",
+              "platform": "Windows-11-10.0.26300-SP0",
+              "python_version": "3.13.3",
+              "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "verilator",
+              "verilator_available": false,
+              "verilator_version": null,
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          },
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/receipt.json",
+            "run_id": "20261216T035958-d9fd490fe8",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "posix",
+              "system": "Linux",
+              "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+              "python_version": "3.10.12",
+              "python_executable": "/usr/bin/python3",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "/usr/local/bin/verilator",
+              "verilator_available": true,
+              "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          }
+        ]
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": true
+    },
+    "protocol-extension": {
+      "status": "completed",
+      "acceptance": {
+        "verdict": "pass",
+        "gate_ids": [
+          "verification",
+          "review"
+        ]
+      },
+      "scoped_paths_count": 8,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 2,
+      "binding": {
+        "valid": true,
+        "legacy": false,
+        "status": "verified",
+        "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
+        "verified_target_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "post_freeze_delivery_paths": [],
+        "evidence_origin": "engine_executed",
+        "execution_receipts": [
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T034714-da0d935dfa/receipt.json",
+            "run_id": "20261216T034714-da0d935dfa",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "nt",
+              "system": "Windows",
+              "platform": "Windows-11-10.0.26300-SP0",
+              "python_version": "3.13.3",
+              "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "verilator",
+              "verilator_available": false,
+              "verilator_version": null,
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          },
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/receipt.json",
+            "run_id": "20261216T035958-d9fd490fe8",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "posix",
+              "system": "Linux",
+              "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+              "python_version": "3.10.12",
+              "python_executable": "/usr/bin/python3",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "/usr/local/bin/verilator",
+              "verilator_available": true,
+              "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          }
+        ]
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": true
+    },
+    "regression-acceptance": {
+      "status": "completed",
+      "acceptance": {
+        "verdict": "pass",
+        "gate_ids": [
+          "regression",
+          "acceptance"
+        ]
+      },
+      "scoped_paths_count": 14,
+      "missing_scope_paths": [],
+      "invalid_scope_paths": [],
+      "test_files_count": 5,
+      "binding": {
+        "valid": true,
+        "legacy": false,
+        "status": "verified",
+        "candidate_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "candidate_tree": "003b05137c4dd2cf2b3a02746e3cda47d543334a",
+        "source_snapshot_sha256": "28f66db15475bc4aad3061d0bb5de2e55f1eb49f0ac5e3122ddc86c32ec7abb4",
+        "verified_target_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+        "post_freeze_delivery_paths": [],
+        "evidence_origin": "engine_executed",
+        "execution_receipts": [
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T034714-da0d935dfa/receipt.json",
+            "run_id": "20261216T034714-da0d935dfa",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "nt",
+              "system": "Windows",
+              "platform": "Windows-11-10.0.26300-SP0",
+              "python_version": "3.13.3",
+              "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "verilator",
+              "verilator_available": false,
+              "verilator_version": null,
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          },
+          {
+            "path": ".verilantern/managed/projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/runs/20261216T035958-d9fd490fe8/receipt.json",
+            "run_id": "20261216T035958-d9fd490fe8",
+            "runner_kind": "pytest",
+            "tier": "L3_full",
+            "candidate_commit": "741a3ad520c1bce2ff6b1aa70a03a079280478a6",
+            "environment": {
+              "os_name": "posix",
+              "system": "Linux",
+              "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+              "python_version": "3.10.12",
+              "python_executable": "/usr/bin/python3",
+              "pytest_version": "9.2.0",
+              "verilator_requested": "/usr/local/bin/verilator",
+              "verilator_available": true,
+              "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+              "uvm_home_configured": false
+            },
+            "selected_targets": [
+              "tests"
+            ],
+            "evidence_mode": "current_executed"
+          }
+        ]
+      },
+      "oplog_consistent": true,
+      "stale_reasons": [],
+      "source_drifted": [],
+      "ok": true
+    }
+  },
+  "blocking_issues": [],
+  "preserved_pending_acceptance_history": [
+    "self-hosting/incremental-sync",
+    "v1/p4",
+    "v1/p5",
+    "v1/p6",
+    "v1/p7",
+    "v1/self-hosting-refactor"
+  ],
+  "missing_historical_pending_acceptance": []
+}

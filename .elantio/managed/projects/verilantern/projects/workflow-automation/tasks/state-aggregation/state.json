@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "task_id": "state-aggregation",
+  "revision": 6,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "updated_at": "2026-12-13",
+  "remaining": [],
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json"
+  ],
+  "upstream_fingerprints": {},
+  "last_op_id": "e31c540c60be40be845cd908bb5f66f2",
+  "retry_count": 0,
+  "base_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+  "started_upstream_fingerprints": {},
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
+}

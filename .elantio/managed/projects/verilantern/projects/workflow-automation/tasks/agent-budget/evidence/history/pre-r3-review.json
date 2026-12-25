@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "agent-budget",
+  "reviewer": "codex:gpt-6.2-sol+gpt-6-luna",
+  "verdict": "approve",
+  "findings": [],
+  "evidence_sha256": {
+    "report.md": "ea8a1af38b89754581be343ef0b57333733184535f208b14f7061acf44da0caf",
+    "evidence/collected.json": "6ae6f35247f1e8b4e8fe548fa6d97648e03303d2e12c04f9a8a83f080a411794",
+    "evidence/wsl-junit.xml": "9f355be18231192c068ad03296bc8b82553bc42c51edc4d955b4a2119a3e64f3"
+  },
+  "summary": "独立子 Agent 多轮深度审核与终审签字 approve",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "recorded_at": "2026-12-12T12:01:57.776797+00:00"
+}

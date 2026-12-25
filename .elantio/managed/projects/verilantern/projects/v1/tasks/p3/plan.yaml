@@ -1,0 +1,11 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p3
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 从本机 CLI 探测结构化输出与限制；profile 路由、五类角色、独立会话；发布统一 IC Skill；扫描工程 target 和可用工具；验证 strict 缺隔离即阻塞，trusted-local 需明确同意；执行真实规划和非法模型输出测试
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: 真实 Codex 能生成合法 TaskSpec（凭据具备时）；角色与权限测试通过

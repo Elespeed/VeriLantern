@@ -1,0 +1,12 @@
+schema_version: 1
+kind: documentation-project
+id: agent-communication
+title: Agent Communication — 逻辑身份、定向消息路由与跨会话恢复
+parent_id: verilantern
+scope: 为 VeriLantern 增加仓库级逻辑身份注册、v2 协议扩展、定向消息路由、只读 inbox 与跨会话恢复试装能力。
+tasks:
+- tasks/identity-registry/task.yaml
+- tasks/protocol-extension/task.yaml
+- tasks/message-routing/task.yaml
+- tasks/inbox-and-recovery/task.yaml
+- tasks/regression-acceptance/task.yaml

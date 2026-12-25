@@ -1,0 +1,14 @@
+schema_version: 1
+kind: documentation-project
+id: delivery-orchestration
+title: Delivery Orchestration — 交付编排、跨会话交接与能力地图
+parent_id: verilantern
+scope: 阶段 B：仓库级统一策略、安全分支发布、结构化审核协议与证据信任等级、确定性交付回执、GitHub Issue 交接闭环、面向 Agent 的能力地图与自举验收
+tasks:
+- tasks/global-policy/task.yaml
+- tasks/branch-publication/task.yaml
+- tasks/review-protocol/task.yaml
+- tasks/delivery-receipt/task.yaml
+- tasks/github-handoff/task.yaml
+- tasks/capability-registry/task.yaml
+- tasks/delivery-acceptance/task.yaml

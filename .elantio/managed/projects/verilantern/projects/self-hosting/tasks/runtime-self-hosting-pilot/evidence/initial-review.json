@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "verdict": "reject",
+  "findings": [
+    {
+      "severity": "major",
+      "requirement_id": "R1",
+      "reference": "src/verilantern/wave.py",
+      "message": "时间戳分支仅在 int() 抛出 ValueError 时报告格式错误。Python 会将 #1_0 的数字部分解析为 10，但 VCD 时间戳的 # 后只能是十进制数字。请先验证 # 后是非空的 ASCII 数字串，再转换为整数，并在格式错误时抛出包含 VCD 和完整原始标记的 ValueError。"
+    }
+  ],
+  "uncovered_requirements": [
+    "R1"
+  ],
+  "evidence_refs": {
+    "R1": [
+      "plan.json",
+      "src/verilantern/wave.py",
+      "pytest.json",
+      "pytest-6287dc58b4904bfaa16c07c5f1028a51.log"
+    ]
+  },
+  "limitations": [
+    "提供的 pytest 记录显示两个冻结测试均通过，非法时间戳用例仅覆盖 #bogus。",
+    "提供的证据包含测试运行对应的提交和树标识，缺少用于核实候选版本仍未集成的目标分支状态。"
+  ]
+}

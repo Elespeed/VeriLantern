@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task
+id: incremental-sync
+project_id: self-hosting
+title: 增量同步
+depends_on:
+- managed-layout
+- runtime-doc-bridge
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+report: report.md
+objectives:
+- 定义变更识别与冲突解决。
+exit_criteria:
+- 提供隔离场景验收证据。

@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "project_id": "delivery-orchestration",
+  "task_id": "global-policy",
+  "protocol": "review_history_v1",
+  "reviewer": "gpt-6.2-sol-independent-reviewer",
+  "verdict": "approve_with_limitations",
+  "findings": [
+    {
+      "finding_id": "B-10",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "trusted policy allowed_branch_prefixes 未在发布与重试门禁中强制校验",
+      "location": ""
+    },
+    {
+      "finding_id": "B-09-url",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "SCP 风格 URL userinfo 凭据轮换会导致规范化远端身份变化",
+      "location": ""
+    }
+  ],
+  "open_findings": [],
+  "resolved_findings": [
+    {
+      "finding_id": "B-10",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "trusted policy allowed_branch_prefixes 未在发布与重试门禁中强制校验",
+      "location": ""
+    },
+    {
+      "finding_id": "B-09-url",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "SCP 风格 URL userinfo 凭据轮换会导致规范化远端身份变化",
+      "location": ""
+    }
+  ],
+  "open_blocking_count": 0,
+  "limitations": [
+    "Windows/WSL 共享路径身份假定 `/mnt/<drive>/` 遵循默认 NTFS 大小写折叠"
+  ],
+  "evidence_sha256": {
+    "report.md": "7a9c412d00eabc0bda7989f69e9fe60d69ccb61d80edef3be6eb430fdc427cc0",
+    "evidence/collected.json": "279f724819ff54608375e5242bec1ba1421823d9c52f3836a9489812811365d6"
+  },
+  "summary": "基于最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 复审通过（delivery_receipt L3 复用修复后双环境 L3 全量零失败）。",
+  "git": {
+    "head_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_tree": "954f13068ba342886e83fd6694fc9160b796117f",
+    "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+    "branch": "feat/delivery-orchestration",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/state.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/state.json"
+    ],
+    "status_ok": true
+  },
+  "recorded_at": "2026-12-14T02:32:58.011676+00:00",
+  "authoritative_source": "evidence/review-history.jsonl",
+  "history_status": "complete",
+  "event_count": 5,
+  "latest_event_id": "rev-45eb87a03c654cddaf817f5d115b56d8",
+  "review_round": 3
+}

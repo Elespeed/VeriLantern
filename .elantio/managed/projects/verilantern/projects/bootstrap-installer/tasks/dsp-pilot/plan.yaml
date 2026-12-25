@@ -1,0 +1,17 @@
+schema_version: 1
+task_id: dsp-pilot
+project_id: bootstrap-installer
+nodes:
+- id: isolated-dsp-pilot
+  title: 隔离 DSP 副本安装器全流程演练
+  depends_on: []
+  verification:
+  - vl install --repo <isolated-dsp> --profile software --dry-run
+  - vl install --repo <isolated-dsp> --profile software
+  - vl install --repo <isolated-dsp> --check
+- id: real-dsp-install-and-smoke
+  title: 真实 DSP 仓库安全接入与原生构建/离线冒烟核对
+  depends_on:
+  - isolated-dsp-pilot
+  verification:
+  - vl install --repo <real-dsp> --profile software --check

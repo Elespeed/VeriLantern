@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: inbox-and-recovery
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计只读 inbox CLI、handoff tx v2 身份冻结、远端回复对账与跨设备边界说明。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 verilantern inbox、扩展 handoff tx / deliver / delivery receipt CLI 并复用既有锁与租约机制。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单测验证只读零落盘、v2 事务身份冻结、远端对账及 CLI 文本/JSON 输出。
+- id: review
+  depends_on:
+  - verification
+  gate: 核验无后台服务、无静默授权与持久化边界说明清晰。

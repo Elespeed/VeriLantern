@@ -1,0 +1,25 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: self-hosting-refactor
+nodes:
+  - id: audit
+    depends_on: []
+    gate: 确认 V1 基线、历史输入、旧入口、运行时字段和测试入口。
+  - id: design
+    depends_on: [audit]
+    gate: 确认文件职责、兼容链接和状态归属。
+  - id: migrate
+    depends_on: [design]
+    gate: 拆分规范并迁移 P0–P7，保留历史证据和原验收映射。
+  - id: skills
+    depends_on: [design]
+    gate: 通用规则集中于工程 Skill，软件和既有 IC Skill 按需引用。
+  - id: verify
+    depends_on: [migrate, skills]
+    gate: 验证历史输入、验收矩阵、链接、结构化引用和 CLI 测试。
+  - id: review
+    depends_on: [verify]
+    gate: 由未参与实施的审核者复核变更和证据。
+  - id: delivery
+    depends_on: [verify]
+    gate: 在隔离分支提交迁移报告、验证证据和待办，记录审核状态。

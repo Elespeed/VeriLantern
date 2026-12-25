@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: lifecycle-automation
+nodes:
+- id: design
+  depends_on: []
+  objective: 审计现有状态流转与门禁，设计统一状态机、操作日志、自动聚合联动与客观报告生成接口。
+- id: implementation
+  depends_on: [design]
+  objective: 实现 core/lifecycle.py 并与现有 engine/software/state_aggregator/CLI 集成。
+- id: verification
+  depends_on: [implementation]
+  gate: 覆盖合法/非法转换、门禁保护、自动祖先刷新、操作日志恢复与失效节点重跑测试。
+- id: review
+  depends_on: [verification]
+  gate: 独立子 Agent 审核门禁完整性与回归测试。

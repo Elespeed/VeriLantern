@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "task_id": "regression-acceptance",
+  "revision": 2,
+  "status": "completed",
+  "nodes": {
+    "docs": "completed",
+    "pilot": "completed",
+    "regression": "completed",
+    "acceptance": "completed"
+  },
+  "last_op_id": "9df322bebc974725a5dc73ffa2e8efc7",
+  "updated_at": "2026-12-16",
+  "base_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+  "started_upstream_fingerprints": {
+    "inbox-and-recovery": "beb90a5ebc994183fead26977bd08b69ed6e82ab093c5d7b03dcc761d1710485",
+    "message-routing": "85d0ba15a4f6e868ee634b144cb0091cc02545cf35dbce638abe26a46784434f",
+    "protocol-extension": "17935a28cbb2d134ba8e4a247c53fbc93c3f14283fa83d2e47f4cb46f69973fb",
+    "identity-registry": "6648b1bdd69b69f172d3e1f5d6ea77175b293937cc7dbc6d8c6c4958fba4932c"
+  },
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "regression",
+      "acceptance"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/issue-5-review-7759506213.md",
+    "evidence/issue-5-r3-fresh-session.md",
+    "evidence/issue-5-r3-directed-checks.md",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {
+    "inbox-and-recovery": "beb90a5ebc994183fead26977bd08b69ed6e82ab093c5d7b03dcc761d1710485",
+    "message-routing": "85d0ba15a4f6e868ee634b144cb0091cc02545cf35dbce638abe26a46784434f",
+    "protocol-extension": "17935a28cbb2d134ba8e4a247c53fbc93c3f14283fa83d2e47f4cb46f69973fb",
+    "identity-registry": "6648b1bdd69b69f172d3e1f5d6ea77175b293937cc7dbc6d8c6c4958fba4932c"
+  }
+}

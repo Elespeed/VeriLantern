@@ -1,0 +1,11 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p0
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 审计基线源码和工具链；在干净快照运行原始测试；记录兼容面与证据；隔离开发分支
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: 基线报告与现有测试结果；问题单独标注

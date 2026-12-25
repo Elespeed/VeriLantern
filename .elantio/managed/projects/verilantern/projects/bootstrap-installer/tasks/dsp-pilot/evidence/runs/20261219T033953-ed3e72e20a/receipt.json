@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "kind": "verification_run",
+  "runner_kind": "pytest",
+  "evidence_origin": "engine_executed",
+  "trust_boundary": "local_engine_controlled_process",
+  "isolated_snapshot": false,
+  "run_id": "20261219T033953-ed3e72e20a",
+  "tier": "L1_smoke",
+  "project_id": "bootstrap-installer",
+  "task_id": "dsp-pilot",
+  "selected_targets": [
+    "tests/unit/test_git_manager.py::test_create_isolated_and_idempotent",
+    "tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat",
+    "tests/unit/test_resources.py::test_measure_shared_links",
+    "tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies",
+    "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+    "tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration",
+    "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+    "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+    "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+    "tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively",
+    "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+    "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+    "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+    "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
+    "tests/unit/test_wave.py::test_window_and_truncation",
+    "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+    "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+    "tests/unit/test_publication.py::test_protected_branch",
+    "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+    "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+    "tests/unit/test_github_handoff.py::test_message_protocol",
+    "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
+    "tests/integration/test_run.py::test_smoke_and_trace",
+    "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression"
+  ],
+  "started_at": "2026-12-19T03:39:53.765077+00:00",
+  "finished_at": "2026-12-19T03:40:34.549031+00:00",
+  "command": [
+    "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-rs",
+    "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\bootstrap-installer\\tasks\\dsp-pilot\\evidence\\runs\\20261219T033953-ed3e72e20a\\junit.xml",
+    "--",
+    "tests/unit/test_git_manager.py::test_create_isolated_and_idempotent",
+    "tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat",
+    "tests/unit/test_resources.py::test_measure_shared_links",
+    "tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies",
+    "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+    "tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration",
+    "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+    "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+    "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+    "tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively",
+    "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+    "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+    "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+    "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
+    "tests/unit/test_wave.py::test_window_and_truncation",
+    "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+    "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+    "tests/unit/test_publication.py::test_protected_branch",
+    "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+    "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+    "tests/unit/test_github_handoff.py::test_message_protocol",
+    "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
+    "tests/integration/test_run.py::test_smoke_and_trace",
+    "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression"
+  ],
+  "cwd": ".",
+  "environment": {
+    "os_name": "nt",
+    "system": "Windows",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.13.3",
+    "python_executable": "D:\\FPGA\\VeriLantern\\.venv\\Scripts\\python.exe",
+    "pytest_version": "9.2.0",
+    "verilator_requested": "verilator",
+    "verilator_available": false,
+    "verilator_version": null,
+    "uvm_home_configured": false
+  },
+  "start_git": {
+    "head_commit": "9a4803109b76506fd8dfcda13c727257ac6ab249",
+    "candidate_commit": "9a4803109b76506fd8dfcda13c727257ac6ab249",
+    "candidate_tree": "8c95302430bd670a01993417cf26a51bd05ab44f",
+    "source_snapshot_sha256": "a560644d0a0b1dfc2775b5e38f78a2fd5cd7952819f4d9455d7916439936390a",
+    "branch": "feat/bootstrap-installer",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/report.md"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/report.md"
+    ],
+    "status_ok": true
+  },
+  "end_git": {
+    "head_commit": "9a4803109b76506fd8dfcda13c727257ac6ab249",
+    "candidate_commit": "9a4803109b76506fd8dfcda13c727257ac6ab249",
+    "candidate_tree": "8c95302430bd670a01993417cf26a51bd05ab44f",
+    "source_snapshot_sha256": "a560644d0a0b1dfc2775b5e38f78a2fd5cd7952819f4d9455d7916439936390a",
+    "branch": "feat/bootstrap-installer",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/report.md"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/report.md"
+    ],
+    "status_ok": true
+  },
+  "source_drifted_during_run": false,
+  "drift_reasons": [],
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 40.666,
+  "launch_error": null,
+  "junit_parse_error": null,
+  "tests": {
+    "source": "junit.xml",
+    "junit_sha256": "19c6f9b1240f444de6ce8d94d0e8a06cc9fd90e44a1506316fc2e4dc9e1b4e70",
+    "total": 29,
+    "passed": 26,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 3,
+    "skip_reasons": [
+      {
+        "case": "tests.integration.test_run::test_smoke_and_trace",
+        "reason": "Verilator is unavailable"
+      },
+      {
+        "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[True]",
+        "reason": "Verilator is unavailable"
+      },
+      {
+        "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[False]",
+        "reason": "Verilator is unavailable"
+      }
+    ],
+    "all_passed": true
+  },
+  "artifacts": {
+    "log": {
+      "path": ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/pytest.txt",
+      "exists": true,
+      "bytes": 345,
+      "sha256": "fb0f5c82048f9c2e7deeebb3c0e674b03fe8beaa4018f4c8ce8b3354a0911417"
+    },
+    "junit": {
+      "path": ".verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/evidence/runs/20261219T033953-ed3e72e20a/junit.xml",
+      "exists": true,
+      "bytes": 4205,
+      "sha256": "19c6f9b1240f444de6ce8d94d0e8a06cc9fd90e44a1506316fc2e4dc9e1b4e70"
+    }
+  },
+  "all_passed": true
+}

@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "attempts": {
+    "initial": {
+      "workspace_name": "self-hosting-20261207-646988f7",
+      "project_id": "self-hosting",
+      "task_id": "runtime-self-hosting-pilot",
+      "archive": "software/r0001-98e1c8e419064aa5893c822c561d1f2b",
+      "source": "real",
+      "registered_base": "d3c67ea88ab063db93efb0529353a219eb122b35",
+      "workflow_sha256": "5a0a3ee8fe0964616500d184430b62b5db1740b93f9e5f8d8286322444cf9007",
+      "candidate_commit": "05444ddfcc0bd9437b7d977cc83639c89ae07978",
+      "candidate_tree": "3e031f2e9f12c9b69154cf29af68e8e3739a5d69",
+      "pytest_exit_code": 0,
+      "pytest_version": "9.1.1",
+      "pytest_paths": [
+        "tests/unit/test_wave.py",
+        "tests/unit/test_wave_timestamp.py"
+      ],
+      "pytest_passed": 2,
+      "review_verdict": "reject",
+      "outcome": "blocked",
+      "workspace_artifact_sha256": {
+        "prompt.md": "60c46855c3987a7cc1125d4753034324bdd0a75f7116d8dce2efccf30caf4acd",
+        "plan.json": "cd63e819925137adc4731218e8b2f54b628c84e1b174ac89f7f35cc6725799f6",
+        "review.json": "ae4eb4aa35d672bc02ecccce169164b6fd1fe68bc8e6748135c8d65a520481ab",
+        "pytest.json": "f5b456cd1c535cfb0bc3b85092230e8ee959a19a0e9a7e24ff0cf749a7393482",
+        "pytest-6287dc58b4904bfaa16c07c5f1028a51.log": "213e7d69730d580643d7992407f884b06d136118668df0636d528458e79724e5",
+        "design-8404227b9f8349ef84b6205e9faf0346/codex.execution.json": "4bc630e951b0f04a4917085ab898e06ccd0a94e9b54e1eb4d74062c0f30cee0a",
+        "planning-f87a7fdc59a449ccae87e4605fed07cc/codex.execution.json": "1229ec0e32c11a1a5ff9b5c6943b0dafdf683cc882b29589b111fad708c1d3c9",
+        "review-b44c2a0dcdec4067b8a152f44fb902c9/codex.execution.json": "a84caeb3eac0eb3d13b4cba6319c79b31d639f759309e72da14336fd0fbdcee3"
+      }
+    },
+    "refined": {
+      "workspace_name": "self-hosting-refinement-20261207-927e8977",
+      "project_id": "self-hosting-refinement",
+      "task_id": "runtime-self-hosting-pilot",
+      "archive": "software/r0001-6da8aff291874be89b64ebc8ffcd71ce",
+      "source": "real",
+      "registered_base": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+      "workflow_sha256": "d02b804f36174bfba99bed61fcb49d98e7f27df0a8f323fa55ae2485a16a81c5",
+      "candidate_commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+      "candidate_tree": "0e83ad04bc2571a8cbe061e7f3f79ffad3663314",
+      "pytest_exit_code": 0,
+      "pytest_version": "9.1.1",
+      "pytest_paths": [
+        "tests/unit/test_wave.py",
+        "tests/unit/test_wave_timestamp.py"
+      ],
+      "pytest_passed": 7,
+      "review_verdict": "approve",
+      "outcome": "completed",
+      "workspace_artifact_sha256": {
+        "prompt.md": "66f20d39c11d97177b656dad63b0c271c50accc206be1fd66e64cc7100c39e33",
+        "plan.json": "3a2b420e0e13a6e3ded6966765e07154940f1ca04fd63046fa5080de34120a6b",
+        "review.json": "0a83b275b76d443c2093fdfd5823d30e638cd12249fff7687fcb8a0739d55da1",
+        "pytest.json": "6c6045efedc1c76bab64a2accc1d9a6315a9b08f566404beadc26276b4f26fa1",
+        "pytest-a4a65a648fa84367aaf8475a139a9937.log": "c1054d8db75938435d817dcf900383df3bd171f829a46dd388ae4a23fe2ed49f",
+        "design-7ab3b77bd06e4e81af10db9255246dc1/codex.execution.json": "365159f701a24c15e9c21d6672a594ecc86e160f89abab22c084d41c55ffbfb4",
+        "planning-a014a1b0cae94350a3f288038cc4fcec/codex.execution.json": "27a15237c6ccc6e9334ceb3f135a1907ddddb69b5d8b705d7ff18171a50b0b45",
+        "review-0b7041083c6a44518ae29cfb4fc0c59a/codex.execution.json": "ea0ea64e836759cc5f0ca2ce8e6f333c81c0ba9f103fa73b152c58b2017b929b"
+      },
+      "candidate_branch": "vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331",
+      "unchanged_restart_returned_same_revision": true,
+      "integration_status": "not_requested",
+      "receipt_sha256": "17bdb4626101b4d5df6ba503105089cc37d196b13d112fa1391d2163dd8e2a7b"
+    }
+  }
+}

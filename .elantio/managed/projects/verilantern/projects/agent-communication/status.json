@@ -1,0 +1,333 @@
+{
+  "schema_version": 1,
+  "project_id": "agent-communication",
+  "parent_id": "verilantern",
+  "task_states": [
+    "tasks/identity-registry/state.json",
+    "tasks/inbox-and-recovery/state.json",
+    "tasks/message-routing/state.json",
+    "tasks/protocol-extension/state.json",
+    "tasks/regression-acceptance/state.json"
+  ],
+  "status": "completed",
+  "healthy": true,
+  "source_fingerprint": "c81dbfa0ae83d57fcce6175bea3abe8b24b7bd867327dfdd5e5ae0bc7a029507",
+  "summary": {
+    "total_tasks": 5,
+    "direct_tasks": 5,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "completed": 5
+    },
+    "acceptance_counts": {
+      "pass": 5
+    },
+    "integration_counts": {
+      "unknown": 5
+    },
+    "resource_counts": {
+      "unrecorded": 5
+    },
+    "nodes": {
+      "total": 20,
+      "completed": 20,
+      "pending": 0,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [
+      {
+        "project": "agent-communication",
+        "task": "identity-registry",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "inbox-and-recovery",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "message-routing",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "protocol-extension",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "regression-acceptance",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-fresh-session.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-directed-checks.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review-history.jsonl"
+        ]
+      }
+    ],
+    "tasks": {
+      "identity-registry": {
+        "title": "仓库级共享 Agent 逻辑身份注册表",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ],
+        "updated_at": "2026-12-16",
+        "healthy": true
+      },
+      "inbox-and-recovery": {
+        "title": "只读 inbox CLI、事务恢复与远端对账",
+        "status": "completed",
+        "depends_on": [
+          "message-routing"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/issue-5-review-7759506213.md"
+        ],
+        "updated_at": "2026-12-16",
+        "healthy": true
+      },
+      "message-routing": {
+        "title": "定向消息路由、状态转换与 v1 兼容隔离",
+        "status": "completed",
+        "depends_on": [
+          "protocol-extension"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/issue-5-review-7759506213.md"
+        ],
+        "updated_at": "2026-12-16",
+        "healthy": true
+      },
+      "protocol-extension": {
+        "title": "版本化 YAML 消息协议 v2 扩展与校验",
+        "status": "completed",
+        "depends_on": [
+          "identity-registry"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/issue-5-review-7759506213.md"
+        ],
+        "updated_at": "2026-12-16",
+        "healthy": true
+      },
+      "regression-acceptance": {
+        "title": "文档同步、双环境全量回归与新会话试装验收",
+        "status": "completed",
+        "depends_on": [
+          "inbox-and-recovery"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "regression",
+            "acceptance"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "acceptance",
+            "docs",
+            "pilot",
+            "regression"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-fresh-session.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-directed-checks.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-16",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
+}

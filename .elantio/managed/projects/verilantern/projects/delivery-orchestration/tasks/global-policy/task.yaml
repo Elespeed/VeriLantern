@@ -1,0 +1,26 @@
+schema_version: 1
+kind: documentation-task
+id: global-policy
+project_id: delivery-orchestration
+title: 仓库级统一策略与授权隔离
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现仓库级统一策略配置，区分候选配置与受信任授权，按仓库隔离并禁止候选分支自行扩大权限
+exit_criteria:
+- 配置与实际门禁一致、仓库隔离、拒绝候选分支提权且回归通过
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/global-policy
+implementation_files:
+- src/verilantern/core/policy.py
+interface_files:
+- src/verilantern/task_cli.py
+- src/verilantern/cli.py
+- src/verilantern/core/scheduler.py
+- src/verilantern/core/lifecycle.py
+test_files:
+- tests/unit/test_policy.py
+shared_dependencies:
+- src/verilantern/core/storage.py

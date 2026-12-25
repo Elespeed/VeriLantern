@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "task_id": "github-handoff",
+  "revision": 5,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "last_op_id": "45bd4abca51540e1b3d077a3b828fba6",
+  "updated_at": "2026-12-14",
+  "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
+  "started_upstream_fingerprints": {
+    "global-policy": "b7869dd3e8358ef6dd848c127c0d9f586b5378671ca4cfd8c43bc8a144c26a4e",
+    "branch-publication": "f0ca45408b4117237a2b201697d3c6525e66b12a36e45b31a3041521cc682fac",
+    "delivery-receipt": "34cc474cd53a7acdcf00ee46acdccee16a48433228c71967c0e088ce7269ce2f",
+    "review-protocol": "160570a31a37211cf652c5f90ba9b366545eaa965a04ff27a2f253a1b2dfedcf"
+  },
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl"
+  ],
+  "upstream_fingerprints": {
+    "global-policy": "b7869dd3e8358ef6dd848c127c0d9f586b5378671ca4cfd8c43bc8a144c26a4e",
+    "branch-publication": "f0ca45408b4117237a2b201697d3c6525e66b12a36e45b31a3041521cc682fac",
+    "delivery-receipt": "34cc474cd53a7acdcf00ee46acdccee16a48433228c71967c0e088ce7269ce2f",
+    "review-protocol": "160570a31a37211cf652c5f90ba9b366545eaa965a04ff27a2f253a1b2dfedcf"
+  }
+}

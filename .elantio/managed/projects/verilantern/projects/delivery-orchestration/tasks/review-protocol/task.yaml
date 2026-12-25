@@ -1,0 +1,27 @@
+schema_version: 1
+kind: documentation-task
+id: review-protocol
+project_id: delivery-orchestration
+title: 审核事件协议与跨机器证据信任等级
+depends_on:
+- global-policy
+prompt: prompt.md
+state: state.json
+objectives:
+- 扩展 evidence/review.json 与完整审核事件历史，并建立跨机器/重 clone 证据的可移植信任等级模型
+exit_criteria:
+- 单权威来源与事件历史一致、历史缺失标记 unknown、未验证 JSON 永不升格为 engine_executed
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/review-protocol
+implementation_files:
+- src/verilantern/core/review_protocol.py
+- src/verilantern/core/verification.py
+- src/verilantern/core/lifecycle.py
+interface_files:
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_review_protocol.py
+shared_dependencies:
+- src/verilantern/core/storage.py
+- src/verilantern/core/policy.py

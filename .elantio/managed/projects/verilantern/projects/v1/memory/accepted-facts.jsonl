@@ -1,0 +1,1 @@
+{"id": "v1-p0-modelsim-counter", "fact": "V1 基线使用 ModelSim SE-64 2020.4 完成 counter smoke。历史运行在 40 ns 到达 PASS。", "source": "../tasks/p0/report.md#wsl-与商业工具实测", "commit": "ff5b5fc", "evidence_sha256": "892011782e55ebc5d7f1ffbfa45cfb1277f9709a6a6422f2779638713331b678"}

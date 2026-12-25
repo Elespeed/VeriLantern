@@ -1,0 +1,30 @@
+schema_version: 1
+kind: documentation-task
+id: verification-efficiency
+project_id: workflow-efficiency
+title: 减少重复测试、扫描与归档
+depends_on:
+- verification-policy
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现廉价检查前置并修复 #3 合成测试 token 误报与超时配置缺陷，支持可验证的证据共享与作用域级继承，并合并收口阶段重复的 collect/report/refresh 与派生刷新开销。
+exit_criteria:
+- 廉价预检先于昂贵测试、合成 token 误报修复且真实密钥扫描有效、有效证据可复用且变更失效、未知范围不误判通过、收口重复刷新减少、针对性测试通过。
+plan: plan.yaml
+report: report.md
+capability_id: workflow-efficiency/verification-efficiency
+implementation_files:
+- src/verilantern/core/verification.py
+- src/verilantern/core/publication.py
+- src/verilantern/core/lifecycle.py
+- src/verilantern/core/review_protocol.py
+- src/verilantern/core/delivery_receipt.py
+interface_files:
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_verification_efficiency.py
+shared_dependencies:
+- src/verilantern/core/scheduler.py
+- src/verilantern/core/capability_registry.py
+- src/verilantern/core/storage.py

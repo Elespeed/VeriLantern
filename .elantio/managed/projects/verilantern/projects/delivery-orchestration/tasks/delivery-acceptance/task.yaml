@@ -1,0 +1,38 @@
+schema_version: 1
+kind: documentation-task
+id: delivery-acceptance
+project_id: delivery-orchestration
+title: 阶段 B 真实自举验收与跨会话试点
+depends_on:
+- global-policy
+- branch-publication
+- review-protocol
+- delivery-receipt
+- github-handoff
+- capability-registry
+prompt: prompt.md
+state: state.json
+objectives:
+- 完成双环境 L1/L2/L3 回归、project audit、独立审核与最终版本真实新会话端到端闭环试点
+exit_criteria:
+- Windows+WSL 全量回归通过、真实新会话闭环及异常边界实测通过、历史 pending_acceptance 完整保留
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/delivery-acceptance
+implementation_files:
+- docs/workflow-automation.md
+- skills/verilantern/SKILL.md
+- skills/verilantern-engineering/SKILL.md
+- skills/verilantern-software/SKILL.md
+interface_files:
+- README.md
+test_files:
+- tests/integration/test_delivery_orchestration_acceptance.py
+shared_dependencies:
+- src/verilantern/core/policy.py
+- src/verilantern/core/publication.py
+- src/verilantern/core/review_protocol.py
+- src/verilantern/core/delivery_receipt.py
+- src/verilantern/core/handoff.py
+- src/verilantern/core/capability_registry.py
+- src/verilantern/core/verification.py

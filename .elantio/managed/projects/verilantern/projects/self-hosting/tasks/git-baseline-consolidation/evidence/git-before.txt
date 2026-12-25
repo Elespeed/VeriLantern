@@ -1,0 +1,70 @@
+> git branch -avv
++ codex/git-baseline-consolidation                                                 00203ba (C:/Users/123/.codex/worktrees/git-baseline/VeriLantern) Merge commit 'a6b0ab3' into codex/git-baseline-consolidation
++ codex/self-hosting-oracle                                                        f5c0d2f (C:/Users/123/.codex/worktrees/self-hosting-oracle/VeriLantern) test(wave): protect malformed timestamp grammar cases
++ codex/self-hosting-workflow                                                      2cd6998 (C:/Users/123/.codex/worktrees/self-hosting/VeriLantern) docs: group runtime tasks under the self-hosting project
+* codex/unified-activation                                                         97e39da [origin/codex/unified-activation] feat: unify VeriLantern activation and incremental self-hosting
+  codex/v1-engineering                                                             2cd6998 [origin/codex/v1-engineering] docs: group runtime tasks under the self-hosting project
+  main                                                                             27f8d4f [origin/main] Translate project README into Chinese
++ vl/self-hosting-refinement/runtime-self-hosting-pilot/integration                f5c0d2f (C:/Users/123/AppData/Local/VeriLantern/self-hosting-refinement-20261207-927e8977/worktrees/self-hosting-refinement/runtime-self-hosting-pilot/integration) test(wave): protect malformed timestamp grammar cases
++ vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331 a6b0ab3 (C:/Users/123/AppData/Local/VeriLantern/self-hosting-refinement-20261207-927e8977/worktrees/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331) fix(python): runtime-self-hosting-pilot
++ vl/self-hosting/runtime-self-hosting-pilot/integration                           d3c67ea (C:/Users/123/AppData/Local/VeriLantern/self-hosting-20261207-646988f7/worktrees/self-hosting/runtime-self-hosting-pilot/integration) test(wave): freeze malformed VCD timestamp acceptance
++ vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200           05444dd (C:/Users/123/AppData/Local/VeriLantern/self-hosting-20261207-646988f7/worktrees/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200) fix(python): runtime-self-hosting-pilot
+  remotes/origin/HEAD                                                              -> origin/main
+  remotes/origin/codex/unified-activation                                          97e39da feat: unify VeriLantern activation and incremental self-hosting
+  remotes/origin/codex/v1-engineering                                              2cd6998 docs: group runtime tasks under the self-hosting project
+  remotes/origin/main                                                              27f8d4f Translate project README into Chinese
+
+> git ls-remote --heads origin
+97e39dab287ee40cae5def3b54bb24e9618cea7e	refs/heads/codex/unified-activation
+2cd6998b22cc891345100b76e570108ccbd5a208	refs/heads/codex/v1-engineering
+27f8d4f424d99ce615e1b6d2cac2cb4959f0616b	refs/heads/main
+
+> git worktree list --porcelain
+worktree D:/FPGA/VeriLantern
+HEAD 97e39dab287ee40cae5def3b54bb24e9618cea7e
+branch refs/heads/codex/unified-activation
+
+worktree C:/Users/123/.codex/worktrees/git-baseline/VeriLantern
+HEAD 00203ba4ccce9d5528ad91a4868bd7c0645403f4
+branch refs/heads/codex/git-baseline-consolidation
+
+worktree C:/Users/123/.codex/worktrees/self-hosting/VeriLantern
+HEAD 2cd6998b22cc891345100b76e570108ccbd5a208
+branch refs/heads/codex/self-hosting-workflow
+
+worktree C:/Users/123/.codex/worktrees/self-hosting-oracle/VeriLantern
+HEAD f5c0d2f74ae077fd6d7ecca153877a2f174c4228
+branch refs/heads/codex/self-hosting-oracle
+
+worktree C:/Users/123/AppData/Local/VeriLantern/self-hosting-20261207-646988f7/worktrees/self-hosting/runtime-self-hosting-pilot/integration
+HEAD d3c67ea88ab063db93efb0529353a219eb122b35
+branch refs/heads/vl/self-hosting/runtime-self-hosting-pilot/integration
+
+worktree C:/Users/123/AppData/Local/VeriLantern/self-hosting-20261207-646988f7/worktrees/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200
+HEAD 05444ddfcc0bd9437b7d977cc83639c89ae07978
+branch refs/heads/vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200
+
+worktree C:/Users/123/AppData/Local/VeriLantern/self-hosting-refinement-20261207-927e8977/worktrees/self-hosting-refinement/runtime-self-hosting-pilot/integration
+HEAD f5c0d2f74ae077fd6d7ecca153877a2f174c4228
+branch refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/integration
+
+worktree C:/Users/123/AppData/Local/VeriLantern/self-hosting-refinement-20261207-927e8977/worktrees/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331
+HEAD a6b0ab3b610ec87c11107061f8dd3842bac9d790
+branch refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331
+
+worktree D:/FPGA/VeriLantern-v1
+HEAD 2cd6998b22cc891345100b76e570108ccbd5a208
+detached
+
+
+> git stash list
+
+> git count-objects -vH
+count: 643
+size: 888.01 KiB
+in-pack: 0
+packs: 0
+size-pack: 0 bytes
+prune-packable: 0
+garbage: 0
+size-garbage: 0 bytes

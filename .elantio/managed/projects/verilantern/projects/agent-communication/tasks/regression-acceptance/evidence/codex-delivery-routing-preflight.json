@@ -1,0 +1,9 @@
+{
+  "simulated_offline": true,
+  "graph_validation_errors": {
+    "direct_reply": [
+      "reply_to_identity_mismatch:msg=codex->chatgpt,target=chatgpt->gemini"
+    ],
+    "standalone": []
+  }
+}

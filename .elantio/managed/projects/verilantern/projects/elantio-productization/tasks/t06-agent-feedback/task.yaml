@@ -1,0 +1,10 @@
+schema_version: 1
+kind: documentation-task
+id: t06-agent-feedback
+project_id: elantio-productization
+title: T06 轻量 Agent 反馈闭环
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives: []
+exit_criteria: []

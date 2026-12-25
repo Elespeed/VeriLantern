@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "kind": "verification_run",
+  "runner_kind": "pytest",
+  "evidence_origin": "engine_executed",
+  "trust_boundary": "local_engine_controlled_process",
+  "isolated_snapshot": true,
+  "run_id": "20261213T154024-93abbff7ca",
+  "tier": "L1_smoke",
+  "project_id": "delivery-orchestration",
+  "task_id": "delivery-acceptance",
+  "selected_targets": [
+    "tests/unit/test_git_manager.py::test_create_isolated_and_idempotent",
+    "tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat",
+    "tests/unit/test_resources.py::test_measure_shared_links",
+    "tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies",
+    "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+    "tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration",
+    "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+    "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+    "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+    "tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively",
+    "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+    "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+    "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+    "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
+    "tests/unit/test_wave.py::test_window_and_truncation",
+    "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+    "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+    "tests/unit/test_publication.py::test_protected_branch",
+    "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+    "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+    "tests/unit/test_github_handoff.py::test_message_protocol",
+    "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
+    "tests/integration/test_run.py::test_smoke_and_trace",
+    "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression"
+  ],
+  "started_at": "2026-12-13T15:40:24.171368+00:00",
+  "finished_at": "2026-12-13T15:41:31.716986+00:00",
+  "command": [
+    "C:\\Python313\\python.exe",
+    "-B",
+    "-m",
+    "pytest",
+    "-q",
+    "-p",
+    "no:cacheprovider",
+    "-rs",
+    "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\delivery-orchestration\\tasks\\delivery-acceptance\\evidence\\runs\\20261213T154024-93abbff7ca\\junit.xml",
+    "--",
+    "tests/unit/test_git_manager.py::test_create_isolated_and_idempotent",
+    "tests/unit/test_git_manager.py::test_project_delivery_fast_forward_and_repeat",
+    "tests/unit/test_resources.py::test_measure_shared_links",
+    "tests/unit/test_resources.py::test_minimal_archive_retains_checkpoint_and_respects_dependencies",
+    "tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime",
+    "tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration",
+    "tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse",
+    "tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable",
+    "tests/unit/test_scheduler.py::test_task_and_node_dag_detects_cycles_missing_and_illegal_refs",
+    "tests/unit/test_scheduler.py::test_upstream_change_invalidates_downstream_evidence_transitively",
+    "tests/unit/test_context_builder.py::test_context_builder_on_demand_redaction_and_formats",
+    "tests/unit/test_lifecycle.py::test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation",
+    "tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics",
+    "tests/unit/test_diagnostics.py::test_first_error_retained_after_warning_budget",
+    "tests/unit/test_wave.py::test_window_and_truncation",
+    "tests/unit/test_runner_control.py::test_cancel_active_managed_process",
+    "tests/unit/test_policy.py::test_candidate_defaults_and_recursive_escalation_detection",
+    "tests/unit/test_publication.py::test_protected_branch",
+    "tests/unit/test_review_protocol.py::test_rounds_are_append_only_and_summary_is_derived",
+    "tests/unit/test_delivery_receipt.py::test_collects_verified_runs_reviews_and_publication",
+    "tests/unit/test_github_handoff.py::test_message_protocol",
+    "tests/unit/test_capability_registry.py::test_cache_is_byte_stable_and_incremental_matches_full",
+    "tests/integration/test_run.py::test_smoke_and_trace",
+    "tests/integration/test_debug_loop.py::test_debug_reproduce_repair_and_regression"
+  ],
+  "cwd": ".",
+  "environment": {
+    "os_name": "nt",
+    "system": "Windows",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "python_version": "3.13.5",
+    "python_executable": "C:\\Python313\\python.exe",
+    "pytest_version": "9.1.1",
+    "verilator_requested": "verilator",
+    "verilator_available": false,
+    "verilator_version": null,
+    "uvm_home_configured": false
+  },
+  "start_git": {
+    "head_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_tree": "954f13068ba342886e83fd6694fc9160b796117f",
+    "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+    "branch": "feat/delivery-orchestration",
+    "clean": true,
+    "source_clean": true,
+    "dirty_paths": [],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [],
+    "status_ok": true
+  },
+  "end_git": {
+    "head_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_tree": "954f13068ba342886e83fd6694fc9160b796117f",
+    "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+    "branch": "feat/delivery-orchestration",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json"
+    ],
+    "status_ok": true
+  },
+  "source_drifted_during_run": false,
+  "drift_reasons": [],
+  "exit_code": 0,
+  "timed_out": false,
+  "elapsed_seconds": 64.039,
+  "launch_error": null,
+  "junit_parse_error": null,
+  "tests": {
+    "source": "junit.xml",
+    "junit_sha256": "9b5fe830f9c9204176833893de0ca41e0767adab35eef74adfe73146e9cc3d2d",
+    "total": 29,
+    "passed": 26,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 3,
+    "skip_reasons": [
+      {
+        "case": "tests.integration.test_run::test_smoke_and_trace",
+        "reason": "Verilator is unavailable"
+      },
+      {
+        "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[True]",
+        "reason": "Verilator is unavailable"
+      },
+      {
+        "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[False]",
+        "reason": "Verilator is unavailable"
+      }
+    ],
+    "all_passed": true
+  },
+  "artifacts": {
+    "log": {
+      "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      "exists": true,
+      "bytes": 355,
+      "sha256": "49b77ed48f1ab5048e419f530eb03ede7ce0bf50d795786b8c7b1be4c41eb7f6"
+    },
+    "junit": {
+      "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      "exists": true,
+      "bytes": 4334,
+      "sha256": "9b5fe830f9c9204176833893de0ca41e0767adab35eef74adfe73146e9cc3d2d"
+    }
+  },
+  "all_passed": true
+}

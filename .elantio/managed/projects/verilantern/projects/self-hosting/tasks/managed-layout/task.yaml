@@ -1,0 +1,16 @@
+schema_version: 1
+kind: documentation-task
+id: managed-layout
+project_id: self-hosting
+title: 托管布局迁移
+depends_on: []
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+report: report.md
+objectives:
+- 建立托管区和独立清单。
+- 迁移资料并更新导航。
+exit_criteria:
+- 历史 IDs 与依赖完整。
+- 提供任务草稿和路径映射。

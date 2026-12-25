@@ -1,0 +1,6 @@
+schema_version: 2
+software_version: 0.1.0-rc1
+commit_sha: d16f1b1e3b6e40ef6bbea70950801548d626c109
+source_origin: git@github.com:Elespeed/VeriLantern.git
+digest_sha256: 078ba4a82b24ff7b622a225992c58762c4f22c5ff1f3e316a3a5c86facbb6223
+release_status: candidate

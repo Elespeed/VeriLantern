@@ -1,0 +1,12 @@
+schema_version: 1
+kind: documentation-project
+id: elantio-productization
+title: Elantio 产品化升级（合批实施）
+parent_id: verilantern
+tasks:
+- tasks/t01-stabilize-baseline/task.yaml
+- tasks/t02-rebrand-elantio/task.yaml
+- tasks/t03-launcher-and-upgrade/task.yaml
+- tasks/t04-native-host-execution/task.yaml
+- tasks/t05-verification-decoupling/task.yaml
+- tasks/t06-agent-feedback/task.yaml

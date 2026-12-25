@@ -1,0 +1,455 @@
+{
+  "schema_version": 1,
+  "project_id": "delivery-orchestration",
+  "parent_id": "verilantern",
+  "task_states": [
+    "tasks/branch-publication/state.json",
+    "tasks/capability-registry/state.json",
+    "tasks/delivery-acceptance/state.json",
+    "tasks/delivery-receipt/state.json",
+    "tasks/github-handoff/state.json",
+    "tasks/global-policy/state.json",
+    "tasks/review-protocol/state.json"
+  ],
+  "status": "completed",
+  "healthy": true,
+  "source_fingerprint": "f739ec6b1ad8a1b59effcf95acc3ab117611ac1965993f4e40654f154eb81657",
+  "summary": {
+    "total_tasks": 7,
+    "direct_tasks": 7,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "completed": 7
+    },
+    "acceptance_counts": {
+      "pass": 7
+    },
+    "integration_counts": {
+      "unknown": 7
+    },
+    "resource_counts": {
+      "unrecorded": 7
+    },
+    "nodes": {
+      "total": 29,
+      "completed": 29,
+      "pending": 0,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [
+      {
+        "project": "delivery-orchestration",
+        "task": "branch-publication",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "capability-registry",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "delivery-acceptance",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review-history.jsonl",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "delivery-receipt",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "github-handoff",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "global-policy",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "review-protocol",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl"
+        ]
+      }
+    ],
+    "tasks": {
+      "branch-publication": {
+        "title": "安全候选分支发布与回执",
+        "status": "completed",
+        "depends_on": [
+          "global-policy"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "capability-registry": {
+        "title": "面向 Agent 的紧凑能力地图",
+        "status": "completed",
+        "depends_on": [
+          "review-protocol"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "delivery-acceptance": {
+        "title": "阶段 B 真实自举验收与跨会话试点",
+        "status": "completed",
+        "depends_on": [
+          "global-policy",
+          "branch-publication",
+          "review-protocol",
+          "delivery-receipt",
+          "github-handoff",
+          "capability-registry"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "cross-env-regression",
+            "fresh-session-pilot",
+            "independent-review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 5,
+          "completed": 5,
+          "completed_ids": [
+            "cross-env-regression",
+            "docs-and-skills",
+            "fresh-session-pilot",
+            "independent-review",
+            "system-tests"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review-history.jsonl",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "delivery-receipt": {
+        "title": "确定性结构化交付回执生成",
+        "status": "completed",
+        "depends_on": [
+          "branch-publication",
+          "review-protocol"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "github-handoff": {
+        "title": "GitHub Issue 交接事务协议与发布重试",
+        "status": "completed",
+        "depends_on": [
+          "global-policy",
+          "branch-publication",
+          "delivery-receipt"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "global-policy": {
+        "title": "仓库级统一策略与授权隔离",
+        "status": "completed",
+        "depends_on": [],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      },
+      "review-protocol": {
+        "title": "审核事件协议与跨机器证据信任等级",
+        "status": "completed",
+        "depends_on": [
+          "global-policy"
+        ],
+        "execution": {
+          "status": "completed",
+          "source": "state.json",
+          "binding": "unbound_history"
+        },
+        "acceptance": {
+          "verdict": "pass",
+          "gate_ids": [
+            "verification",
+            "review"
+          ]
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 4,
+          "completed_ids": [
+            "design",
+            "implementation",
+            "review",
+            "verification"
+          ],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl"
+        ],
+        "updated_at": "2026-12-14",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
+}

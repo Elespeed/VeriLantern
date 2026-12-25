@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "requirement": "仅修改 `src/verilantern/wave.py`。`query_wave` 仅接受由 `#` 后紧跟一个或多个 ASCII 数字（`0`–`9`）组成的时间戳。对每个以 `#` 开头但不符合此规则的 token（例如 `#`、`#1_0`、`#+1`、`#-1`、`#１２`），必须抛出 `ValueError`，错误消息须提及 `VCD` 并完整显示该 token，包括开头的 `#`。保留合法时间戳和值变化的解析行为，以及时间窗口和截断行为。现有测试与冻结回归测试均须通过。提交隔离的候选变更并进行独立审查，保持目标分支原状，候选变更保持未集成状态。",
+  "required_gates": [
+    "pytest",
+    "independent-review"
+  ]
+}

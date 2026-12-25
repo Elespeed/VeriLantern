@@ -19,3 +19,10 @@ core.*
 **/.elantio/local/
 **/.elantio/config.local.*
 **/.elantio/managed/**/binding.json
+# >>> ELANTIO:BOOTSTRAP:BEGIN >>>
+.elantio/local/
+.elantio/runs/
+.elantio/config.local.*
+.elantio/managed/**/binding.json
+.verilantern/local/
+# <<< ELANTIO:BOOTSTRAP:END <<<

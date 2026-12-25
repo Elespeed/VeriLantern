@@ -1,0 +1,28 @@
+﻿============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+rootdir: /mnt/d/FPGA/VeriLantern
+configfile: pyproject.toml
+collecting ... collected 19 items
+
+tests/unit/test_state_aggregator.py::test_recursive_aggregation_idempotent_and_rebuildable PASSED [  5%]
+tests/unit/test_state_aggregator.py::test_readme_auto_section_preserves_human_content_and_rejects_malformed PASSED [ 10%]
+tests/unit/test_state_aggregator.py::test_corrupted_missing_conflicting_states_reported_explicitly PASSED [ 15%]
+tests/unit/test_state_aggregator.py::test_concurrent_multi_agent_updates_preserve_all_states PASSED [ 21%]
+tests/unit/test_state_aggregator.py::test_tampered_status_json_detected_even_with_same_fingerprint PASSED [ 26%]
+tests/unit/test_state_aggregator.py::test_conflict_never_counts_as_pass_and_non_string_status_no_crash PASSED [ 31%]
+tests/unit/test_state_aggregator.py::test_readme_preserves_crlf_bytes_and_readonly_detects_malformed PASSED [ 36%]
+tests/unit/test_state_aggregator.py::test_file_lock_retry_propagates_inner_blocking_error PASSED [ 42%]
+tests/unit/test_state_aggregator.py::test_v1_style_rebuild_reconstructs_milestones_and_maintenance PASSED [ 47%]
+tests/unit/test_state_aggregator.py::test_symlink_task_rejected_without_following PASSED [ 52%]
+tests/unit/test_state_aggregator.py::test_project_sync_rejects_non_managed_workspace PASSED [ 57%]
+tests/unit/test_state_aggregator.py::test_inline_duplicate_readme_marker_and_missing_parent_id_detected PASSED [ 63%]
+tests/unit/test_state_aggregator.py::test_readonly_status_creates_no_lock_and_detects_updated_at_tamper PASSED [ 68%]
+tests/unit/test_state_aggregator.py::test_unverified_runtime_pass_never_pollutes_managed_acceptance PASSED [ 73%]
+tests/unit/test_managed_storage.py::test_managed_task_creation_is_separate_from_runtime PASSED [ 78%]
+tests/unit/test_managed_storage.py::test_nested_managed_project_and_task_registration PASSED [ 84%]
+tests/unit/test_activation_cli.py::test_unified_lifecycle_commands_parse PASSED [ 89%]
+tests/unit/test_activation_cli.py::test_top_level_workspace_lifecycle PASSED [ 94%]
+tests/unit/test_activation_cli.py::test_task_start_uses_registered_python_and_real_pytest PASSED [100%]
+
+- generated xml file: /mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/wsl-junit.xml -
+============================== 19 passed in 2.76s ==============================

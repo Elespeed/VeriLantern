@@ -1,0 +1,42 @@
+schema_version: 1
+kind: documentation-task
+id: automation-acceptance
+project_id: workflow-automation
+title: 系统级独立验收
+depends_on:
+- state-aggregation
+- dependency-scheduler
+- context-builder
+- lifecycle-automation
+- agent-budget
+prompt: prompt.md
+state: state.json
+objectives:
+- 执行全场景系统级验收、双环境兼容测试与真实自举试点对比
+exit_criteria:
+- 全部 14+ 系统场景通过、Windows+WSL 与 IC+Python 无回归、真实自举试点与独立审核完成
+plan: plan.yaml
+report: report.md
+capability_id: workflow-automation/automation-acceptance
+implementation_files:
+- src/verilantern/core/handoff.py
+interface_files:
+- skills/verilantern/SKILL.md
+- skills/verilantern-engineering/SKILL.md
+- docs/workflow-automation.md
+test_files:
+- tests/integration/test_workflow_automation_acceptance.py
+- tests/unit/test_handoff.py
+shared_dependencies:
+- src/verilantern/cli.py
+- src/verilantern/task_cli.py
+- src/verilantern/core/storage.py
+- src/verilantern/core/doc_bridge.py
+- src/verilantern/core/state_aggregator.py
+- src/verilantern/core/scheduler.py
+- src/verilantern/core/context_builder.py
+- src/verilantern/core/lifecycle.py
+- src/verilantern/core/verification.py
+- src/verilantern/agents/budget.py
+- src/verilantern/agents/router.py
+- src/verilantern/runner.py

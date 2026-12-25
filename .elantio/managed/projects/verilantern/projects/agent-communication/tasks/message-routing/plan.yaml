@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: message-routing
+nodes:
+- id: design
+  depends_on: []
+  objective: 确定可信作者前置筛选、定向状态优先级、v1 独立兼容隔离与非重跑转换规则。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 route_messages_for_agent 确定性状态计算与远端回复检测。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单测覆盖多 Agent 交错、自发交付隔离、撤销/替代/过期/旧候选/已完成与 v1 隔离。
+- id: review
+  depends_on:
+  - verification
+  gate: 核验无时间猜测过期与非信任评论隔离。

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "task_id": "dependency-scheduler",
+  "revision": 6,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "updated_at": "2026-12-13",
+  "remaining": [],
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json"
+  ],
+  "started_upstream_fingerprints": {
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0"
+  },
+  "upstream_fingerprints": {
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0"
+  },
+  "last_op_id": "cbf73598213245e4b3bc70f17d820d1c",
+  "retry_count": 0,
+  "base_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
+}

@@ -1,0 +1,24 @@
+schema_version: 1
+kind: documentation-task
+id: identity-registry
+project_id: agent-communication
+title: 仓库级共享 Agent 逻辑身份注册表
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives:
+- 建立仓库级共享 Agent 逻辑身份注册配置（.verilantern/agents.yaml）与校验模块，公共框架不硬编码个人身份，身份与模型解耦，实际生效身份须由本地显式指定。
+exit_criteria:
+- 注册表校验、越权字段拦截、本地显式身份解析与 doctor 诊断全部通过测试。
+plan: plan.yaml
+report: report.md
+capability_id: agent-communication/identity-registry
+implementation_files:
+- src/verilantern/core/agent_identity.py
+- .verilantern/agents.yaml
+interface_files:
+- src/verilantern/cli.py
+test_files:
+- tests/unit/test_agent_communication.py
+shared_dependencies:
+- src/verilantern/core/storage.py

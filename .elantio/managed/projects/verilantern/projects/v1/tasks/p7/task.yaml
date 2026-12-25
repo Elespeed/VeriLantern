@@ -1,0 +1,14 @@
+schema_version: 1
+id: p7
+project_id: v1
+title: 逐项验收与实施报告
+depends_on:
+- p6
+exit_criteria: 逐项给出可追溯结果和缺口；全部 MUST 通过后关闭 V1。
+report: report.md
+kind: documentation-task
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+source: ../../prompt.md#17-实施路线与建议提交
+objective: benchmark、商业工具注册接口测试、非 HDL fixture、文档

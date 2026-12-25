@@ -1,0 +1,11 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p5
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 保存和复现失败，验证根因假设、修复并同参数复跑；所有 required target × seed 回归；预算与无进展停止；指纹失效及显式 replan；中断对账和取消；测试重复恢复、篡改证据与 oracle 保护
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: 注入 Bug 修复，故障/中断/重复提交测试通过

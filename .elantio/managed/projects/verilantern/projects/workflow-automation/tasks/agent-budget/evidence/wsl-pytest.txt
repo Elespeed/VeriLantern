@@ -1,0 +1,13 @@
+﻿============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+rootdir: /mnt/d/FPGA/VeriLantern
+configfile: pyproject.toml
+collecting ... collected 4 items
+
+tests/unit/test_agent_budget.py::test_budget_no_hardcoded_models_or_prices_and_unknown_usage_semantics PASSED [ 25%]
+tests/unit/test_agent_budget.py::test_task_and_project_budget_exhaustion_safe_stop_and_resume PASSED [ 50%]
+tests/unit/test_agent_budget.py::test_unknown_usage_blocks_positive_caps_max_retries_zero_and_concurrent_reserve PASSED [ 75%]
+tests/unit/test_agent_budget.py::test_provider_agnostic_role_routing_and_custom_backend_adapter PASSED [100%]
+
+- generated xml file: /mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/wsl-junit.xml -
+============================== 4 passed in 0.58s ===============================

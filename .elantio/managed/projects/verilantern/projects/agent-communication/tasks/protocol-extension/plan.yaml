@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: protocol-extension
+nodes:
+- id: design
+  depends_on: []
+  objective: 制定 v2 YAML 消息协议字段、允许状态、reply_to 规则与 v1 兼容边界。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 agent_comm.py 协议解析与跨消息图校验、扩展 delivery_receipt.py v2 头并编写 docs/agent-communication.md。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单测覆盖全部六类消息、未知版本/身份/角色/字段、重复 ID、错误 reply_to 与 v2 交付回执。
+- id: review
+  depends_on:
+  - verification
+  gate: 核验 v1 兼容与安全阻断行为。

@@ -1,0 +1,24 @@
+schema_version: 1
+agents:
+  shensu:
+    roles:
+    - owner
+    display_name: 神速
+    description: 仓库所有者与最终决策者
+  chatgpt:
+    roles:
+    - architect
+    - reviewer
+    display_name: ChatGPT
+    description: 架构设计与独立审核
+  gemini:
+    roles:
+    - coordinator
+    - executor
+    display_name: 基米 (Gemini)
+    description: 主调度与工程实施
+  codex:
+    roles:
+    - executor
+    display_name: Codex
+    description: 工程实施

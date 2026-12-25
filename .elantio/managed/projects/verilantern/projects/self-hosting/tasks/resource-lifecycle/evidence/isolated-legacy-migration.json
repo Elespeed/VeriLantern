@@ -1,0 +1,184 @@
+{
+  "status": "pass",
+  "source_sha256": {
+    "src/verilantern/core/git_manager.py": "9f112aa1167b7d6685eb714084c4bff6597a9fbff50636af4cf130ddf59f9ef4",
+    "src/verilantern/core/storage.py": "a2edc8d4c734d2c558ae6313d4f4c7df9c47d4dea0c97c96f404bd3b50c1f5fd",
+    "src/verilantern/core/resources.py": "4c0d10173d250fbabfce99fffd46cc189efd5695c7bbfbe273ae4dcde681301c",
+    "src/verilantern/core/task_status.py": "96e12e430c6b843c7a0bc3c69e2e95f175b2a050eac3469d9d1d23f1a25ff7f9",
+    "src/verilantern/task_cli.py": "9acbe5582db4fafff7ce36c30653a20b61f208d3252043fcd19245fc5273ca44",
+    "src/verilantern/domains/software.py": "9533b6637162c58b42f4f7e6e00b876f8599878a5198a3c4bf0efcece92c06a8",
+    "src/verilantern/domains/digital_ic/delivery.py": "54c61abbc62ab62fe8569d7dfe4f8990239f134bf1a769d990a5d3bb7507b193"
+  },
+  "replica_pre_migration": {
+    "ws1_reclaimable_count": 0,
+    "ws2_reclaimable_count": 0
+  },
+  "migrations": {
+    "ws1_target": {
+      "schema_version": 1,
+      "project_id": "self-hosting",
+      "base_commit": "d3c67ea88ab063db93efb0529353a219eb122b35",
+      "target_ref": "refs/heads/main",
+      "registration_sha256": "c2702276ff47b1e23b6068d8e96959e0d1c335133cea279fe60c3cbe6f79aabc"
+    },
+    "ws2_target": {
+      "schema_version": 1,
+      "project_id": "self-hosting-refinement",
+      "base_commit": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+      "target_ref": "refs/heads/main",
+      "registration_sha256": "5115f9425e934d057502654fcf68fb638d142fc10b675c89ebed5b1d109362a1"
+    },
+    "ws1_failed_archive": {
+      "schema_version": 1,
+      "attempt_archive": "software/r0001-98e1c8e419064aa5893c822c561d1f2b",
+      "checkpoint_sha256": "4ee859b81750ac6662fd252c04687bf86a56dd842f9386e703ee6ba3d0e1f546",
+      "reason": "独立审核结果为 reject",
+      "candidate_commit": "05444ddfcc0bd9437b7d977cc83639c89ae07978",
+      "leaf": "python-a6465258159686372200",
+      "integration_leaf": "integration",
+      "source_commit": "d3c67ea88ab063db93efb0529353a219eb122b35",
+      "mode": "full",
+      "bundle": "resources/failed-62c585e5e2106df10c946795438b94ab7750ccd480c8f9ecdfa6226652e34cfa.bundle",
+      "bundle_sha256": "62c585e5e2106df10c946795438b94ab7750ccd480c8f9ecdfa6226652e34cfa",
+      "archive_ref": "refs/heads/failed-candidate"
+    },
+    "ws2_delivery_reconcile": {
+      "schema_version": 1,
+      "status": "merged",
+      "reason": "already_contains_verified",
+      "target_ref": "refs/heads/main",
+      "actual_target": "0982981f50151d732925bb6e598f41a7aaac8707",
+      "expected_target": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+      "verified_commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+      "verified_tree": "0e83ad04bc2571a8cbe061e7f3f79ffad3663314",
+      "merged_commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+      "archive_ref": "refs/verilantern/archive/self-hosting-refinement/runtime-self-hosting-pilot/a108182099294833331"
+    }
+  },
+  "original_files_unchanged": {
+    "ws1_checked_files": 27,
+    "ws2_checked_files": 46,
+    "all_sha256_preserved": true
+  },
+  "replica_post_migration_preview": {
+    "ws1_reclaimable_worktrees": [
+      {
+        "path": "integration",
+        "logical_bytes": 552303,
+        "allocated_bytes": 737024,
+        "estimated_release_bytes": 737024,
+        "archive": "resources/failed-62c585e5e2106df10c946795438b94ab7750ccd480c8f9ecdfa6226652e34cfa.bundle"
+      },
+      {
+        "path": "python-a6465258159686372200",
+        "logical_bytes": 552467,
+        "allocated_bytes": 737040,
+        "estimated_release_bytes": 737040,
+        "archive": "resources/failed-62c585e5e2106df10c946795438b94ab7750ccd480c8f9ecdfa6226652e34cfa.bundle"
+      }
+    ],
+    "ws1_reclaimable_branches": [
+      "refs/heads/vl/self-hosting/runtime-self-hosting-pilot/integration",
+      "refs/heads/vl/self-hosting/runtime-self-hosting-pilot/python-a6465258159686372200"
+    ],
+    "ws2_reclaimable_worktrees": [
+      {
+        "path": "integration",
+        "logical_bytes": 552448,
+        "allocated_bytes": 737168,
+        "estimated_release_bytes": 737168,
+        "archive": "refs/verilantern/archive/self-hosting-refinement/runtime-self-hosting-pilot/a108182099294833331"
+      },
+      {
+        "path": "python-a108182099294833331",
+        "logical_bytes": 552632,
+        "allocated_bytes": 737176,
+        "estimated_release_bytes": 737176,
+        "archive": "refs/verilantern/archive/self-hosting-refinement/runtime-self-hosting-pilot/a108182099294833331"
+      }
+    ],
+    "ws2_reclaimable_branches": [
+      "refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/integration",
+      "refs/heads/vl/self-hosting-refinement/runtime-self-hosting-pilot/python-a108182099294833331"
+    ],
+    "total_estimated_release_bytes": 2948408
+  },
+  "post_release_verification": {
+    "remaining_worktrees": 1,
+    "vl_branches_remaining": 0,
+    "oracle_branch_removed": true,
+    "rejected_commit_gc_pruned_from_repo": true,
+    "ws1_status": {
+      "schema_version": 1,
+      "task_id": "runtime-self-hosting-pilot",
+      "revision": 0,
+      "status": "blocked",
+      "nodes": {},
+      "runtime": {
+        "kind": "software",
+        "record": "C:\\Users\\123\\AppData\\Local\\Temp\\vl-xzthxy88\\w1\\projects\\self-hosting\\tasks\\runtime-self-hosting-pilot\\software\\latest.json",
+        "reason": "独立审核结果为 reject"
+      },
+      "execution": {
+        "status": "blocked",
+        "source": "software/latest.json",
+        "reason": "独立审核结果为 reject",
+        "terminal": true
+      },
+      "acceptance": {
+        "verdict": "fail",
+        "gate_ids": [
+          "independent-review"
+        ]
+      },
+      "integration": {
+        "status": "unknown"
+      },
+      "resources": {
+        "status": "failed_archived",
+        "mode": "full"
+      }
+    },
+    "ws1_restored_commit": "05444ddfcc0bd9437b7d977cc83639c89ae07978",
+    "ws2_status": {
+      "schema_version": 1,
+      "task_id": "runtime-self-hosting-pilot",
+      "revision": 0,
+      "status": "completed",
+      "nodes": {},
+      "runtime": {
+        "kind": "software",
+        "record": "C:\\Users\\123\\AppData\\Local\\Temp\\vl-xzthxy88\\w2\\projects\\self-hosting-refinement\\tasks\\runtime-self-hosting-pilot\\software\\latest.json",
+        "reason": null
+      },
+      "execution": {
+        "status": "completed",
+        "source": "software/latest.json"
+      },
+      "acceptance": {
+        "verdict": "pass",
+        "gate_ids": [
+          "pytest",
+          "independent-review"
+        ]
+      },
+      "integration": {
+        "schema_version": 1,
+        "status": "merged",
+        "reason": "already_contains_verified",
+        "target_ref": "refs/heads/main",
+        "actual_target": "0982981f50151d732925bb6e598f41a7aaac8707",
+        "expected_target": "f5c0d2f74ae077fd6d7ecca153877a2f174c4228",
+        "verified_commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+        "verified_tree": "0e83ad04bc2571a8cbe061e7f3f79ffad3663314",
+        "merged_commit": "a6b0ab3b610ec87c11107061f8dd3842bac9d790",
+        "archive_ref": "refs/verilantern/archive/self-hosting-refinement/runtime-self-hosting-pilot/a108182099294833331"
+      },
+      "resources": {
+        "status": "archived"
+      }
+    },
+    "ws2_reused_without_recreating_worktree": true
+  },
+  "real_environment_untouched": true
+}

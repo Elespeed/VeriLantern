@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "project_id": "delivery-orchestration",
+  "task_id": "capability-registry",
+  "protocol": "review_history_v1",
+  "reviewer": "gpt-6.2-sol-independent-reviewer",
+  "verdict": "pass",
+  "findings": [
+    {
+      "finding_id": "B-08",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "capability 查询使用缓存索引前须核对本地缓存证明、索引哈希与实时输入指纹",
+      "location": ""
+    },
+    {
+      "finding_id": "B-13",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "Linux/POSIX 环境下扫描子项目目录须跳过 .vl-*.lock 非目录锁文件",
+      "location": ""
+    }
+  ],
+  "open_findings": [],
+  "resolved_findings": [
+    {
+      "finding_id": "B-08",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "capability 查询使用缓存索引前须核对本地缓存证明、索引哈希与实时输入指纹",
+      "location": ""
+    },
+    {
+      "finding_id": "B-13",
+      "status": "resolved",
+      "resolved_in_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+      "resolution_evidence": [
+        "evidence/collected.json"
+      ],
+      "verified_by": "gpt-6.2-sol-independent-reviewer",
+      "notes": "在最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 上保持已修复并通过双环境 L3 回归复验。",
+      "severity": "major",
+      "summary": "Linux/POSIX 环境下扫描子项目目录须跳过 .vl-*.lock 非目录锁文件",
+      "location": ""
+    }
+  ],
+  "open_blocking_count": 0,
+  "limitations": [],
+  "evidence_sha256": {
+    "report.md": "473466082db839db12c708a585ecbe5a5b187fc261c28f227feb8a67a672a303",
+    "evidence/collected.json": "1f8f1ab59e640153a7a0682f5a0cd9925af1adaaf747c9fb5f7d49c21c7e9866"
+  },
+  "summary": "基于最新冻结提交 3e43151ebc7ad226e647f1635c5995178efbb104 复审通过（delivery_receipt L3 复用修复后双环境 L3 全量零失败）。",
+  "git": {
+    "head_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_tree": "954f13068ba342886e83fd6694fc9160b796117f",
+    "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+    "branch": "feat/delivery-orchestration",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/status.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/state.json",
+      ".verilantern/managed/projects/verilantern/status.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/status.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/state.json",
+      ".verilantern/managed/projects/verilantern/status.json"
+    ],
+    "status_ok": true
+  },
+  "recorded_at": "2026-12-14T02:33:35.241482+00:00",
+  "authoritative_source": "evidence/review-history.jsonl",
+  "history_status": "complete",
+  "event_count": 5,
+  "latest_event_id": "rev-a63b4fb59a7943b78c46744da7930f5c",
+  "review_round": 3
+}

@@ -1,0 +1,29 @@
+schema_version: 1
+kind: documentation-task
+id: delivery-receipt
+project_id: delivery-orchestration
+title: 确定性结构化交付回执生成
+depends_on:
+- branch-publication
+- review-protocol
+prompt: prompt.md
+state: state.json
+objectives:
+- 由 Python 引擎从任务状态、受控运行回执、审核与 Git 发布记录自动生成紧凑结构化交付信息
+exit_criteria:
+- 客观事实全自动生成、未知用量记 unknown、跳过与通过严格区分
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/delivery-receipt
+implementation_files:
+- src/verilantern/core/delivery_receipt.py
+interface_files:
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_delivery_receipt.py
+shared_dependencies:
+- src/verilantern/core/state_aggregator.py
+- src/verilantern/core/verification.py
+- src/verilantern/core/review_protocol.py
+- src/verilantern/core/publication.py
+- src/verilantern/agents/budget.py

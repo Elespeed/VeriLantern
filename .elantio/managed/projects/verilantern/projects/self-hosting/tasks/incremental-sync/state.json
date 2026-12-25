@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "task_id": "incremental-sync",
+  "revision": 0,
+  "status": "pending_acceptance",
+  "nodes": {
+    "draft": "planned"
+  },
+  "updated_at": "2026-12-07",
+  "remaining": [
+    "原 V1 P4–P7 的历史系统交付未重新验收。",
+    "跨领域的语义等价与下游执行仍由各域的授权门禁处理。"
+  ],
+  "evidence": [
+    "report.md",
+    "../../acceptance.md"
+  ]
+}

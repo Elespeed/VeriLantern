@@ -1,0 +1,8 @@
+schema_version: 1
+kind: documentation-project
+id: bootstrap-installer
+title: Bootstrap Installer
+parent_id: verilantern
+tasks:
+- tasks/installer-core/task.yaml
+- tasks/dsp-pilot/task.yaml

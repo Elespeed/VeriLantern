@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "dependency-scheduler",
+  "reviewer": "codex:gpt-6.2-sol+gpt-6-luna",
+  "verdict": "approve",
+  "findings": [],
+  "evidence_sha256": {
+    "report.md": "9fbf92a12ec90db7ab80a6c4104a5c207baa9fd9c413f9c9ef49ec081e14cce5",
+    "evidence/collected.json": "b63e532f6c72b400d2e6d16ec4291c0eded840491e48b898dda8262efc0227b4",
+    "evidence/wsl-junit.xml": "6c3d5d91320b5ff1922d774f54e3ebc3185da6573686c645a2eb57676bffb272"
+  },
+  "summary": "独立子 Agent 多轮审核与终审签字 approve",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "recorded_at": "2026-12-12T11:57:14.169964+00:00"
+}

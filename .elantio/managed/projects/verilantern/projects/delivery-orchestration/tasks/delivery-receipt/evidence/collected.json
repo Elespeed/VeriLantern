@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "project_id": "delivery-orchestration",
+  "task_id": "delivery-receipt",
+  "collected_at": "2026-12-14T02:33:43.851152+00:00",
+  "git": {
+    "head_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+    "candidate_tree": "954f13068ba342886e83fd6694fc9160b796117f",
+    "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+    "branch": "feat/delivery-orchestration",
+    "clean": false,
+    "source_clean": true,
+    "dirty_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/status.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/state.json",
+      ".verilantern/managed/projects/verilantern/status.json"
+    ],
+    "dirty_source_paths": [],
+    "dirty_delivery_paths": [
+      ".verilantern/capabilities.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/status.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154024-93abbff7ca/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/junit.xml",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/pytest.txt",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/global-policy/state.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+      ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/state.json",
+      ".verilantern/managed/projects/verilantern/status.json"
+    ],
+    "status_ok": true
+  },
+  "tests": {
+    "evidence_origin": "engine_executed",
+    "verified_execution": true,
+    "trust_boundary": "local_engine_controlled_process",
+    "run_id": "20261213T154140-48262f335b",
+    "runner_kind": "pytest",
+    "tier": "L3_full",
+    "exit_code": 0,
+    "source": "junit.xml",
+    "junit_sha256": "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94",
+    "stale_for_candidate_commit": false,
+    "command": "/usr/bin/python3 -B -m pytest -q -p no:cacheprovider -rs --junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml -- tests",
+    "total": 420,
+    "passed": 415,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 5,
+    "all_passed": true,
+    "coverage_required_test_files": [
+      "tests/unit/test_delivery_receipt.py"
+    ],
+    "coverage": {
+      "all_covered": true,
+      "details": {
+        "tests/unit/test_delivery_receipt.py": {
+          "module_prefix": "tests.unit.test_delivery_receipt",
+          "total": 22,
+          "passed": 22,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 0,
+          "covered_passed": true
+        }
+      },
+      "missing_or_failed": []
+    },
+    "execution_receipts": [
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/receipt.json",
+        "sha256": "44a35e5508e7c1538fc84b9aef00dcfe0fa52ed714ed268b30528743ebcb47ef",
+        "run_id": "20261213T154140-48262f335b",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L3_full",
+        "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+        "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests"
+        ],
+        "command": [
+          "/usr/bin/python3",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=/mnt/d/FPGA/VeriLantern/.verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261213T154140-48262f335b/junit.xml",
+          "--",
+          "tests"
+        ],
+        "environment": {
+          "os_name": "posix",
+          "system": "Linux",
+          "platform": "Linux-6.6.87.2-microsoft-standard-WSL2-x86_64-with-glibc2.35",
+          "python_version": "3.10.12",
+          "python_executable": "/usr/bin/python3",
+          "pytest_version": "9.2.0",
+          "verilator_requested": "/usr/local/bin/verilator",
+          "verilator_available": true,
+          "verilator_version": "Verilator 5.048 2026-04-26 rev v5.048",
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94",
+          "total": 420,
+          "passed": 415,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 5,
+          "skip_reasons": [
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_smoke-counter_smoke-pass-0]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_scoreboard_error-counter_bad_expectation-fail-1]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_mixed_matrix::test_sv_then_uvm_uses_the_same_tree",
+              "reason": "Verilator and UVM_HOME are required"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_smoke-counter_smoke-0-0]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_scoreboard_error-counter_bad_expectation-1-1]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            }
+          ],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "ccb39e1477dbc7159874426453fdad819bc08705547b2c97655e4f38f4df7b65",
+          "junit": "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94"
+        }
+      },
+      {
+        "path": ".verilantern/managed/projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/runs/20261214T022002-4c38f74ce4/receipt.json",
+        "sha256": "164f444c9311501c327951143b7a6fb8ff52dcd7069405d2f0eabe80c81e368d",
+        "run_id": "20261214T022002-4c38f74ce4",
+        "runner_kind": "pytest",
+        "isolated_snapshot": true,
+        "tier": "L3_full",
+        "candidate_commit": "3e43151ebc7ad226e647f1635c5995178efbb104",
+        "source_snapshot_sha256": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70",
+        "exit_code": 0,
+        "timed_out": false,
+        "passed": true,
+        "selected_targets": [
+          "tests"
+        ],
+        "command": [
+          "C:\\Python313\\python.exe",
+          "-B",
+          "-m",
+          "pytest",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "-rs",
+          "--junitxml=D:\\FPGA\\VeriLantern\\.verilantern\\managed\\projects\\verilantern\\projects\\delivery-orchestration\\tasks\\delivery-acceptance\\evidence\\runs\\20261214T022002-4c38f74ce4\\junit.xml",
+          "--",
+          "tests"
+        ],
+        "environment": {
+          "os_name": "nt",
+          "system": "Windows",
+          "platform": "Windows-11-10.0.26300-SP0",
+          "python_version": "3.13.5",
+          "python_executable": "C:\\Python313\\python.exe",
+          "pytest_version": "9.1.1",
+          "verilator_requested": "verilator",
+          "verilator_available": false,
+          "verilator_version": null,
+          "uvm_home_configured": false
+        },
+        "tests": {
+          "source": "junit.xml",
+          "junit_sha256": "43ae77ea2314b749a545c6a198aad87592c4ea67bdaa1176fdbd6408e45fd41c",
+          "total": 420,
+          "passed": 400,
+          "failed": 0,
+          "errors": 0,
+          "skipped": 20,
+          "skip_reasons": [
+            {
+              "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[True]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_debug_loop::test_debug_reproduce_repair_and_regression[False]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_design::test_separate_role_commits_simulate_a_new_design[counter]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_design::test_separate_role_commits_simulate_a_new_design[fifo]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_counter_uses_registered_snapshot[smoke-pass]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_counter_uses_registered_snapshot[bad_expectation-fail]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_counter_uses_registered_snapshot[silent-unknown]",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_matrix_resume_rechecks_hashes_and_runs_from_stage",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_matrix_incremental_reruns_only_changed_stage_and_dependents",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_recorded_seed_matches_real_argv_and_requires_check_marker",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_smoke-counter_smoke-pass-0]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_evaluate::test_real_uvm_counter[uvm_scoreboard_error-counter_bad_expectation-fail-1]",
+              "reason": "Verilator or UVM is unavailable"
+            },
+            {
+              "case": "tests.integration.test_mixed_matrix::test_sv_then_uvm_uses_the_same_tree",
+              "reason": "Verilator and UVM_HOME are required"
+            },
+            {
+              "case": "tests.integration.test_run::test_smoke_and_trace",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_lint_without_testbench",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_assertion_failure",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_compile_failure",
+              "reason": "Verilator is unavailable"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_smoke-counter_smoke-0-0]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.integration.test_run::test_uvm_case[uvm_scoreboard_error-counter_bad_expectation-1-1]",
+              "reason": "Set UVM_HOME to run UVM integration"
+            },
+            {
+              "case": "tests.unit.test_state_aggregator::test_symlink_task_rejected_without_following",
+              "reason": "当前环境无创建目录符号链接权限"
+            }
+          ],
+          "all_passed": true
+        },
+        "artifacts": {
+          "log": "d77bb0032ae8fa108c06a748cb4ff222712e6ee0d13d94e7677d5b6441135c0e",
+          "junit": "43ae77ea2314b749a545c6a198aad87592c4ea67bdaa1176fdbd6408e45fd41c"
+        }
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "report.md",
+      "exists": true,
+      "bytes": 1803,
+      "sha256": "bb29a6da90d4dbbad4cda90dd56ba2527867577df5401a1defd4b6358fca6feb"
+    },
+    {
+      "path": "evidence/collected.json",
+      "exists": true,
+      "bytes": 22189,
+      "sha256": "bdb931c4507a502fc64661f70b06f4331f70cdc17f0a1aaafb42e8e73baa0e9a"
+    },
+    {
+      "path": "evidence/review.json",
+      "exists": true,
+      "bytes": 12938,
+      "sha256": "c5cfeaf174abff7f2666715ac214ba6b8117b645b547d04fc2dfe27a89ec8f21"
+    },
+    {
+      "path": "evidence/review-history.jsonl",
+      "exists": true,
+      "bytes": 32879,
+      "sha256": "7a6c03861e8c7009508337cbfb6cf81febc5bbacd2d7018d7f4b44f5e486d552"
+    }
+  ],
+  "scoped_source_sha256": {
+    "src/verilantern/agents/budget.py": "52015d6c5e1faea29bf5fddcb586f1c58a4af11cb4c00a9b874cdea8e1628962",
+    "src/verilantern/core/delivery_receipt.py": "bc0e622db457b43ed98777194e2c677b054498b508f3d9a9e3dc3c25a2bc458e",
+    "src/verilantern/core/publication.py": "815476d42a49add8b6dc9de662bf7f127150a403c5c966392f1c263c9072bc24",
+    "src/verilantern/core/review_protocol.py": "9e71edff8e1af213474e34c5ba6f809506115e1ec7d394a8fab91eac217bb883",
+    "src/verilantern/core/state_aggregator.py": "be399ca1e95402073879bf7d78c689fcec67dde205567b32c6111a35e3e189a4",
+    "src/verilantern/core/verification.py": "f61b097be93f7dc9cabb0bfb4cfcad7cdee1d12aaec4eec57aaf6508819dc891",
+    "src/verilantern/task_cli.py": "60dbf15ce128332ee0bd8063cf70eda227882386ad84fc18727875758f8d1b59",
+    "tests/unit/test_delivery_receipt.py": "579755e640950a732a1ac2ee1c4517a12443c84dc048fa2c011bb0d0f95894de"
+  },
+  "junit_snapshot_history": {
+    "fc64934e6cf2a72f23696e523ca2024a1da4b8c5a1df34db2e22435f9dd5d57b": "55edc87f458d5b64787efd6c0401ade4e64514a67ce45642c9cd768e6e5dba6a",
+    "f6209c5437828278fa5bb76b1e2ea14ba8717ad199c1911b90534e37111bcc94": "1c7e3a14f9189195f28c93a0680e7e43fcdba3550d8765229070cfff49987c70"
+  }
+}

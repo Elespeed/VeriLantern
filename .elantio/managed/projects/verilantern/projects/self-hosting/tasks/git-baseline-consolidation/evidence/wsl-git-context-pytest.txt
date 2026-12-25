@@ -1,0 +1,4 @@
+/var/tmp/vl-git-accept.NS0OPp
+00203ba4ccce9d5528ad91a4868bd7c0645403f4
+...                                                                      [100%]
+3 passed in 0.52s

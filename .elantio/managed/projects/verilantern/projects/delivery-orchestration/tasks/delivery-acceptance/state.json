@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "task_id": "delivery-acceptance",
+  "revision": 5,
+  "status": "completed",
+  "nodes": {
+    "system-tests": "completed",
+    "cross-env-regression": "completed",
+    "docs-and-skills": "completed",
+    "fresh-session-pilot": "completed",
+    "independent-review": "completed"
+  },
+  "last_op_id": "89cb6cd2f1c149f1923d5d51924b7cc6",
+  "updated_at": "2026-12-14",
+  "base_commit": "6ea13d8585c600f7e8865a0001ecdfde6d46a883",
+  "started_upstream_fingerprints": {
+    "global-policy": "b7869dd3e8358ef6dd848c127c0d9f586b5378671ca4cfd8c43bc8a144c26a4e",
+    "branch-publication": "f0ca45408b4117237a2b201697d3c6525e66b12a36e45b31a3041521cc682fac",
+    "review-protocol": "160570a31a37211cf652c5f90ba9b366545eaa965a04ff27a2f253a1b2dfedcf",
+    "delivery-receipt": "34cc474cd53a7acdcf00ee46acdccee16a48433228c71967c0e088ce7269ce2f",
+    "github-handoff": "1acc9c979f0f80388faa43e036118dcdb3f07c40b557689e8576c4100b39e48e",
+    "capability-registry": "c4c63fa4829e814ed46d6306e9128cfc5cafb2e9c9006431b3fe5fbf3729614d"
+  },
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "cross-env-regression",
+      "fresh-session-pilot",
+      "independent-review"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "report.md",
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl",
+    "evidence/fresh-session-pilot.json",
+    "evidence/fresh-session-pilot.md"
+  ],
+  "upstream_fingerprints": {
+    "global-policy": "b7869dd3e8358ef6dd848c127c0d9f586b5378671ca4cfd8c43bc8a144c26a4e",
+    "branch-publication": "f0ca45408b4117237a2b201697d3c6525e66b12a36e45b31a3041521cc682fac",
+    "review-protocol": "160570a31a37211cf652c5f90ba9b366545eaa965a04ff27a2f253a1b2dfedcf",
+    "delivery-receipt": "34cc474cd53a7acdcf00ee46acdccee16a48433228c71967c0e088ce7269ce2f",
+    "github-handoff": "1acc9c979f0f80388faa43e036118dcdb3f07c40b557689e8576c4100b39e48e",
+    "capability-registry": "c4c63fa4829e814ed46d6306e9128cfc5cafb2e9c9006431b3fe5fbf3729614d"
+  }
+}

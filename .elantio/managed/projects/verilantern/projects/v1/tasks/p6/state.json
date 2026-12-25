@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "task_id": "p6",
+  "status": "pending_acceptance",
+  "updated_at": "2026-12-06",
+  "summary": "公开 counter 的真实独立审核通过，状态 ready；临时仓库已测试本地快进和拒绝分支冲突。",
+  "remaining": [
+    "补齐目标基线变化后的候选生成与重新验收。"
+  ],
+  "implementation_commit": "517a42e",
+  "evidence": [
+    "report.md"
+  ]
+}

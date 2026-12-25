@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: model-policy
+nodes:
+- id: design
+  depends_on: []
+  objective: 确定 AGENTS.md 唯一入口模型规范、router 默认修正方案与 budget 委派记录字段。
+- id: implementation
+  depends_on:
+  - design
+  objective: 更新 AGENTS.md、SKILL.md、agents/router.py、agents/budget.py、handoff.py 与 context_builder.py。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 针对性单测覆盖默认路由无冲突、显式自定义兼容、委派记录与 unknown 标注、交接加载。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实际变更与边界条件。

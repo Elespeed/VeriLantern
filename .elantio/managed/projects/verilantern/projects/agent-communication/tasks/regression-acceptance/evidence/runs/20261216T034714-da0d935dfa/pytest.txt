@@ -1,0 +1,23 @@
+ss.....ss.sss.ss.s.......sss.ssssss..................................... [ 15%]
+........................................................................ [ 31%]
+........................................................................ [ 47%]
+........................................................................ [ 63%]
+........................................................................ [ 79%]
+.....................................................s.................. [ 95%]
+.....................                                                    [100%]
+=========================== short test summary info ===========================
+SKIPPED [2] tests\integration\test_debug_loop.py:15: Verilator is unavailable
+SKIPPED [2] tests\integration\test_design.py:14: Verilator is unavailable
+SKIPPED [3] tests\integration\test_evaluate.py:57: Verilator is unavailable
+SKIPPED [1] tests\integration\test_evaluate.py:76: Verilator is unavailable
+SKIPPED [1] tests\integration\test_evaluate.py:111: Verilator is unavailable
+SKIPPED [1] tests\integration\test_evaluate.py:160: Verilator is unavailable
+SKIPPED [2] tests\integration\test_evaluate.py:226: Verilator or UVM is unavailable
+SKIPPED [1] tests\integration\test_mixed_matrix.py:15: Verilator and UVM_HOME are required
+SKIPPED [1] tests\integration\test_run.py:38: Verilator is unavailable
+SKIPPED [1] tests\integration\test_run.py:50: Verilator is unavailable
+SKIPPED [1] tests\integration\test_run.py:56: Verilator is unavailable
+SKIPPED [1] tests\integration\test_run.py:62: Verilator is unavailable
+SKIPPED [2] tests\integration\test_run.py:73: Set UVM_HOME to run UVM integration
+SKIPPED [1] tests\unit\test_state_aggregator.py:316: 当前环境无创建目录符号链接权限
+433 passed, 20 skipped in 749.40s (0:12:29)

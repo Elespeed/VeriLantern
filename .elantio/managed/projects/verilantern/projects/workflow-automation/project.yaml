@@ -1,0 +1,15 @@
+schema_version: 1
+kind: documentation-project
+id: workflow-automation
+title: Workflow Automation — 确定性工作流自动化
+parent_id: verilantern
+scope: 将确定性工程管理操作转移至 Python 工作流引擎：状态聚合、依赖调度、上下文构建、生命周期自动化、Agent 预算管理与系统级验收
+prompt: prompt.md
+status: status.json
+tasks:
+- tasks/state-aggregation/task.yaml
+- tasks/dependency-scheduler/task.yaml
+- tasks/context-builder/task.yaml
+- tasks/lifecycle-automation/task.yaml
+- tasks/agent-budget/task.yaml
+- tasks/automation-acceptance/task.yaml

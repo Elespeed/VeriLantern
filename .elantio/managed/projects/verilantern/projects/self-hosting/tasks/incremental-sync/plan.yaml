@@ -1,0 +1,13 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: incremental-sync
+nodes:
+- id: freeze-inputs
+  depends_on: []
+  objective: 校验 Prompt、规范、计划和依赖输出，并留存修订。
+- id: reuse
+  depends_on: [freeze-inputs]
+  objective: 依据阶段定义及上下游关系验证可复用的证据。
+- id: verify
+  depends_on: [reuse]
+  gate: 执行 Verilator 增量、证据拒绝和 V1 依赖影响测试。

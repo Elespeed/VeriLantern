@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "task_id": "automation-acceptance",
+  "revision": 6,
+  "status": "completed",
+  "nodes": {
+    "system-tests": "completed",
+    "cross-env-regression": "completed",
+    "self-hosting-pilot": "completed",
+    "docs-and-skills": "completed",
+    "independent-review": "completed"
+  },
+  "updated_at": "2026-12-13",
+  "remaining": [],
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/cross-session-pilot.json",
+    "evidence/cross-session-pilot.md",
+    "evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+    "evidence/runs/20261213T083904-14112f7148/receipt.json",
+    "evidence/runs/20261213T084016-181731c6ed/receipt.json",
+    "evidence/runs/20261213T084030-675e72fac3/receipt.json"
+  ],
+  "started_upstream_fingerprints": {
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0",
+    "dependency-scheduler": "e32cac0ace66446c958be3081abb998f5ee15e652c93a1ad604b8e3aa8eb487f",
+    "context-builder": "c631ae97a3c4f62851201f07ffa08f1367e1207558a9456b2dfd139ec90f9d7b",
+    "lifecycle-automation": "666f18fe03229cd2a6468f2c82429a1dbc944319940f09e261c80be79421a683",
+    "agent-budget": "fd100b937d4387b78f9212a0f16134a3434e3c52088168a52c877ef5e736e9a2"
+  },
+  "upstream_fingerprints": {
+    "state-aggregation": "1adbcc7891787f1f7b0c59e815dc4fbc8849cf99fd8ad55ad50bf4e1eceb2fb0",
+    "dependency-scheduler": "e32cac0ace66446c958be3081abb998f5ee15e652c93a1ad604b8e3aa8eb487f",
+    "context-builder": "c631ae97a3c4f62851201f07ffa08f1367e1207558a9456b2dfd139ec90f9d7b",
+    "lifecycle-automation": "666f18fe03229cd2a6468f2c82429a1dbc944319940f09e261c80be79421a683",
+    "agent-budget": "fd100b937d4387b78f9212a0f16134a3434e3c52088168a52c877ef5e736e9a2"
+  },
+  "last_op_id": "f96bf942448c4419b4769abe6512c5c9",
+  "retry_count": 0,
+  "base_commit": "15be3f82c286d80c18790949b187fcf230098e57",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "system-tests",
+      "cross-env-regression",
+      "self-hosting-pilot",
+      "independent-review"
+    ]
+  },
+  "reason": "R3 F001 冻结源码双环境实跑、作用域覆盖与双路独立复核全部通过"
+}

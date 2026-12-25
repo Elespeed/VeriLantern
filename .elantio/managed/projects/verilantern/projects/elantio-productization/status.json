@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "project_id": "elantio-productization",
+  "parent_id": "verilantern",
+  "task_states": [
+    "tasks/t01-stabilize-baseline/state.json",
+    "tasks/t02-rebrand-elantio/state.json",
+    "tasks/t03-launcher-and-upgrade/state.json",
+    "tasks/t04-native-host-execution/state.json",
+    "tasks/t05-verification-decoupling/state.json",
+    "tasks/t06-agent-feedback/state.json"
+  ],
+  "status": "pending_acceptance",
+  "healthy": true,
+  "source_fingerprint": "f4831c75676cd88eb1770bdde88580956f3aed35323f1d2009d00350405ffcff",
+  "summary": {
+    "total_tasks": 6,
+    "direct_tasks": 6,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "pending_acceptance": 6
+    },
+    "acceptance_counts": {
+      "pending": 6
+    },
+    "integration_counts": {
+      "unknown": 6
+    },
+    "resource_counts": {
+      "unrecorded": 6
+    },
+    "nodes": {
+      "total": 0,
+      "completed": 0,
+      "pending": 0,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [],
+    "tasks": {
+      "t01-stabilize-baseline": {
+        "title": "T01 收口 #6/#7 稳定迁移源基线",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history",
+          "reason": "Code implemented and reviewed (APPROVE_WITH_LIMITATIONS in Issue #8 comment 8067066233); full L3 regression deferred per user directive"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": "2026-12-25",
+        "healthy": true
+      },
+      "t02-rebrand-elantio": {
+        "title": "T02 全面更名 Elantio",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history",
+          "reason": "Code implemented and reviewed (APPROVE_WITH_LIMITATIONS in Issue #8 comment 8067066233); full L3 regression deferred per user directive"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": "2026-12-25",
+        "healthy": true
+      },
+      "t03-launcher-and-upgrade": {
+        "title": "T03 全局启动器、多版本内核池与无损迁移",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history",
+          "reason": "Code implemented and reviewed (APPROVE_WITH_LIMITATIONS in Issue #8 comment 8067066233); full L3 regression deferred per user directive"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": "2026-12-25",
+        "healthy": true
+      },
+      "t04-native-host-execution": {
+        "title": "T04 Windows 原生宿主与 WSL 按需执行适配",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history",
+          "reason": "Code implemented and reviewed (APPROVE_WITH_LIMITATIONS in Issue #8 comment 8067066233); full L3 regression deferred per user directive"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": "2026-12-25",
+        "healthy": true
+      },
+      "t05-verification-decoupling": {
+        "title": "T05 回归解耦与待回归池",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history",
+          "reason": "Code implemented and reviewed (APPROVE_WITH_LIMITATIONS in Issue #8 comment 8067066233); full L3 regression deferred per user directive"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": "2026-12-25",
+        "healthy": true
+      },
+      "t06-agent-feedback": {
+        "title": "T06 轻量 Agent 反馈闭环",
+        "status": "pending_acceptance",
+        "depends_on": [],
+        "execution": {
+          "status": "pending_acceptance",
+          "source": "state.json",
+          "binding": "unbound_history",
+          "reason": "Code implemented and reviewed (APPROVE_WITH_LIMITATIONS in Issue #8 comment 8067066233); full L3 regression deferred per user directive"
+        },
+        "acceptance": {
+          "verdict": "pending",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": "2026-12-25",
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
+}

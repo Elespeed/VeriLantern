@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "project_id": "workflow-automation",
+  "task_id": "state-aggregation",
+  "collected_at": "2026-12-12T11:20:48.751759+00:00",
+  "git": {
+    "head_commit": "2446c893240834015ef52c1e45c7cab82fc6966a",
+    "branch": "feat/workflow-automation",
+    "clean": false
+  },
+  "tests": {
+    "source": "wsl-junit.xml",
+    "command": "pytest tests/unit/test_state_aggregator.py tests/unit/test_managed_storage.py tests/unit/test_activation_cli.py",
+    "total": 19,
+    "passed": 19,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "all_passed": true
+  },
+  "files": [
+    {
+      "path": "report.md",
+      "exists": true,
+      "bytes": 1500,
+      "sha256": "1606756fb03005f3ca74f7288558538ae7b9e52845127f0ffdb7fe7e33c23893"
+    },
+    {
+      "path": "evidence/windows-pytest.txt",
+      "exists": true,
+      "bytes": 2774,
+      "sha256": "10dfa4e49aa240f9fb2566f5e61d2d6b1a334e7c15eb6ec30ac198a71d99541a"
+    },
+    {
+      "path": "evidence/windows-junit.xml",
+      "exists": true,
+      "bytes": 2987,
+      "sha256": "f2d127a971bd8f8ae9478c04eca859229a6a34993223cf8f1241cf2215fb1687"
+    },
+    {
+      "path": "evidence/wsl-pytest.txt",
+      "exists": true,
+      "bytes": 2567,
+      "sha256": "30dce1759d4a7019a42913754613b3f998f2141b5971b2fba18f78cb989908a8"
+    },
+    {
+      "path": "evidence/wsl-junit.xml",
+      "exists": true,
+      "bytes": 2777,
+      "sha256": "b87bad0180d4ae73cca1e2aa5d0fb4db3060923d6076b20d8527a8cd5e470926"
+    },
+    {
+      "path": "evidence/review-summary.md",
+      "exists": true,
+      "bytes": 1399,
+      "sha256": "090a17f7b764b108d5287cdabebc0e0f103d5bfcf23c8349a137e0b433b9d603"
+    }
+  ]
+}

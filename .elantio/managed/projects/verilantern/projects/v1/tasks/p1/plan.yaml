@@ -1,0 +1,12 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p1
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 创建 Workspace、子范围 Project、Task 和 prompt；校验版本、ID、路径、字段、计划闭包和强制 gate；单写者锁和原子状态；经注册的 FakeBackend 执行 fixture、产生可校验报告；兼容旧
+    CLI
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: 自然语言输入 fixture → 合法计划 → fake 节点执行 → 报告；旧 CLI 正常

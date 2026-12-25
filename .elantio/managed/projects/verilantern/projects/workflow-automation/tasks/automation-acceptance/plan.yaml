@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: automation-acceptance
+nodes:
+- id: system-tests
+  depends_on: []
+  gate: 编写并执行涵盖全部 14 项系统级场景的集成验收测试套件。
+- id: cross-env-regression
+  depends_on: [system-tests]
+  gate: 在 Windows 与 WSL（含真实 Verilator）执行全量回归并留档测试输出。
+- id: self-hosting-pilot
+  depends_on: [cross-env-regression]
+  gate: 选取真实任务执行自举试点并采集升级前后可核验对比指标。
+- id: docs-and-skills
+  depends_on: [self-hosting-pilot]
+  objective: 更新 README、架构文档、权威来源与派生关系说明、CLI 示例、历史迁移方案与相关 Skill。
+- id: independent-review
+  depends_on: [docs-and-skills]
+  gate: 独立子 Agent 复核全部源码、证据与未完成事项清单。

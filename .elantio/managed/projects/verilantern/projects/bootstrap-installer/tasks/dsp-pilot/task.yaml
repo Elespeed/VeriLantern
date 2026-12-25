@@ -1,0 +1,24 @@
+schema_version: 1
+kind: documentation-task
+id: dsp-pilot
+project_id: bootstrap-installer
+title: DSP 真实工程无损安装试点与验收
+depends_on:
+- installer-core
+prompt: prompt.md
+state: state.json
+plan: plan.yaml
+report: report.md
+objectives:
+- 在隔离 DSP 副本上验证安装器 `dry-run`/`install`/`check`/幂等重跑与 `status`/`doctor`。
+- 在安装器通过验收后，向本地真实 `Elespeed/dsp` 仓库安全接入同一精确候选提交（`software` profile），保留全部既有代码与工作树改动。
+- 核对 DSP 原生 Visual Studio `Debug|Win32` 构建或离线测试入口并记录客观证据，不自动提交或推送 DSP 仓库。
+exit_criteria:
+- 隔离副本与真实 DSP 仓库均通过 `vl install --check`、幂等重跑与最小接入验收，且原有工作树零误改。
+implementation_files:
+- .verilantern/managed/projects/verilantern/projects/bootstrap-installer/tasks/dsp-pilot/report.md
+interface_files: []
+test_files:
+- tests/integration/test_installer_cli.py
+shared_dependencies:
+- src/verilantern/core/installer.py

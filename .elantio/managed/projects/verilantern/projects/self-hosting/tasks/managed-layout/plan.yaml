@@ -1,0 +1,13 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: managed-layout
+nodes:
+- id: inventory
+  depends_on: []
+  objective: 核对历史 Project 与 Task 的路径和运行时边界。
+- id: migrate
+  depends_on: [inventory]
+  objective: 迁移托管记录，登记清单与草稿接口。
+- id: verify
+  depends_on: [migrate]
+  gate: 核对历史文件、导航和无 Workspace 的 CLI 建档。

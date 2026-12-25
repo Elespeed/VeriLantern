@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "pilot_target": "workflow-automation/dependency-scheduler",
+  "baseline_commit": "447885cd35ac1e31500a69c172532cbd27bf17ea",
+  "measurements": {
+    "context_loading": {
+      "before_full_managed_files": 151,
+      "before_full_managed_chars": 260178,
+      "before_subproject_files": 32,
+      "before_subproject_chars": 31769,
+      "after_context_json_chars": 3046,
+      "after_context_compact_text_chars": 1169,
+      "reduction_vs_full_managed_text_pct": 99.55,
+      "reduction_vs_subproject_text_pct": 96.32
+    },
+    "manual_maintenance_ops_per_task_completion": {
+      "before_manual_file_edits": 4,
+      "before_files": [
+        "task state.json",
+        "workflow-automation/status.json",
+        "workflow-automation/README.md",
+        "verilantern/status.json"
+      ],
+      "after_manual_derived_edits": 0,
+      "after_deterministic_cli_calls": 1
+    },
+    "agent_calls_and_tokens": {
+      "agent_calls_for_status_sync_before": "manual_agent_edit_per_transition",
+      "agent_calls_for_status_sync_after": 0,
+      "token_usage_measurement": "unknown (harness does not expose raw provider token counters; not fabricated)"
+    },
+    "state_consistency": {
+      "repository_healthy": true,
+      "issues_count": 0,
+      "second_sync_written_files": [],
+      "idempotent_zero_diff": true,
+      "scheduler_valid": true,
+      "scheduler_ready_after_task01": [
+        "dependency-scheduler"
+      ]
+    }
+  }
+}

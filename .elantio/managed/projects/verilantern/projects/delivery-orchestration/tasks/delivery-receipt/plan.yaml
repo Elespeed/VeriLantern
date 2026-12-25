@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: delivery-receipt
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计确定性交付回执数据结构与紧凑 Markdown/YAML 渲染规范，隔离客观事实与语义说明。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 core/delivery_receipt.py 并接入 CLI。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单元测试覆盖全量客观事实聚合、skipped 与 passed 分离、unknown 用量、历史 pending_acceptance 保留与幂等渲染。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实现、格式紧凑度与证据记录。

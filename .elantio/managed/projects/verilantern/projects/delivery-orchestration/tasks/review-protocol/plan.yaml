@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: review-protocol
+nodes:
+- id: design
+  depends_on: []
+  objective: 设计单权威 review-history.jsonl 派生 review.json 协议与跨机器运行证据信任等级模型。
+- id: implementation
+  depends_on:
+  - design
+  objective: 实现 core/review_protocol.py 并扩展 verification.py、lifecycle.py 与 CLI。
+- id: verification
+  depends_on:
+  - implementation
+  gate: 单元测试覆盖事件追加、缺陷状态流转、派生一致性、历史 unknown 兼容及跨机器账本缺失降级/重验/外部证明。
+- id: review
+  depends_on:
+  - verification
+  gate: 独立审核实现、信任边界与证据记录。

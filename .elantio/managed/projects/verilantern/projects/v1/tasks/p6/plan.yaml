@@ -1,0 +1,11 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: p6
+nodes:
+- id: implementation
+  depends_on: []
+  objective: 对同一版本执行独立只读审核和程序门禁；输出需求追踪、TaskResult 及失败报告；以证据更新 Project Memory；显式 integrate、目标 ref 比较和竞争/冲突处理
+- id: acceptance
+  depends_on:
+  - implementation
+  gate: 版本对应的证据、审查结果、合并状态正确

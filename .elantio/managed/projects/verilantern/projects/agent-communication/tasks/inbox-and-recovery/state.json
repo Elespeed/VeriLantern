@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "task_id": "inbox-and-recovery",
+  "revision": 2,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "last_op_id": "01ca77a809884ad4809a4f8a530f481c",
+  "updated_at": "2026-12-16",
+  "base_commit": "9ddb02f388301dd05f7cd87299b77f5c55606fb9",
+  "started_upstream_fingerprints": {
+    "message-routing": "85d0ba15a4f6e868ee634b144cb0091cc02545cf35dbce638abe26a46784434f",
+    "protocol-extension": "17935a28cbb2d134ba8e4a247c53fbc93c3f14283fa83d2e47f4cb46f69973fb",
+    "identity-registry": "6648b1bdd69b69f172d3e1f5d6ea77175b293937cc7dbc6d8c6c4958fba4932c"
+  },
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "remaining": [],
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl",
+    "evidence/issue-5-review-7759506213.md"
+  ],
+  "upstream_fingerprints": {
+    "message-routing": "85d0ba15a4f6e868ee634b144cb0091cc02545cf35dbce638abe26a46784434f",
+    "protocol-extension": "17935a28cbb2d134ba8e4a247c53fbc93c3f14283fa83d2e47f4cb46f69973fb",
+    "identity-registry": "6648b1bdd69b69f172d3e1f5d6ea77175b293937cc7dbc6d8c6c4958fba4932c"
+  }
+}

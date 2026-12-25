@@ -1,0 +1,42 @@
+schema_version: 1
+kind: documentation-task
+id: final-closeout
+project_id: workflow-efficiency
+title: 最终收尾与边界核查（F1-F5）
+depends_on:
+- model-policy
+- verification-policy
+- verification-efficiency
+prompt: prompt.md
+state: state.json
+objectives:
+- 'F1: 整理 AGENTS.md 为唯一默认模型选型表格规范'
+- 'F2: 精简 agents/ 冗余默认路由与硬编码模型表，保留真实调用路径与可选纯 CLI 兼容后端'
+- 'F3: 统一验证默认模式文档与实际语义，核查并加固作用域级证据继承安全边界'
+- 'F4-F5: 完成定向测试、Balanced 收口验收、一次聚焦独立审核与最终 DELIVERY（等待主干集成授权）'
+exit_criteria:
+- AGENTS.md 表格唯一、agents/ 无硬编码默认模型冲突、模式默认值与文档一致、作用域继承覆盖上游依赖与环境兼容边界、定向测试及独立审核通过
+plan: plan.yaml
+report: report.md
+implementation_files:
+- AGENTS.md
+- skills/verilantern-engineering/SKILL.md
+- src/verilantern/agents/router.py
+- src/verilantern/agents/codex.py
+- src/verilantern/agents/review.py
+- src/verilantern/core/verification.py
+- src/verilantern/task_cli.py
+interface_files:
+- src/verilantern/core/policy.py
+- src/verilantern/core/lifecycle.py
+- src/verilantern/core/delivery_receipt.py
+test_files:
+- tests/unit/test_model_policy.py
+- tests/unit/test_codex_backend.py
+- tests/unit/test_agent_budget.py
+- tests/unit/test_verification_policy.py
+- tests/unit/test_verification_efficiency.py
+shared_dependencies:
+- src/verilantern/core/scheduler.py
+- src/verilantern/core/storage.py
+- src/verilantern/agents/budget.py

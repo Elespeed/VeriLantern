@@ -1,0 +1,30 @@
+schema_version: 1
+kind: documentation-task
+id: inbox-and-recovery
+project_id: agent-communication
+title: 只读 inbox CLI、事务恢复与远端对账
+depends_on:
+- message-routing
+prompt: prompt.md
+state: state.json
+objectives:
+- 实现严格只读的 verilantern inbox CLI（支持 text/json、待办/阻断原因、最小上下文、回复目标与远端回复对账），复用既有 handoff tx 租约并冻结 v2 身份字段，明确同 Workspace 恢复与跨设备并发边界。
+exit_criteria:
+- inbox 只读不落盘、handoff tx 身份冻结与异常恢复、远端对账提示与 CLI 往返测试通过。
+plan: plan.yaml
+report: report.md
+capability_id: agent-communication/inbox-and-recovery
+implementation_files:
+- src/verilantern/core/agent_comm.py
+- src/verilantern/core/handoff.py
+- src/verilantern/cli.py
+- src/verilantern/task_cli.py
+interface_files:
+- src/verilantern/core/delivery_receipt.py
+test_files:
+- tests/unit/test_agent_communication.py
+- tests/unit/test_github_handoff.py
+- tests/unit/test_handoff.py
+shared_dependencies:
+- src/verilantern/core/policy.py
+- src/verilantern/core/context_builder.py

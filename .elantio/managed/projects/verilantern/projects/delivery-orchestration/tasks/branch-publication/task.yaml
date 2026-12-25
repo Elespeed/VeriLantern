@@ -1,0 +1,27 @@
+schema_version: 1
+kind: documentation-task
+id: branch-publication
+project_id: delivery-orchestration
+title: 安全候选分支发布与回执
+depends_on:
+- global-policy
+prompt: prompt.md
+state: state.json
+objectives:
+- 复用 Git 生命周期实现安全非强制候选分支发布，核验远端 SHA、敏感信息与范围，持久化发布回执并支持失败/冲突重试
+exit_criteria:
+- 非强制发布、敏感信息拦截、远端 SHA 核验、独立重试与发布/集成边界清晰
+plan: plan.yaml
+report: report.md
+capability_id: delivery-orchestration/branch-publication
+implementation_files:
+- src/verilantern/core/publication.py
+interface_files:
+- src/verilantern/task_cli.py
+- src/verilantern/core/lifecycle.py
+test_files:
+- tests/unit/test_publication.py
+shared_dependencies:
+- src/verilantern/core/policy.py
+- src/verilantern/core/context_builder.py
+- src/verilantern/core/storage.py

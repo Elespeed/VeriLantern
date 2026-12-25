@@ -1,0 +1,690 @@
+{
+  "schema_version": 1,
+  "project_id": "verilantern",
+  "child_projects": [
+    "projects/agent-communication/status.json",
+    "projects/bootstrap-installer/status.json",
+    "projects/delivery-orchestration/status.json",
+    "projects/elantio-productization/status.json",
+    "projects/self-hosting/status.json",
+    "projects/v1/status.json",
+    "projects/workflow-automation/status.json",
+    "projects/workflow-efficiency/status.json"
+  ],
+  "status": "pending_acceptance",
+  "healthy": true,
+  "source_fingerprint": "6f82b98d963e748c6261db68fe74802b913e3d7cb4cb2c1470cd114f91240aae",
+  "summary": {
+    "total_tasks": 47,
+    "direct_tasks": 0,
+    "descendant_projects": 8,
+    "execution_counts": {
+      "completed": 33,
+      "draft": 2,
+      "pending_acceptance": 12
+    },
+    "acceptance_counts": {
+      "pass": 23,
+      "pending": 12,
+      "recorded_completed": 10,
+      "unknown": 2
+    },
+    "integration_counts": {
+      "merged": 1,
+      "unknown": 46
+    },
+    "resource_counts": {
+      "preview_complete": 1,
+      "unrecorded": 46
+    },
+    "nodes": {
+      "total": 147,
+      "completed": 99,
+      "pending": 48,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "item": "原 V1 P4–P7 的历史系统交付未重新验收。"
+      },
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "item": "跨领域的语义等价与下游执行仍由各域的授权门禁处理。"
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "item": "从自然语言生成新设计的冻结契约。"
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "item": "在同一次执行中完成真实角色链路。"
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "item": "完成完整 Task 与 Debug 中断恢复。"
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "item": "验证 FIFO 指针缺陷并实测单次不中断修复闭环。"
+      },
+      {
+        "project": "v1",
+        "task": "p6",
+        "item": "补齐目标基线变化后的候选生成与重新验收。"
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "item": "补齐 C03、C06、C07、C08 基准和两条单次完成的真实 Agent 任务。"
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "item": "验证 VCS 与独立 Questa 实机。"
+      },
+      {
+        "project": "v1",
+        "task": "self-hosting-refactor",
+        "item": "由未参与实施的审核者复核迁移与证据。"
+      }
+    ],
+    "evidence_index": [
+      {
+        "project": "agent-communication",
+        "task": "identity-registry",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/identity-registry/evidence/issue-5-review-7741071753.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "inbox-and-recovery",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/inbox-and-recovery/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "message-routing",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/message-routing/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "protocol-extension",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/review-history.jsonl",
+          "projects/verilantern/projects/agent-communication/tasks/protocol-extension/evidence/issue-5-review-7759506213.md"
+        ]
+      },
+      {
+        "project": "agent-communication",
+        "task": "regression-acceptance",
+        "paths": [
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-review-7759506213.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-fresh-session.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/issue-5-r3-directed-checks.md",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review.json",
+          "projects/verilantern/projects/agent-communication/tasks/regression-acceptance/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "branch-publication",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/branch-publication/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "capability-registry",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/capability-registry/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "delivery-acceptance",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/review-history.jsonl",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-acceptance/evidence/fresh-session-pilot.md"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "delivery-receipt",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/delivery-receipt/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "github-handoff",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/github-handoff/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "global-policy",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/global-policy/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "delivery-orchestration",
+        "task": "review-protocol",
+        "paths": [
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/report.md",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/collected.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review.json",
+          "projects/verilantern/projects/delivery-orchestration/tasks/review-protocol/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "git-baseline-consolidation",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/handoff.json",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-before.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/artifacts/pilot-candidates.bundle",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-uvm-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-git-context-junit.xml",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/integration-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/wsl-cleanup.txt",
+          "projects/verilantern/projects/self-hosting/tasks/git-baseline-consolidation/evidence/git-after.txt"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "incremental-sync",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/incremental-sync/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "managed-layout",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/managed-layout/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "resource-lifecycle",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/report.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/windows-final-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-pytest.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/wsl-lifecycle.txt",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/review.md",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/isolated-legacy-migration.json",
+          "projects/verilantern/projects/self-hosting/tasks/resource-lifecycle/evidence/real-read-only-preview.json"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-doc-bridge",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-doc-bridge/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-self-hosting-pilot",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md",
+          "projects/verilantern/projects/self-hosting/tasks/runtime-self-hosting-pilot/evidence/pilot.json"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "runtime-software-domain",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/runtime-software-domain/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "self-hosting",
+        "task": "unified-activation",
+        "paths": [
+          "projects/verilantern/projects/self-hosting/tasks/unified-activation/report.md",
+          "projects/verilantern/projects/self-hosting/acceptance.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p0",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p0/report.md",
+          "projects/verilantern/projects/v1/tasks/p0/evidence/P0-results.json"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p1",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p1/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p2",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p2/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p3",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p3/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p4",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p4/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p5",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p5/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p6",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p6/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "p7",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/p7/report.md"
+        ]
+      },
+      {
+        "project": "v1",
+        "task": "self-hosting-refactor",
+        "paths": [
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/report.md",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/migration-check.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/cli-pytest.txt",
+          "projects/verilantern/projects/v1/tasks/self-hosting-refactor/evidence/windows-pytest.txt"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "agent-budget",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/agent-budget/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "automation-acceptance",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/review.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/cross-session-pilot.md",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083850-c30d4fba7a/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T083904-14112f7148/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084016-181731c6ed/receipt.json",
+          "projects/verilantern/projects/workflow-automation/tasks/automation-acceptance/evidence/runs/20261213T084030-675e72fac3/receipt.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "context-builder",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/context-builder/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "dependency-scheduler",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/dependency-scheduler/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "lifecycle-automation",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/lifecycle-automation/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-automation",
+        "task": "state-aggregation",
+        "paths": [
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/collected.json",
+          "projects/verilantern/projects/workflow-automation/tasks/state-aggregation/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "final-closeout",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/final-closeout/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "model-policy",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/model-policy/evidence/review-history.jsonl"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "verification-efficiency",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-efficiency/evidence/review.json"
+        ]
+      },
+      {
+        "project": "workflow-efficiency",
+        "task": "verification-policy",
+        "paths": [
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/collected.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review.json",
+          "projects/verilantern/projects/workflow-efficiency/tasks/verification-policy/evidence/review-history.jsonl"
+        ]
+      }
+    ],
+    "tasks": {},
+    "children": {
+      "agent-communication": {
+        "title": "Agent Communication — 逻辑身份、定向消息路由与跨会话恢复",
+        "status": "completed",
+        "healthy": true,
+        "total_tasks": 5,
+        "execution_counts": {
+          "completed": 5
+        },
+        "acceptance_counts": {
+          "pass": 5
+        },
+        "integration_counts": {
+          "unknown": 5
+        },
+        "resource_counts": {
+          "unrecorded": 5
+        },
+        "nodes": {
+          "total": 20,
+          "completed": 20,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "bootstrap-installer": {
+        "title": "Bootstrap Installer",
+        "status": "planned",
+        "healthy": true,
+        "total_tasks": 2,
+        "execution_counts": {
+          "draft": 2
+        },
+        "acceptance_counts": {
+          "unknown": 2
+        },
+        "integration_counts": {
+          "unknown": 2
+        },
+        "resource_counts": {
+          "unrecorded": 2
+        },
+        "nodes": {
+          "total": 4,
+          "completed": 0,
+          "pending": 4,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "delivery-orchestration": {
+        "title": "Delivery Orchestration — 交付编排、跨会话交接与能力地图",
+        "status": "completed",
+        "healthy": true,
+        "total_tasks": 7,
+        "execution_counts": {
+          "completed": 7
+        },
+        "acceptance_counts": {
+          "pass": 7
+        },
+        "integration_counts": {
+          "unknown": 7
+        },
+        "resource_counts": {
+          "unrecorded": 7
+        },
+        "nodes": {
+          "total": 29,
+          "completed": 29,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "elantio-productization": {
+        "title": "Elantio 产品化升级（合批实施）",
+        "status": "pending_acceptance",
+        "healthy": true,
+        "total_tasks": 6,
+        "execution_counts": {
+          "pending_acceptance": 6
+        },
+        "acceptance_counts": {
+          "pending": 6
+        },
+        "integration_counts": {
+          "unknown": 6
+        },
+        "resource_counts": {
+          "unrecorded": 6
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "self-hosting": {
+        "title": "VeriLantern 自举运行时",
+        "status": "pending_acceptance",
+        "healthy": true,
+        "total_tasks": 8,
+        "execution_counts": {
+          "completed": 7,
+          "pending_acceptance": 1
+        },
+        "acceptance_counts": {
+          "pass": 1,
+          "pending": 1,
+          "recorded_completed": 6
+        },
+        "integration_counts": {
+          "merged": 1,
+          "unknown": 7
+        },
+        "resource_counts": {
+          "preview_complete": 1,
+          "unrecorded": 7
+        },
+        "nodes": {
+          "total": 30,
+          "completed": 9,
+          "pending": 21,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "v1": {
+        "title": "V1 — Engineering Framework",
+        "status": "pending_acceptance",
+        "healthy": true,
+        "total_tasks": 9,
+        "execution_counts": {
+          "completed": 4,
+          "pending_acceptance": 5
+        },
+        "acceptance_counts": {
+          "pending": 5,
+          "recorded_completed": 4
+        },
+        "integration_counts": {
+          "unknown": 9
+        },
+        "resource_counts": {
+          "unrecorded": 9
+        },
+        "nodes": {
+          "total": 23,
+          "completed": 0,
+          "pending": 23,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "workflow-automation": {
+        "title": "Workflow Automation — 确定性工作流自动化",
+        "status": "completed",
+        "healthy": true,
+        "total_tasks": 6,
+        "execution_counts": {
+          "completed": 6
+        },
+        "acceptance_counts": {
+          "pass": 6
+        },
+        "integration_counts": {
+          "unknown": 6
+        },
+        "resource_counts": {
+          "unrecorded": 6
+        },
+        "nodes": {
+          "total": 25,
+          "completed": 25,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "workflow-efficiency": {
+        "title": "Workflow Efficiency — 简化模型委派、按需回归与证据复用",
+        "status": "completed",
+        "healthy": true,
+        "total_tasks": 4,
+        "execution_counts": {
+          "completed": 4
+        },
+        "acceptance_counts": {
+          "pass": 4
+        },
+        "integration_counts": {
+          "unknown": 4
+        },
+        "resource_counts": {
+          "unrecorded": 4
+        },
+        "nodes": {
+          "total": 16,
+          "completed": 16,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      }
+    }
+  },
+  "issues": []
+}

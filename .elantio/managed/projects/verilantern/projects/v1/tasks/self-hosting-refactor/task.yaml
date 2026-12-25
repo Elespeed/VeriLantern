@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task
+id: self-hosting-refactor
+project_id: v1
+title: 自举工程工作流规范化
+depends_on: []
+prompt: prompt.md
+plan: plan.yaml
+state: state.json
+report: report.md
+objectives:
+  - 迁移项目和任务文档，保留历史状态、证据和 A01–A15 标准。
+  - 建立工程与软件 Skill，审计运行时差异并登记后续自举任务。
+exit_criteria:
+  - 核对历史记录、链接、结构化引用、CLI 回归和迁移报告。
+  - 记录独立审核结论或尚未满足的审核门禁。
+constraints:
+  - 保持原有 CLI 兼容。
+  - 独立 Git 分支交付，不合并主分支。

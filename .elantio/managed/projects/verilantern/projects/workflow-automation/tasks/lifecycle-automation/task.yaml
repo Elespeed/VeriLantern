@@ -1,0 +1,31 @@
+schema_version: 1
+kind: documentation-task
+id: lifecycle-automation
+project_id: workflow-automation
+title: 生命周期自动化
+depends_on:
+- state-aggregation
+- dependency-scheduler
+prompt: prompt.md
+state: state.json
+objectives:
+- 集中确定性状态流转规则、自动刷新派生状态、证据收集、报告生成与操作日志恢复
+exit_criteria:
+- 统一状态转换与门禁保护、自动聚合联动、中断重试/失效重跑与操作日志恢复验证通过
+plan: plan.yaml
+report: report.md
+capability_id: workflow-automation/lifecycle-automation
+implementation_files:
+- src/verilantern/core/lifecycle.py
+- src/verilantern/core/verification.py
+interface_files:
+- src/verilantern/cli.py
+- src/verilantern/task_cli.py
+test_files:
+- tests/unit/test_lifecycle.py
+shared_dependencies:
+- src/verilantern/core/storage.py
+- src/verilantern/core/doc_bridge.py
+- src/verilantern/core/scheduler.py
+- src/verilantern/core/state_aggregator.py
+- src/verilantern/runner.py

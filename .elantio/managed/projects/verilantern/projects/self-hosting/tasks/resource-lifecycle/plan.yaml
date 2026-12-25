@@ -1,0 +1,19 @@
+schema_version: 1
+kind: documentation-task-plan
+task_id: resource-lifecycle
+nodes:
+- id: baseline
+  depends_on: []
+  objective: 核对原始需求、主线和历史候选归档。
+- id: implementation
+  depends_on: [baseline]
+  objective: 分离 Git 源码标识、历史回执与资源，统一状态入口。
+- id: isolated-lifecycle
+  depends_on: [implementation]
+  gate: 临时仓库覆盖成功回放、失败精简和完整恢复。
+- id: independent-review
+  depends_on: [isolated-lifecycle]
+  gate: 独立审核变更和验收边界。
+- id: read-only-pilot
+  depends_on: [independent-review]
+  gate: 逐项记录真实仓库资源的依赖、归档及预计释放空间。

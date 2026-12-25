@@ -1,0 +1,12 @@
+测试目录 /var/tmp/vl-resource-accept.KafUXq
+Verilator 5.052 2026-09-05 rev vUNKNOWN-built20261125
+Python 3.10.12
+git version 2.34.1
+6cce186db26dccad9796a8113724f22b87aecf76f96c0fc426543521b5d7aa9d  src/verilantern/core/git_manager.py
+9545f080e172f58323556d09e57a8c2ab3a4f4b0bf4f31ea3a2ef1bb3bad9559  src/verilantern/core/storage.py
+3e126627cb5be63bd985c455ad25f7b6b16b3097c1b2774682da04c6bb851f4e  src/verilantern/core/resources.py
+96e12e430c6b843c7a0bc3c69e2e95f175b2a050eac3469d9d1d23f1a25ff7f9  src/verilantern/core/task_status.py
+b93cfe856eed956fe0c057747f95fc8d03529e5a9aca70a3a19e391561726422  src/verilantern/task_cli.py
+da0f4c94419f8089e843286cdf122cf8887c1a11f15be7e420d5a812e585cb94  src/verilantern/domains/software.py
+.............................................                            [100%]
+45 passed in 8.31s

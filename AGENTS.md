@@ -21,3 +21,12 @@
 - 优先使用宿主支持的指定模型委派工具；在 T3 Code 等支持 `orchestrator_capabilities` 与 `delegate_task` 的宿主中，先发现可用模型，再按表委派。不可用时明确报告，不静默切换至更昂贵模型。
 - 每次委派记录请求模型、实际模型、请求/实际思考等级、后端、任务范围、可获取用量；不可观测记 `unknown`。不声称框架能拦截宿主内部行为。
 - Skill/交接上下文继续引用 `AGENTS.md`，不重复维护模型表。
+<!-- ELANTIO:BOOTSTRAP:BEGIN -->
+Elantio commit: d16f1b1e3b6e40ef6bbea70950801548d626c109
+PowerShell: $r = Get-Content -Raw -Encoding UTF8 .elantio/local/install.json | ConvertFrom-Json; $exe, $rest = $r.cli_invocation; & $exe @rest install --check
+Linux/WSL (Bash): mapfile -t vl_argv < <(jq -r '.cli_invocation[]' .elantio/local/install.json); "${vl_argv[@]}" install --check
+核对固定提交与 Skills 来源，再读取 skills/elantio/SKILL.md。
+没有 elantio_cli_executable 时使用记录的 Python 模块入口。
+按任务读取领域 Skill: skills/elantio-engineering/SKILL.md。
+沿用同一 cli_invocation 运行 status。执行和交付遵循仓库策略及会话授权。
+<!-- ELANTIO:BOOTSTRAP:END -->

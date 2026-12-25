@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "requirement": "仅修改 src/verilantern/wave.py。query_wave 读到 #bogus 等格式错误的 VCD 时间戳时，必须抛出 ValueError，错误信息必须提及 VCD 并包含完整的异常标记（含开头的 #）。保留合法时间戳和值变化的解析行为，以及窗口筛选和截断行为。tests/unit/test_wave.py 和 tests/unit/test_wave_timestamp.py 必须全部通过。提交候选改动并完成独立审查，候选改动保持未集成状态。",
+  "required_gates": [
+    "pytest",
+    "independent-review"
+  ]
+}

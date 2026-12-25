@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "task_id": "protocol-extension",
+  "revision": 4,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "last_op_id": "e8a73784605d4569b9397f844fef19c3",
+  "updated_at": "2026-12-16",
+  "base_commit": "e53d24da879fb6bb1ce348e27922407841dd0671",
+  "started_upstream_fingerprints": {
+    "identity-registry": "6648b1bdd69b69f172d3e1f5d6ea77175b293937cc7dbc6d8c6c4958fba4932c"
+  },
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json",
+    "evidence/review-history.jsonl",
+    "evidence/issue-5-review-7759506213.md"
+  ],
+  "review_protocol": "review_history_v1",
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review"
+    ]
+  },
+  "remaining": [],
+  "upstream_fingerprints": {
+    "identity-registry": "6648b1bdd69b69f172d3e1f5d6ea77175b293937cc7dbc6d8c6c4958fba4932c"
+  }
+}

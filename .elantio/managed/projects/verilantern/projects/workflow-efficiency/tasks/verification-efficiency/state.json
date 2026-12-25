@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "task_id": "verification-efficiency",
+  "revision": 6,
+  "status": "completed",
+  "nodes": {
+    "design": "completed",
+    "implementation": "completed",
+    "verification": "completed",
+    "review": "completed"
+  },
+  "review_protocol": "review_history_v1",
+  "last_op_id": "b4a7867431664fdb9125020221b2e79d",
+  "updated_at": "2026-12-14",
+  "base_commit": "adc451756b828feece6b5721452c0c9cbf6d6f7d",
+  "started_upstream_fingerprints": {
+    "verification-policy": "cf5bf3f0cb6e7ce34a0fd82515dd4e4b979c33951072b580c3a613d99f555d7a"
+  },
+  "evidence": [
+    "evidence/collected.json",
+    "evidence/review.json"
+  ],
+  "upstream_fingerprints": {
+    "verification-policy": "cf5bf3f0cb6e7ce34a0fd82515dd4e4b979c33951072b580c3a613d99f555d7a"
+  },
+  "retry_count": 0,
+  "acceptance": {
+    "verdict": "pass",
+    "gate_ids": [
+      "verification",
+      "review",
+      "balanced-l1-l2-wsl-l3",
+      "independent-review-r4"
+    ],
+    "reviewer": "codex/gpt-6.2-sol-medium",
+    "reviewed_at": "2026-12-14",
+    "summary": "Re-accepted on frozen closeout commit c11c33710dda9167865732cb9d92b7b801b9c536"
+  },
+  "reason": "Re-accepted on frozen commit c11c337 after Balanced verification and R3 review pass"
+}

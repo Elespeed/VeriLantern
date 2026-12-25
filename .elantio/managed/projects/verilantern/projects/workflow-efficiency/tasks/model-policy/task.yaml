@@ -1,0 +1,29 @@
+schema_version: 1
+kind: documentation-task
+id: model-policy
+project_id: workflow-efficiency
+title: 简化模型选择规范
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives:
+- 在 AGENTS.md 写入明确默认模型选择与委派规范，确保 Skill 与新会话交接加载，清查并修正 router/配置/CLI/Skill/文档中的旧默认冲突，确保委派与不可观测字段如实记录。
+exit_criteria:
+- 入口规范唯一且无冲突、指定模型/effort 可正确记录、未知用量如实标注、针对性测试通过。
+plan: plan.yaml
+report: report.md
+capability_id: workflow-efficiency/model-policy
+implementation_files:
+- AGENTS.md
+- skills/verilantern/SKILL.md
+- src/verilantern/agents/router.py
+- src/verilantern/agents/budget.py
+interface_files:
+- src/verilantern/core/handoff.py
+- src/verilantern/core/context_builder.py
+test_files:
+- tests/unit/test_model_policy.py
+- tests/unit/test_codex_backend.py
+- tests/unit/test_agent_budget.py
+shared_dependencies:
+- src/verilantern/core/storage.py
