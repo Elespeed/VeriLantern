@@ -14,7 +14,7 @@ dependencies = ["tomli>=2; python_version < '3.11'", "PyYAML>=6"]
 test = ["pytest>=8"]
 
 [project.scripts]
-elantio = "elantio.cli:main"
+elantio = "elantio.core.launcher:dispatch"
 
 [tool.setuptools.packages.find]
 where = ["src"]

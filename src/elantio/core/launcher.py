@@ -160,8 +160,66 @@ def pool_source(root: Path, checkout: dict | None = None) -> tuple[dict, Path] |
     return matches[0] if len(matches) == 1 else None
 
 
-def _catalog(home: Path, *, ttl: int = CHECK_TTL) -> tuple[list[dict], bool, str | None]:
-    # ???????????????????????????
+def build_release(repo: Path, output: Path, *, software_version: str) -> dict:
+    """从干净检出的 Git 对象构建发行包，并返回待审核的信任记录。"""
+    repo = installer._absolute(repo)
+    source = installer.inspect_source(repo)
+    if source["source_kind"] != "git_checkout" or not source["source_clean"] or not source["commit"]:
+        raise ValueError("A complete, clean Git checkout is required to build a release")
+    _, origin = installer._git_run(repo, "config", "--get-all", "remote.origin.url")
+    record = {"software_version": software_version, "commit_sha": source["commit"],
+              "source_origin": origin, "release_status": source["release_status"],
+              "digest_sha256": "0" * 64}
+    _identity(record)
+
+    roots = ("src/elantio", "skills", "AGENTS.md", "docs", "README.md", "pyproject.toml",
+             "examples", "make", *installer.REQUIRED)
+    git = ["git", "--no-replace-objects", "-C", str(repo)]
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0")
+    try:
+        tree = subprocess.run([*git, "ls-tree", "-rz", record["commit_sha"], "--", *roots],
+                              env=env, capture_output=True, check=True, timeout=30).stdout
+        files = {}
+        for entry in tree.split(b"\0")[:-1]:
+            header, raw_path = entry.split(b"\t", 1)
+            name = raw_path.decode("utf-8")
+            parts = tuple(part.casefold() for part in name.split("/"))
+            if {".git", "__pycache__"}.intersection(parts) or any(
+                parts[index:index + 2] in {(".elantio", "local"), (".verilantern", "local")}
+                for index in range(len(parts) - 1)
+            ):
+                continue
+            mode, kind, oid = header.split()
+            if kind != b"blob" or mode not in {b"100644", b"100755"}:
+                raise ValueError(f"Unexpected release asset type: {name}")
+            files[name] = oid
+        names = sorted(files)
+        # 读取提交中的原始字节，避免换行转换或工作区属性影响归档。
+        blobs = subprocess.run([*git, "cat-file", "--batch"], input=b"\n".join(files[n] for n in names) + b"\n",
+                               env=env, capture_output=True, check=True, timeout=30).stdout
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+        raise ValueError("Could not read Git release assets") from exc
+    stream = io.BytesIO(blobs)
+    payload = io.BytesIO()
+    with zipfile.ZipFile(payload, "w") as archive:
+        for name in names:
+            oid, kind, size = stream.readline().split()
+            data = stream.read(int(size))
+            if oid != files[name] or kind != b"blob" or len(data) != int(size) or stream.read(1) != b"\n":
+                raise ValueError(f"Invalid Git blob for release asset: {name}")
+            member = zipfile.ZipInfo(name)
+            member.create_system = 3
+            member.external_attr = (stat.S_IFREG | 0o644) << 16
+            archive.writestr(member, data)
+    data = payload.getvalue()
+    record["digest_sha256"] = hashlib.sha256(data).hexdigest()
+    _write_bytes_atomic(installer._absolute(output), data)
+    return record
+
+
+def _catalog(home: Path, *, ttl: int = CHECK_TTL) -> tuple[list[dict], bool, str | None, bool]:
+    # 仅使用本机显式配置的可信发布记录或固定摘要的索引。
     trust = (installer._doc(installer._safe(home, "trust.json")) if home.exists() else None) or {}
     releases = trust.get("releases", [])
     if not isinstance(releases, list):
@@ -203,12 +261,20 @@ def _catalog(home: Path, *, ttl: int = CHECK_TTL) -> tuple[list[dict], bool, str
     identities = [_identity(record).casefold() for record in records]
     if len(set(identities)) != len(identities):
         raise ValueError("Conflicting release identities in the trusted catalog")
-    return records, cached, diagnostic
+    return records, cached, diagnostic, bool(releases or index is not None)
 
 
 def check_updates(*, ttl: int = CHECK_TTL) -> dict:
     home = launcher_home()
-    catalog, cached, diagnostic = _catalog(home, ttl=ttl)
+    catalog, cached, diagnostic, configured = _catalog(home, ttl=ttl)
+    if not configured:
+        return {
+            "status": "checked", "cached": False, "available": [],
+            "diagnostic": "No trusted release source configured",
+            "guidance": f"Add an authenticated releases entry or a pinned index to {home / 'trust.json'}. "
+                        "For a local ZIP, add its exact trusted release record first, then run "
+                        "elantio update --from-source <release.zip>.",
+        }
     installed = versions()
     available = [record for record in catalog if not any(
         item["verified"] and pin_matches(record, item) for item in installed
@@ -225,6 +291,13 @@ def check_updates(*, ttl: int = CHECK_TTL) -> dict:
     ]}
     if diagnostic:
         result["diagnostic"] = diagnostic
+    if available:
+        default = [record for record in catalog if record.get("default") is True and record.get("url")]
+        result["guidance"] = [
+            f"{'elantio update' if default == [record] else 'elantio update --from-source <release.zip>'}"
+            f" → elantio upgrade --repo <path> --to-commit {record['commit_sha']} --confirm"
+            for record in available
+        ]
     return result
 
 
@@ -297,7 +370,7 @@ def update(*, from_source: Path | None = None, check: bool = False) -> dict:
             raise ValueError("--check and --from-source cannot be combined")
         return check_updates()
     home = launcher_home()
-    catalog, _, diagnostic = _catalog(home)
+    catalog, _, diagnostic, _ = _catalog(home)
     if from_source is not None:
         payload = installer._absolute(from_source).read_bytes()
         digest = hashlib.sha256(payload).hexdigest()
@@ -411,15 +484,29 @@ def version_info(repo: Path) -> dict:
 
 def _dispatch_repo(command: str, arguments: list[str]) -> Path:
     target = None
-    if command == "install":
-        for index, argument in enumerate(arguments):
-            if argument == "--":
+    positional = None
+    has_path = command in {"init", "status", "doctor"}
+    if command == "workspace" and arguments[:1] in (["init"], ["status"], ["doctor"]):
+        has_path = True
+        arguments = arguments[1:]
+    remaining = iter(arguments)
+    for argument in remaining:
+        if argument == "--":
+            if has_path and positional is None:
+                positional = next(remaining, None)
+            break
+        if argument.startswith("--repo="):
+            target = argument.partition("=")[2]
+        elif argument == "--repo":
+            target = next(remaining, None)
+            if target == "--":
+                target = None
                 break
-            if argument.startswith("--repo="):
-                target = argument.partition("=")[2]
-            elif argument == "--repo" and index + 1 < len(arguments):
-                target = arguments[index + 1]
-    return installer._absolute(target) if target else _project_root(Path.cwd())
+        elif has_path and positional is None and not argument.startswith("-"):
+            positional = argument
+    if target is not None:
+        return installer._absolute(target)
+    return _project_root(installer._absolute(positional) if positional is not None else Path.cwd())
 
 
 def dispatch() -> int:
@@ -431,11 +518,13 @@ def dispatch() -> int:
         selected = None
         if command not in MANAGEMENT:
             repo = _dispatch_repo(command, sys.argv[2:])
-            from . import paths
-
-            metadata = repo / paths.metadata_dir(repo)
-            if metadata.name == paths.LEGACY_METADATA_DIR or any(
-                (metadata / name).is_file() for name in ("managed.yaml", "install.yaml")
+            _, pin = read_project_pin(repo)
+            # 旧版源码安装没有发行包摘要，继续使用启动器的兼容入口。
+            if pin is not None and (
+                type(pin.get("schema_version", 1)) is not int
+                or pin.get("schema_version", 1) != 1
+                or "digest_sha256" in pin
+                or (pin.get("source") or {}).get("digest_sha256")
             ):
                 selected = resolve_project_kernel(repo)
         if selected is None and registry.get("launcher"):
@@ -462,9 +551,13 @@ def dispatch() -> int:
         if selected is None:
             from elantio.cli import main
             return main()
+        # 子进程直接进入内核 CLI，避免再次经过公开启动入口。
         code = ("import sys; sys.path[0] = sys.argv.pop(1); "
                 "from elantio.cli import main; raise SystemExit(main())")
-        return subprocess.call([sys.executable, "-EB", "-c", code, str(selected / "src"), *sys.argv[1:]])
+        return subprocess.call(
+            [sys.executable, "-EB", "-c", code, str(selected / "src"), *sys.argv[1:]],
+            env={**os.environ, "_ELANTIO_DISPATCHED": "1"},
+        )
     except (ValueError, OSError) as exc:
         print(f"elantio: {exc}", file=sys.stderr)
         return 2

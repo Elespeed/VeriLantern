@@ -37,8 +37,24 @@ release manifest. A `releases` entry has these fields.
 | `default` | Set to `true` on the one release chosen by bare `update` |
 | `launcher` | Set to `true` to also activate this release as the host launcher |
 
-A release ZIP contains `src/elantio/` at its root and may bundle `skills/` and
-other runtime resources. Trust is explicit per package. Elantio accepts files
+A release ZIP contains `src/elantio/` at its root. To build a standard ZIP
+with the complete Skills and documentation, run the following from a clean
+release checkout with the package importable. Place the output outside the
+checkout so repeated builds start from a clean tree.
+
+```python
+import json
+from pathlib import Path
+from elantio.core.launcher import build_release
+
+record = build_release(Path.cwd(), Path("../elantio-release.zip"),
+                       software_version="0.2.0-candidate")
+print(json.dumps(record, indent=2))
+```
+
+The builder uses the exact Git commit's file contents and writes the package
+SHA-256 into the release record. Authenticate the record before adding it to
+`trust.json`. Trust is explicit per package. Elantio accepts files
 through `elantio update --from-source PATH` only when the ZIP matches one
 trusted entry. The launcher uses the existing Python environment and its
 dependencies. When replacing the launcher, it probes the new entry point
@@ -98,7 +114,7 @@ modified current or legacy pin is a rollback conflict. Roll back the latest
 migration first. The completed rollback journal is archived under
 `elantio-migration-backups/` in the worktree's Git metadata. If user changes
 keep `.elantio/` present after a legacy rollback, the result reports
-`remaining_current_metadata`. Review those files before resuming legacy
-metadata discovery. After a process interruption that prevents automatic
+`remaining_current_metadata`. The legacy manifest remains authoritative
+after rollback. After a process interruption that prevents automatic
 recovery, use `elantio rollback --confirm` to recover the pending journal.
 No migration command uses Git reset or clean.

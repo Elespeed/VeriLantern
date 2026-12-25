@@ -247,7 +247,7 @@ def _block(name: str, raw: bytes, lines: tuple[str, ...]) -> bytes:
     legacy_end = LEGACY_MARKERS[name][1].encode("ascii")
     if any(marker in content for marker in (*legacy_starts, legacy_end)):
         if start in content or end in content or sum(marker in content for marker in legacy_starts) > 1:
-            raise _Problem("invalid_bootstrap_markers", f"??????: {name}", 1)
+            raise _Problem("invalid_bootstrap_markers", f"引导标记无效: {name}", 1)
         start = next((marker for marker in legacy_starts if marker in content), legacy_starts[0])
         end = legacy_end
     elif start not in content and end not in content:
@@ -264,7 +264,7 @@ def _block(name: str, raw: bytes, lines: tuple[str, ...]) -> bytes:
 
 
 def init_repository(repo) -> Path:
-    """????????????????????"""
+    """初始化托管仓库及其引导说明。"""
     repo = _absolute(repo)
     layout.require_writable(repo)
     agents = _safe(repo, "AGENTS.md")

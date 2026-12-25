@@ -95,7 +95,8 @@ def legacy_repo(tmp_path, *, candidate=False):
 
 def cli(repo, *args, code=0):
     source = Path(__file__).resolve().parents[2] / "src"
-    process = subprocess.run([sys.executable, "-m", "elantio", *args, "--format", "json"],
+    output_format = ("--format", "json") if args[0] in launcher.MANAGEMENT else ()
+    process = subprocess.run([sys.executable, "-m", "elantio", *args, *output_format],
                              cwd=repo, env={**os.environ, "PYTHONPATH": str(source), "PYTHONDONTWRITEBYTECODE": "1"},
                              capture_output=True, encoding="utf-8", timeout=30)
     assert process.returncode == code, (process.stdout, process.stderr)
@@ -220,6 +221,23 @@ def test_failed_transaction_and_user_additions(tmp_path, pool):
     assert policy.resolve_effective_policy(repo)["effective_grants"]["execution"]
     assert (repo / private).read_bytes() == b"private"
     assert _git_run(repo, "check-ignore", "--quiet", "--", private)[0] == 0
+
+
+def test_rollback_without_legacy_pin_preserves_metadata_authority(tmp_path, pool):
+    repo, _ = legacy_repo(tmp_path)
+    assert not (repo / ".verilantern/install.yaml").exists()
+    assert cli(repo, "upgrade", "--confirm")["status"] == "upgraded"
+    edited = put(repo, ".elantio/managed.yaml", {"schema_version": 1, "projects": {}})
+    assert cli(repo, "rollback", "--confirm")["preserved_modified_files"] == [".elantio/managed.yaml"]
+    assert edited.is_file()
+    assert not (repo / ".elantio/install.yaml").exists()
+    assert not (repo / ".elantio/local/migration-backups").exists()
+    assert paths.metadata_dir(repo) == ".verilantern"
+    version = cli(repo, "version")
+    assert version["schema_version"] == 1 and version["kernel"] is None
+    status = cli(repo, "status", code=3)
+    assert [item["id"] for item in status["projects"]] == ["dsp"]
+    assert paths.MIGRATION_NOTICE in status.values()
 
 
 def test_interrupted_process_recovers_from_durable_journal(tmp_path, pool):

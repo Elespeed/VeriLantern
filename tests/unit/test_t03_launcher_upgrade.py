@@ -1,7 +1,10 @@
 import hashlib
 import io
 import json
+import os
+import shutil
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
@@ -13,14 +16,23 @@ COMMIT = "1" * 40
 VERSION = "0.2.0-candidate"
 
 
-def bundle(home, *, extra=None, with_launcher=False):
+def bundle(home, *, extra=None, with_launcher=False, marker=None):
     payload = io.BytesIO()
     with zipfile.ZipFile(payload, "w", zipfile.ZIP_DEFLATED) as archive:
         if with_launcher:
             source = Path(__file__).resolve().parents[2] / "src/elantio"
             for path in source.rglob("*"):
                 if path.is_file() and "__pycache__" not in path.parts:
-                    archive.write(path, "src/elantio/" + path.relative_to(source).as_posix())
+                    name = "src/elantio/" + path.relative_to(source).as_posix()
+                    if marker and name == "src/elantio/cli.py":
+                        code = path.read_text(encoding="utf-8").replace(
+                            "def main() -> int:\n",
+                            f"def main() -> int:\n"
+                            f"    print({marker!r}, os.environ.get('_ELANTIO_DISPATCHED'), file=sys.stderr)\n",
+                        )
+                        archive.writestr(name, code)
+                    else:
+                        archive.write(path, name)
         else:
             for name in ("__main__.py", "cli.py", "core/launcher.py"):
                 archive.writestr("src/elantio/" + name, "")
@@ -33,7 +45,7 @@ def bundle(home, *, extra=None, with_launcher=False):
         "digest_sha256": hashlib.sha256(data).hexdigest(), "release_status": "candidate",
     }
     home.mkdir(exist_ok=True)
-    source = home.parent / "release.zip"
+    source = home.parent / (f"{marker}.zip" if marker else "release.zip")
     source.write_bytes(data)
     return source, record
 
@@ -84,6 +96,7 @@ def test_trusted_kernel_and_project_pin(home, tmp_path):
 def test_release_download_digest_and_offline(home, monkeypatch):
     _, release = bundle(home)
     trust(home, {**release, "default": True, "url": "https://releases.example/elantio.zip"})
+    assert launcher.check_updates()["guidance"][0].startswith("elantio update → elantio upgrade")
     monkeypatch.setattr(launcher, "_download", lambda url: b"wrong")
     with pytest.raises(ValueError, match="digest mismatch"):
         launcher.update()
@@ -186,3 +199,107 @@ def test_shim_install_dispatch_upgrade_and_check(home, tmp_path):
     assert record["cli_invocation"] == [str(shim)]
     checked = cli("install", f"--repo={repo}", "--check", cwd=tmp_path)
     assert checked["healthy"] and checked["source"]["commit"] == release["commit_sha"]
+
+
+def test_public_entries_dispatch_to_target_pin(home, tmp_path):
+    from elantio.config import tomllib
+    from elantio.core import installer, storage
+    from test_installer import init_repo
+
+    source = Path(__file__).resolve().parents[2]
+    first, release_a = bundle(home, with_launcher=True, marker="kernel-a")
+    trust(home, {**release_a, "launcher": True})
+    launcher.update(from_source=first)
+    second, release_b = bundle(home, with_launcher=True, marker="kernel-b")
+    release_b.update(commit_sha="e" * 40, software_version="0.2.1-candidate")
+    trust(home, {**release_a, "launcher": True}, release_b)
+    launcher.update(from_source=second)
+    repo_a, repo_b = (init_repo(tmp_path / name) for name in ("repo A", "repo B"))
+    for repo, record in ((repo_a, release_a), (repo_b, release_b)):
+        installer.init_repository(repo)
+        storage.write_doc(repo / installer.SHARED, {**record, "schema_version": 2})
+    subdir = repo_b / "nested"
+    subdir.mkdir()
+
+    script = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]["scripts"]["elantio"]
+    console = ("from importlib.metadata import EntryPoint; "
+               f"raise SystemExit(EntryPoint('elantio', {script!r}, 'console_scripts').load()())")
+    env = {**os.environ, "PYTHONPATH": str(source / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    for entry in (("-m", "elantio"), ("-c", console)):
+        for args, marker in (
+            (("policy", "show", "--repo", str(repo_b), "--format", "json"), "kernel-b"),
+            (("policy", "show", f"--repo={repo_b}", "--format", "json"), "kernel-b"),
+            (("status", str(subdir)), "kernel-b"),
+            (("doctor", str(repo_b)), "kernel-b"),
+            (("version", "--repo", str(repo_b), "--format", "json"), "kernel-a"),
+        ):
+            proc = subprocess.run([sys.executable, *entry, *args], env=env, cwd=repo_a,
+                                  capture_output=True, encoding="utf-8", timeout=30)
+            assert proc.returncode == (3 if args[0] == "doctor" else 0), (proc.stdout, proc.stderr)
+            assert proc.stderr.strip() == f"{marker} 1"
+            if args[0] == "version":
+                assert json.loads(proc.stdout)["kernel"]["commit_sha"] == release_b["commit_sha"]
+
+
+def test_build_release_and_install_complete_skills(home, tmp_path):
+    from elantio.core import installer
+    from test_installer import git, init_repo
+
+    checkout = init_repo(tmp_path / "release source", commit=False)
+    source = Path(__file__).resolve().parents[2]
+    for relative in ("src/elantio", "skills", "docs"):
+        shutil.copytree(source / relative, checkout / relative, ignore=shutil.ignore_patterns("__pycache__"))
+    for relative in ("AGENTS.md", "README.md", "pyproject.toml", *installer.REQUIRED):
+        target = checkout / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / relative, target)
+    for relative in (".elantio/local/data.json", "src/elantio/__pycache__/ignored.pyc"):
+        target = checkout / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("exclude", encoding="utf-8")
+    git(checkout, "add", "-f", ".")
+    git(checkout, "commit", "-qm", "release fixture")
+    git(checkout, "remote", "add", "origin", installer.OFFICIAL_ORIGIN)
+    package, duplicate = (tmp_path / name for name in ("release.zip", "repeated.zip"))
+    release = launcher.build_release(checkout, package, software_version=VERSION)
+    assert launcher.build_release(checkout, duplicate, software_version=VERSION) == release
+    assert duplicate.read_bytes() == package.read_bytes()
+    assert release["commit_sha"] == git(checkout, "rev-parse", "HEAD").decode()
+    assert release["digest_sha256"] == hashlib.sha256(package.read_bytes()).hexdigest()
+    with zipfile.ZipFile(package) as archive:
+        assert not any(".git/" in name or ".elantio/local/" in name or "__pycache__" in name
+                       for name in archive.namelist())
+    (checkout / "dirty").touch()
+    with pytest.raises(ValueError, match="clean Git checkout"):
+        launcher.build_release(checkout, package, software_version=VERSION)
+
+    def cli(*args):
+        proc = subprocess.run(
+            [sys.executable, "-m", "elantio", "update", *args, "--format", "json"], cwd=tmp_path,
+            env={**os.environ, "PYTHONPATH": str(source / "src")}, capture_output=True, encoding="utf-8", timeout=30,
+        )
+        assert proc.returncode == 0, (proc.stdout, proc.stderr)
+        return json.loads(proc.stdout)
+
+    unconfigured = cli("--check")
+    assert unconfigured["diagnostic"] == "No trusted release source configured"
+    assert "trust.json" in unconfigured["guidance"] and "update --from-source" in unconfigured["guidance"]
+    home.mkdir()
+    trust(home, release)
+    checked = cli("--check")
+    assert checked["available"] == [release]
+    assert checked["guidance"] == [
+        "elantio update --from-source <release.zip>"
+        f" → elantio upgrade --repo <path> --to-commit {release['commit_sha']} --confirm"
+    ]
+    installed = cli("--from-source", str(package))
+    assert installed["status"] == "installed"
+    assert launcher.versions() == [installed["kernel"]]
+    kernel = home / "kernels" / launcher._identity(release)
+    skill_paths = [path.relative_to(checkout) for path in (checkout / "skills").rglob("*") if path.is_file()]
+    expected = {path: subprocess.check_output(
+        ["git", "-C", str(checkout), "show", f"HEAD:{path.as_posix()}"], timeout=30,
+    ) for path in skill_paths}
+    assert expected
+    assert {path.relative_to(kernel): path.read_bytes()
+            for path in (kernel / "skills").rglob("*") if path.is_file()} == expected

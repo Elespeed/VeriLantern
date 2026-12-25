@@ -28,7 +28,7 @@ def test_package_and_official_skills():
     assert elantio.__file__
     project = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["project"]
     assert project["name"] == "elantio"
-    assert project["scripts"] == {"elantio": "elantio.cli:main"}
+    assert project["scripts"] == {"elantio": "elantio.core.launcher:dispatch"}
     executable = REPO / ".venv" / ("Scripts/elantio.exe" if os.name == "nt" else "bin/elantio")
     command = [str(executable)] if executable.is_file() else [sys.executable, "-m", "elantio"]
     result = subprocess.run([*command, "--help"], env={**os.environ, "PYTHONPATH": str(REPO / "src")},

@@ -19,6 +19,7 @@ def metadata_dir(repo: Path) -> str:
     has_primary_pin = (primary / "install.yaml").is_file()
     if os.path.lexists(legacy) and not has_primary_pin and (
         (legacy / "install.yaml").is_file()
+        or (legacy / "managed.yaml").is_file()
         or (primary / "local" / "migration-backups").is_dir()
         or not (primary / "managed.yaml").is_file()
     ):
