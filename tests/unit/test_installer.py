@@ -559,3 +559,37 @@ def test_install_blocks_and_rolls_back_when_gitignore_negates_local(setup):
     conflict(run(), 1, "gitignore_coverage_missing")
     assert (snapshot(repo), snapshot(workspace)) == before
     assert not (repo / installer.LOCAL).exists()
+
+
+@pytest.mark.parametrize("damage", ["interpreter", "missing", "foreign", "argv"])
+def test_check_validates_recorded_entrypoint(setup, damage, monkeypatch):
+    repo, source, workspace, run = setup
+    success(run())
+    path = repo / installer.LOCAL
+    record = json.loads(path.read_bytes())
+    python = Path(record["python_executable"])
+    assert record["vl_cli_executable"] != str(python)
+    checked = run(check=True)["cli_entrypoint"]
+    assert checked["verified"] is True
+    assert checked["cli_invocation"] == record["cli_invocation"]
+    console = "verilantern.exe" if os.name == "nt" else "verilantern"
+    executable, expected = {
+        "interpreter": (python, "invalid_console_script_name"),
+        "missing": (python.parent / console, "console_script_missing_or_not_executable"),
+        "foreign": (workspace / console, "console_script_outside_pinned_environment"),
+        "argv": (python.parent / console, "console_script_invocation_mismatch"),
+    }[damage]
+    if damage == "missing":
+        is_file = type(executable).is_file
+        monkeypatch.setattr(type(executable), "is_file",
+                            lambda path: path != executable and is_file(path))
+    if damage == "argv":
+        if not record["vl_cli_executable"]:
+            pytest.skip("当前环境没有 console script")
+        executable = Path(record["vl_cli_executable"])
+    record.update(vl_cli_executable=str(executable), cli_entrypoint_kind="console_script",
+                  cli_invocation=[str(executable)] if damage != "argv" else [str(python)])
+    path.write_text(json.dumps(record), encoding="utf-8")
+    result = run(check=True)
+    conflict(result, 1, "cli_entrypoint_invalid")
+    assert result["cli_entrypoint"]["issue"] == expected

@@ -77,6 +77,9 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parser().parse_args()
     try:
         if args.command == "install":
@@ -89,7 +92,7 @@ def main() -> int:
             return result["exit_code"]
         if args.command in {"init", "status", "doctor"}:
             from .core import installer, storage
-            from .task_cli import _doctor, _managed_repo_from
+            from .task_cli import _doctor, _doctor_sections, _managed_repo_from
             if args.command == "init":
                 if args.repo:
                     root = storage.init_managed(args.repo)
@@ -209,6 +212,7 @@ def main() -> int:
                               "capability_registry": capability_check,
                               "status": "ready" if is_ready else "blocked",
                               "reason": "; ".join(reasons) if reasons else None}
+                    _doctor_sections(result, reasons, runtime_available=bool(status["runtime_workspace"]))
                 else:
                     result = _doctor(args.path)
                 print(json.dumps(result, indent=2, ensure_ascii=False))

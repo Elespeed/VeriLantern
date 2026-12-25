@@ -17,6 +17,8 @@ from __future__ import annotations
 
 import ast
 import hashlib
+import json
+import re
 import os
 import platform
 import shutil
@@ -33,6 +35,64 @@ from xml.etree import ElementTree
 from .. import config as vl_config
 from .. import runner
 from . import scheduler, state_aggregator as agg, storage
+
+
+_LOCAL_EVIDENCE_PATH = re.compile(
+    r"""(?<![\w/\\>])(?:file://)?(?:[a-z]:[\\/]|/(?:home|Users|tmp|mnt|var/tmp)(?:/|(?=$|[\s"'])))"""
+    r"""[^"'\r\n;|<>\[\](),]*""",
+    re.IGNORECASE,
+)
+
+
+def sanitize_evidence_payload(payload, *, repo_root=None, extra_roots=None):
+    """递归替换证据中的本机路径，保留原始对象。"""
+    roots = [(sys.executable, "<PYTHON_EXECUTABLE>")]
+    if repo_root:
+        roots.append((str(repo_root), "<REPO_ROOT>"))
+    roots.extend((str(root), "<LOCAL_PATH>") for root in (extra_roots or ()) if root)
+    patterns = []
+    for root, replacement in sorted(roots, key=lambda pair: -len(pair[0])):
+        root = root.rstrip("/\\")
+        if not root:
+            continue
+        windows = PureWindowsPath(root).is_absolute()
+        expression = r"[\\/]".join(re.escape(part) for part in re.split(r"[\\/]", root))
+        patterns.append((re.compile(
+            rf"""(?<![\w/\\])(?:file://)?{expression}(?=$|[\\/:"'\s;|,)\]>])""",
+            re.IGNORECASE if windows else 0,
+        ), replacement))
+
+    def scrub(value):
+        if isinstance(value, str):
+            for pattern, replacement in patterns:
+                value = pattern.sub(replacement, value)
+            return _LOCAL_EVIDENCE_PATH.sub("<LOCAL_PATH>", value)
+        if isinstance(value, dict):
+            return {scrub(key): scrub(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [scrub(item) for item in value]
+        if isinstance(value, tuple):
+            return tuple(scrub(item) for item in value)
+        return value
+
+    return scrub(payload)
+
+
+def export_sanitized_receipt(receipt_path, output_path=None, *, repo_root=None):
+    """从原始回执创建派生副本并记录原始哈希。"""
+    receipt_path = Path(receipt_path)
+    raw = receipt_path.read_bytes()
+    receipt = storage.parse_doc_bytes(raw, ".json", str(receipt_path))
+    if receipt.get("sanitized_export") is True:
+        raise ValueError("必须从原始回执导出")
+    result = sanitize_evidence_payload(receipt, repo_root=repo_root)
+    result.update(sanitized_export=True, privacy_boundary="sanitized_public_export",
+                  source_raw_receipt_sha256=hashlib.sha256(raw).hexdigest())
+    if output_path is not None:
+        content = json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+        with Path(output_path).open("x", encoding="utf-8", newline="\n") as stream:
+            stream.write(content)
+    return result
 
 
 EVIDENCE_ORIGIN_ENGINE = "engine_executed"

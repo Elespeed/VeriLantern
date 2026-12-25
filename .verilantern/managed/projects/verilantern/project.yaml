@@ -13,3 +13,4 @@ projects:
 - projects/workflow-efficiency/project.yaml
 - projects/agent-communication/project.yaml
 - projects/bootstrap-installer/project.yaml
+- projects/elantio-productization/project.yaml

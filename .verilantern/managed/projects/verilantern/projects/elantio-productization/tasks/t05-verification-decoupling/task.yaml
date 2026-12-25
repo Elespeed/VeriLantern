@@ -1,0 +1,10 @@
+schema_version: 1
+kind: documentation-task
+id: t05-verification-decoupling
+project_id: elantio-productization
+title: T05 回归解耦与待回归池
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives: []
+exit_criteria: []

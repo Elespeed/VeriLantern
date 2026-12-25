@@ -56,10 +56,12 @@ def _bound_to_candidate(repo: Path, commit: str | None, snapshot: str | None, gi
 
 def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: dict) -> dict:
     raw: dict = {}
+    raw_sha256 = None
     verified: dict = {}
     try:
         path = storage.safe_path(repo, rel)
         raw_bytes = path.read_bytes()
+        raw_sha256 = hashlib.sha256(raw_bytes).hexdigest()
         raw = storage.parse_doc_bytes(raw_bytes, ".json", rel)
         checked = verification.verify_execution_receipt(
             repo, path, expected_project_id=project_id, require_passed=False, require_local_ledger=False,
@@ -67,7 +69,7 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
         digest = checked["receipt_sha256"]
         # 允许同项目冻结源码上的 L3_full 回执被子任务按覆盖映射复用（与 lifecycle / capability_registry 一致）
         same_task_or_l3 = (checked.get("task_id") in (task_id, None)) or (checked.get("tier") == "L3_full")
-        if (not same_task_or_l3 or digest != hashlib.sha256(raw_bytes).hexdigest()
+        if (not same_task_or_l3 or digest != raw_sha256
                 or (hashes and hashes != {digest})):
             raise ValueError("运行回执与任务或采集哈希不一致")
         verified = checked
@@ -88,6 +90,7 @@ def _run(repo: Path, project_id: str, task_id: str, rel: str, hashes: set, git: 
     counts = _fields(verified.get("tests") or {}, _COUNTS)
     return {
         "receipt_path": rel,
+        "source_raw_receipt_sha256": raw_sha256,
         **_fields(verified, ("run_id", "tier", "runner_kind", "candidate_commit", "source_snapshot_sha256", "exit_code", "timed_out")),
         **environment, **counts,
         **_fields(trust, ("trust_level", "trusted_as_engine_executed")),
@@ -449,6 +452,7 @@ def build_delivery_receipt(
         "tasks": tasks, "budget": _budget(repo, project_id, task_id, workspace),
         "preserved_pending_acceptance": preserved,
     }
+    facts = verification.sanitize_evidence_payload(facts, repo_root=repo)
     canonical = json.dumps(facts, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     receipt = {
@@ -474,7 +478,7 @@ def build_delivery_receipt(
             if key in semantic_notes
         }
         receipt["semantic_analysis"] = {"origin": "agent_or_human_supplied", **notes}
-    return receipt
+    return verification.sanitize_evidence_payload(receipt, repo_root=repo)
 
 
 def _cell(value) -> str:

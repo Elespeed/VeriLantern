@@ -45,7 +45,7 @@ def cli(tmp_path):
     git(checkout, "remote", "add", "origin", f"{OFFICIAL_REPOSITORY}.git")
     assert git(checkout, "status", "--porcelain", "--untracked-files=all") == b""
 
-    repo = tmp_path / "fresh software repo"
+    repo = tmp_path / "fresh software repo 工程"
     repo.mkdir()
     git(repo, "init", "-q")
     (repo / "README.md").write_bytes(b"# Software\r\n")
@@ -53,8 +53,11 @@ def cli(tmp_path):
     git(repo, "commit", "-qm", "software base")
     workspace = tmp_path / "runtime workspace"
     env = {**os.environ, "PYTHONPATH": str(checkout / "src"),
-           "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1",
+           "PYTHONDONTWRITEBYTECODE": "1",
            "VERILANTERN_WORKSPACE": str(workspace)}
+
+    env.pop("PYTHONIOENCODING", None)
+    env["PYTHONUTF8"] = "0"
 
     def invoke(*args, code=0, stdin=None, argparse_error=False, installed_workspace=False, raw=False):
         invocation_env = env.copy()
@@ -121,6 +124,11 @@ def test_doctor_is_ready_immediately_after_install(cli):
     invoke("install", "--repo", repo, "--profile", "software", "--workspace", workspace)
     result = invoke("doctor", repo, installed_workspace=True)
     assert result["status"] == "ready"
+    assert result["installation_health"]["healthy"] is True
+    assert result["execution_readiness"] == {
+        "ready": False, "status": "blocked", "effective_execution_grant": False,
+        "blocking_reasons": ["execution_not_authorized"],
+    }
 
 
 def test_legacy_init_repo(cli):
@@ -166,3 +174,26 @@ def test_install_subprocess_exit_codes(cli, condition, exit_code, reason):
         assert result["ready"] is False
         assert [item["code"] for item in result["conflicts"]] == [reason]
     assert (snapshot(repo, include_git=True), snapshot(workspace)) == before
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows pipe encoding regression")
+def test_windows_pinned_cli_utf8_without_pythonioencoding(cli):
+    repo, workspace, checkout, invoke = cli
+    installed = invoke("install", "--repo", repo, "--profile", "software", "--workspace", workspace)
+    project = installed["root_project"]
+    invoke("task", "create", project, "encoding", "--repo", repo,
+           "--title", "中文任务", "--prompt-file", "-", stdin="Test UTF-8.")
+    local = json.loads((repo / ".verilantern/local/install.json").read_bytes())
+    assert local["cli_entrypoint_kind"] == "console_script"
+    assert local["cli_invocation"] == [local["vl_cli_executable"]]
+    assert Path(local["python_executable"]) == Path(sys.executable)
+    env = {**os.environ, "PYTHONPATH": str(checkout / "src"), "PYTHONUTF8": "0",
+           "PYTHONDONTWRITEBYTECODE": "1"}
+    env.pop("PYTHONIOENCODING", None)
+    for command, expected in (("status", "中文任务"), ("doctor", "工程")):
+        process = subprocess.run([*local["cli_invocation"], command, str(repo)],
+                                 cwd=repo, env=env, capture_output=True, timeout=45)
+        assert process.returncode in (0, 3), process.stderr
+        output = process.stdout.decode("utf-8")
+        assert expected in output
+        assert isinstance(json.loads(output), dict)

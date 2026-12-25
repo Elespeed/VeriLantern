@@ -48,7 +48,33 @@ vl install --repo <目标仓库> --check --format text
 
 安装时分别锁定 Git common-dir 和工作区路径。进程退出后操作系统会释放锁，锁文件会保留供后续安装复用。每个文件写入前会核对计划时的字节。若安装捕获到异常，回滚仅恢复摘要仍与本次写入匹配的文件，以保留并发修改。如果进程被强制终止或系统掉电，已经完成的单文件写入可能保留。此时先运行 `vl install --check` 并检查已写入的共享清单、引导区块和工作区绑定，再重试安装。若检查报告冲突，根据原有记录处理冲突后再重试。
 
-新会话 Agent 提示词：
+## 新会话定位固定 CLI
 
-> 在仓库根目录运行 `vl install --check --format text`。检查通过后，从输出的 `源码` 行或 `.verilantern/local/install.json` 的 `vl_source_root` 字段取得固定检出的绝对路径。将该路径与 `AGENTS.md` 中的 Skill 相对路径拼接，读取 `skills/verilantern/SKILL.md`，再运行 `vl status`。也可从输出的 `Skills` 行或本机记录的 `skills_root` 字段直接定位 `skills/` 目录。
+在目标仓库根目录读取本机的 .verilantern/local/install.json。
+vl_cli_executable 是控制台程序路径，缺少该程序时为 null。
+python_executable 指向安装时的 Python，cli_entrypoint_kind 表示入口类型，
+cli_invocation 保存完整参数数组。缺少控制台程序时，该数组记录 Python 模块入口。
 
+PowerShell
+
+```powershell
+$r = Get-Content -Raw -Encoding UTF8 .verilantern/local/install.json | ConvertFrom-Json
+$exe, $rest = $r.cli_invocation
+if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Pinned CLI is missing: $exe" }
+& $exe @rest install --check
+if ($LASTEXITCODE -ne 0) { throw "Pinned CLI check failed" }
+```
+
+Linux/WSL（Bash，需 jq）
+
+```bash
+mapfile -t vl_argv < <(jq -er '.cli_invocation[]' .verilantern/local/install.json)
+test -x "${vl_argv[0]}" && "${vl_argv[@]}" install --check
+```
+
+确认输出中的 source.commit 与共享安装清单和 AGENTS.md 的固定提交一致，
+并核对 source.skills_root 指向该检出的 Skills 目录，再读取其中的 verilantern/SKILL.md。
+校验通过后，用同一参数数组运行 status 和 doctor。
+若记录来自其他操作系统、路径失效或仍为旧版记录，请用当前平台固定检出的
+Python 运行 python -m verilantern install 刷新本机记录，再校验。
+禁止静默回退到 PATH 中的旧版 WSL vl。

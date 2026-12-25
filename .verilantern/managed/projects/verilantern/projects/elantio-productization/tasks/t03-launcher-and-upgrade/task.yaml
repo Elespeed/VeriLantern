@@ -1,0 +1,10 @@
+schema_version: 1
+kind: documentation-task
+id: t03-launcher-and-upgrade
+project_id: elantio-productization
+title: T03 全局启动器、多版本内核池与无损迁移
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives: []
+exit_criteria: []

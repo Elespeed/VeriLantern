@@ -7,3 +7,4 @@ projects:
   workflow-efficiency: projects/verilantern/projects/workflow-efficiency/project.yaml
   agent-communication: projects/verilantern/projects/agent-communication/project.yaml
   bootstrap-installer: projects/verilantern/projects/bootstrap-installer/project.yaml
+  elantio-productization: projects/verilantern/projects/elantio-productization/project.yaml

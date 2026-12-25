@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "project_id": "elantio-productization",
+  "parent_id": "verilantern",
+  "task_states": [
+    "tasks/t01-stabilize-baseline/state.json",
+    "tasks/t02-rebrand-elantio/state.json",
+    "tasks/t03-launcher-and-upgrade/state.json",
+    "tasks/t04-native-host-execution/state.json",
+    "tasks/t05-verification-decoupling/state.json",
+    "tasks/t06-agent-feedback/state.json"
+  ],
+  "status": "planned",
+  "healthy": true,
+  "source_fingerprint": "4441461b999d543e408c9e5fd07ec5ad8c1c7c86c5d328731e308ae011d225ed",
+  "summary": {
+    "total_tasks": 6,
+    "direct_tasks": 6,
+    "descendant_projects": 0,
+    "execution_counts": {
+      "draft": 6
+    },
+    "acceptance_counts": {
+      "unknown": 6
+    },
+    "integration_counts": {
+      "unknown": 6
+    },
+    "resource_counts": {
+      "unrecorded": 6
+    },
+    "nodes": {
+      "total": 0,
+      "completed": 0,
+      "pending": 0,
+      "running": 0,
+      "blocked": 0,
+      "stale": 0,
+      "other": 0
+    },
+    "blocked_reasons": [],
+    "remaining_items": [],
+    "evidence_index": [],
+    "tasks": {
+      "t01-stabilize-baseline": {
+        "title": "T01 收口 #6/#7 稳定迁移源基线",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "t02-rebrand-elantio": {
+        "title": "T02 全面更名 Elantio",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "t03-launcher-and-upgrade": {
+        "title": "T03 全局启动器、多版本内核池与无损迁移",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "t04-native-host-execution": {
+        "title": "T04 Windows 原生宿主与 WSL 按需执行适配",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "t05-verification-decoupling": {
+        "title": "T05 回归解耦与待回归池",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      },
+      "t06-agent-feedback": {
+        "title": "T06 轻量 Agent 反馈闭环",
+        "status": "draft",
+        "depends_on": [],
+        "execution": {
+          "status": "draft",
+          "source": "state.json",
+          "binding": "unbound"
+        },
+        "acceptance": {
+          "verdict": "unknown",
+          "gate_ids": []
+        },
+        "integration": {
+          "status": "unknown"
+        },
+        "resources": {
+          "status": "unrecorded"
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
+          "completed_ids": [],
+          "incomplete_ids": []
+        },
+        "blockers": [],
+        "remaining": [],
+        "evidence": [],
+        "updated_at": null,
+        "healthy": true
+      }
+    },
+    "children": {}
+  },
+  "issues": []
+}

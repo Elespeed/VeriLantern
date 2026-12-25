@@ -424,14 +424,52 @@ def _edit(task, filename):
     return {"prompt": str(path)}
 
 
+def _doctor_sections(result, issues, *, runtime_available):
+    healthy = result["healthy"]
+    grant = ((result.get("policy") or {}).get("effective_grants") or {}).get("execution") is True
+    blockers = []
+    if not grant:
+        blockers.append("execution_not_authorized")
+    if not runtime_available:
+        blockers.append("runtime_workspace_not_found")
+    for key in ("integrity_issues", "stale_derived_projects", "oplog_inconsistencies"):
+        if result.get(key):
+            blockers.append(key)
+    if not healthy and "integrity_issues" not in blockers:
+        blockers.append("installation_unhealthy")
+    if result.get("managed_tasks") and result["unbound_tasks"] == result["managed_tasks"]:
+        blockers.append("unbound_tasks")
+    result["installation_health"] = {
+        "healthy": healthy,
+        "status": "unhealthy" if not healthy else "degraded" if issues else "healthy",
+        "issues": issues,
+    }
+    result["execution_readiness"] = {
+        "ready": not blockers,
+        "status": "blocked" if blockers else "ready",
+        "effective_execution_grant": grant,
+        "blocking_reasons": blockers,
+    }
+    if not blockers:
+        result["summary"] = "Task execution is ready."
+    elif healthy:
+        result["summary"] = "Installation is healthy. Installation health does not grant task execution permission."
+    else:
+        result["summary"] = "Installation is unhealthy and task execution is blocked."
+
+
 def _doctor(path):
     from .core import storage
     root = Path(path).expanduser().resolve()
     manifest = storage.read_doc(storage.safe_path(root, "workspace.yaml"))
     required = ("config", "projects", "worktrees", "locks", "knowledge")
     missing = [name for name in required if not storage.safe_path(root, name).is_dir()]
-    return {"workspace": str(root), "status": "ready" if not missing else "blocked",
-            "missing_directories": missing, "schema_version": manifest.get("schema_version")}
+    result = {"workspace": str(root), "status": "ready" if not missing else "blocked",
+              "missing_directories": missing, "schema_version": manifest.get("schema_version"),
+              "healthy": not missing}
+    _doctor_sections(result, [f"missing_directory:{name}" for name in missing],
+                     runtime_available=not missing)
+    return result
 
 
 def _managed_repo_from(path, project_id=None, task_id=None):

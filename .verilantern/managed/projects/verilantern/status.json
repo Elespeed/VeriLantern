@@ -5,6 +5,7 @@
     "projects/agent-communication/status.json",
     "projects/bootstrap-installer/status.json",
     "projects/delivery-orchestration/status.json",
+    "projects/elantio-productization/status.json",
     "projects/self-hosting/status.json",
     "projects/v1/status.json",
     "projects/workflow-automation/status.json",
@@ -12,29 +13,29 @@
   ],
   "status": "pending_acceptance",
   "healthy": true,
-  "source_fingerprint": "2a03186db965f36290c37e9b37f1d75d67fde851be4cc7b187176def661c6e1d",
+  "source_fingerprint": "4a131c0d9f30abfe9f898cc82070486a4f7d97d3b78f140cc256468426741ba7",
   "summary": {
-    "total_tasks": 41,
+    "total_tasks": 47,
     "direct_tasks": 0,
-    "descendant_projects": 7,
+    "descendant_projects": 8,
     "execution_counts": {
       "completed": 33,
-      "draft": 2,
+      "draft": 8,
       "pending_acceptance": 6
     },
     "acceptance_counts": {
       "pass": 23,
       "pending": 6,
       "recorded_completed": 10,
-      "unknown": 2
+      "unknown": 8
     },
     "integration_counts": {
       "merged": 1,
-      "unknown": 40
+      "unknown": 46
     },
     "resource_counts": {
       "preview_complete": 1,
-      "unrecorded": 40
+      "unrecorded": 46
     },
     "nodes": {
       "total": 147,
@@ -534,6 +535,33 @@
         "nodes": {
           "total": 29,
           "completed": 29,
+          "pending": 0,
+          "running": 0,
+          "blocked": 0,
+          "stale": 0,
+          "other": 0
+        }
+      },
+      "elantio-productization": {
+        "title": "Elantio 产品化升级（合批实施）",
+        "status": "planned",
+        "healthy": true,
+        "total_tasks": 6,
+        "execution_counts": {
+          "draft": 6
+        },
+        "acceptance_counts": {
+          "unknown": 6
+        },
+        "integration_counts": {
+          "unknown": 6
+        },
+        "resource_counts": {
+          "unrecorded": 6
+        },
+        "nodes": {
+          "total": 0,
+          "completed": 0,
           "pending": 0,
           "running": 0,
           "blocked": 0,

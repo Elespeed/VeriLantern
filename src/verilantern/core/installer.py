@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
-import shutil
 import sys
 import tempfile
 from contextlib import ExitStack, contextmanager
@@ -65,8 +65,10 @@ POLICY = {
 }
 COMMIT = re.compile(r"[0-9a-f]{40}", re.I)
 PRIVATE = re.compile(r"[a-z]:[\\/]|/(?:Users|home|mnt)/|file://", re.I)
-LOCAL_FIELDS = {"repo_fingerprint", "repo_root", "vl_source_root", "vl_cli_executable",
+LEGACY_LOCAL_FIELDS = {"repo_fingerprint", "repo_root", "vl_source_root", "vl_cli_executable",
                 "vl_commit", "skills_root", "workspace_path", "installed_at"}
+CLI_FIELDS = {"python_executable", "cli_entrypoint_kind", "cli_invocation"}
+LOCAL_FIELDS = LEGACY_LOCAL_FIELDS | CLI_FIELDS
 
 
 class _PathViolation(ValueError):
@@ -196,9 +198,14 @@ def _encode(path: Path, data: dict) -> bytes:
 def _agent_lines(commit: str, profile: str) -> tuple[str, ...]:
     return (
         f"VeriLantern commit: {commit}",
-        f"使用固定检出的 CLI 与 Skill。运行 vl install --check，再读取 {ENTRY}。",
+        "PowerShell: $r = Get-Content -Raw -Encoding UTF8 .verilantern/local/install.json | ConvertFrom-Json; "
+        "$exe, $rest = $r.cli_invocation; & $exe @rest install --check",
+        "Linux/WSL (Bash): mapfile -t vl_argv < <(jq -r '.cli_invocation[]' "
+        '.verilantern/local/install.json); "${vl_argv[@]}" install --check',
+        f"核对固定提交与 Skills 来源，再读取 {ENTRY}。",
+        "没有 vl_cli_executable 时使用记录的 Python 模块入口。禁止静默回退到旧版 WSL vl。",
         f"按任务读取领域 Skill: {', '.join(PROFILES[profile][0])}。",
-        "使用 vl status 确认工程和任务。执行和交付遵循仓库策略及会话授权。",
+        "沿用同一 cli_invocation 运行 status。执行和交付遵循仓库策略及会话授权。",
     )
 
 
@@ -343,7 +350,7 @@ def resolve_installed_workspace(repo: Path) -> str | None:
         local = _doc(_safe(repo, LOCAL))
         if local is None:
             return None
-        storage._schema(local, LOCAL_FIELDS)
+        storage._schema(local, LOCAL_FIELDS if CLI_FIELDS & local.keys() else LEGACY_LOCAL_FIELDS)
         fingerprint = policy.repo_identity_fingerprint(repo)["repo_fingerprint"]
         workspace = local["workspace_path"]
         repo_root = local["repo_root"]
@@ -400,20 +407,65 @@ def _project_default(repo: Path) -> str:
         return "project"
 
 
+def _cli_record():
+    python = Path(sys.executable).absolute()
+    names = ("vl.exe", "verilantern.exe") if os.name == "nt" else ("vl", "verilantern")
+    candidates = (Path(sys.argv[0]).absolute(), *(python.parent / name for name in names))
+    executable = next((str(path) for path in candidates
+                       if path.parent == python.parent and path.name.lower() in names
+                       and path.is_file() and os.access(path, os.X_OK)
+                       and path.resolve().parent == python.parent.resolve()
+                       and not path.samefile(python)), None)
+    return {
+        "vl_cli_executable": executable,
+        "python_executable": str(python),
+        "cli_entrypoint_kind": "console_script" if executable else "python_module",
+        "cli_invocation": [executable] if executable else [str(python), "-m", "verilantern"],
+    }
+
+
 def _local_record(repo, fingerprint, source, workspace, prior):
-    executable = shutil.which(Path(sys.argv[0]).name) if not Path(sys.argv[0]).is_file() else sys.argv[0]
     record = {
         "schema_version": 1, "repo_fingerprint": fingerprint, "repo_root": str(repo),
-        "vl_source_root": source["source_root"], "vl_cli_executable": str(Path(executable or sys.executable).resolve()),
-        "vl_commit": source["commit"], "skills_root": source["skills_root"], "workspace_path": str(workspace),
+        "vl_source_root": source["source_root"], "vl_commit": source["commit"],
+        "skills_root": source["skills_root"], "workspace_path": str(workspace),
+        **_cli_record(),
     }
-    if prior and all(prior.get(key) == value for key, value in record.items() if key != "vl_cli_executable"):
-        record["installed_at"] = prior.get("installed_at") or datetime.now(timezone.utc).isoformat()
-        record["vl_cli_executable"] = prior.get("vl_cli_executable") or record["vl_cli_executable"]
-    else:
-        record["installed_at"] = datetime.now(timezone.utc).isoformat()
+    if prior and all(prior.get(key) == value for key, value in record.items()):
+        record["installed_at"] = prior.get("installed_at")
+    record["installed_at"] = record.get("installed_at") or datetime.now(timezone.utc).isoformat()
     return record
 
+
+def _check_cli(local, result):
+    details = {key: local.get(key) for key in sorted(CLI_FIELDS | {"vl_cli_executable"})}
+    result["cli_entrypoint"] = details
+    python = details["python_executable"]
+    executable = details["vl_cli_executable"]
+    kind = details["cli_entrypoint_kind"]
+    recorded = details["cli_invocation"]
+    active_python = Path(sys.executable).absolute()
+    names = {"vl.exe", "verilantern.exe"} if os.name == "nt" else {"vl", "verilantern"}
+    issue = None
+    if not isinstance(python, str) or Path(python) != active_python:
+        issue = "python_executable_mismatch"
+    elif not Path(python).is_file():
+        issue = "python_executable_missing"
+    elif kind == "console_script":
+        if not isinstance(executable, str) or Path(executable).name.lower() not in names:
+            issue = "invalid_console_script_name"
+        elif Path(executable).parent != Path(python).parent:
+            issue = "console_script_outside_pinned_environment"
+        elif not Path(executable).is_file() or not os.access(executable, os.X_OK):
+            issue = "console_script_missing_or_not_executable"
+        elif (Path(executable).resolve().parent != active_python.parent.resolve()
+              or Path(executable).samefile(active_python) or recorded != [executable]):
+            issue = "console_script_invocation_mismatch"
+    elif kind != "python_module" or executable is not None or recorded != [python, "-m", "verilantern"]:
+        issue = "python_module_invocation_mismatch"
+    details.update(verified=issue is None, issue=issue)
+    if issue:
+        raise _Problem("cli_entrypoint_invalid", f"{issue}: refresh the pinned local install record", 1)
 
 
 def _plan(repo, paths, workspace_paths, source, result, requested_project, adopt):
@@ -507,11 +559,12 @@ def _check(repo, paths, workspace_paths, source, result):
     if shared is None or local is None:
         raise _Problem("missing_install_metadata", "缺少共享安装清单或本机安装记录", 1)
     _validate_shared(shared)
+    _check_cli(local, result)
     storage._schema(local, LOCAL_FIELDS)
     result["profile"], result["root_project"] = shared["profile"], shared["root_project"]
     if local["repo_fingerprint"] != fingerprint:
         raise _Problem("repo_fingerprint_mismatch", "本机安装记录属于其他 Git 仓库", 1)
-    if any(not isinstance(local[key], str) or not local[key] for key in LOCAL_FIELDS):
+    if any(not isinstance(local[key], str) or not local[key] for key in LEGACY_LOCAL_FIELDS - {"vl_cli_executable"}):
         raise _Problem("invalid_local_install", "本机安装记录字段无效", 1)
     timestamp = datetime.fromisoformat(local["installed_at"].replace("Z", "+00:00"))
     if timestamp.utcoffset() != timezone.utc.utcoffset(None):

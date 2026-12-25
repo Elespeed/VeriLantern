@@ -1,0 +1,10 @@
+schema_version: 1
+kind: documentation-task
+id: t01-stabilize-baseline
+project_id: elantio-productization
+title: 'T01 收口 #6/#7 稳定迁移源基线'
+depends_on: []
+prompt: prompt.md
+state: state.json
+objectives: []
+exit_criteria: []
