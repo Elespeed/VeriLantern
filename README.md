@@ -62,7 +62,8 @@ Python 工程使用 `--domain python`，由操作者在 Workspace 的
 - `elantio task context PROJECT TASK --repo . [--format json|text] [--max-chars N]`：按需构建脱敏且带上游失效校验的 Agent 上下文包。
 - `elantio task transition PROJECT TASK --repo . --to STATUS` / `elantio task recover PROJECT TASK --repo .`：经确定性状态机、门禁与操作日志更新任务状态或执行中断/失败/失效节点恢复，并自动刷新祖先索引。
 - `elantio project budget PROJECT --repo . [--task TASK]`：查询与供应商解耦的 Agent 用量（未知项标 `unknown`）及任务/项目级预算门禁状态。
-- `elantio policy show|grant|revoke --repo .` / `elantio publish branch|retry --repo .` / `elantio review record|resolve|history PROJECT TASK` / `elantio delivery receipt PROJECT --repo .` / `elantio handoff issue|tx|deliver` / `elantio inbox --agent ID --issue N --repo .`：仓库级策略隔离、安全非强制分支发布、单权威审核事件协议、确定性交付回执、人工触发 GitHub Issue 事务交接与多 Agent 定向只读收件箱（详见 [Agent Communication 协议](docs/agent-communication.md)）。
+- 跨 Agent 通信统一接入 Elvoye V1。使用 `elantio comm status|inbox|send|link-task|lightning-start|lightning-execute`，支持“闪电启动”和“闪电执行：<需求>”。详见 [通信接入指南](docs/agent-communication.md)、[Elvoye V1 协议](https://github.com/Elespeed/elvoye/blob/main/PROTOCOL.md)和[上游接入模板](https://github.com/Elespeed/elvoye/blob/main/docs/AGENTS_INTEGRATION.md)。
+- 工程工作流继续独立管理授权门禁、候选分支发布、交付回执、本地租约及独立审核，沿用 `elantio policy`、`elantio publish branch|retry`、`elantio delivery receipt`、`elantio handoff tx` 和 `elantio review record|resolve|history`。
 - `elantio capability list|query|check|rebuild --repo .`：面向 Agent 的紧凑能力地图（定义见 [capabilities.yaml](.verilantern/capabilities.yaml)，派生索引 `.elantio/capabilities.json`）。
 
 安装后可用 `elantio`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。

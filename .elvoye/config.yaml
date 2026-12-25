@@ -1,0 +1,5 @@
+schema_version: 1
+repository: Elespeed/Elantio
+trusted_github_authors: {}
+defaults:
+  inbox_limit: 10

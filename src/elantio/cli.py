@@ -365,9 +365,12 @@ def main() -> int:
                     _doctor_sections(result, reasons, runtime_available=bool(status["runtime_workspace"]))
                 else:
                     result = _doctor(args.path)
+                from .core.elvoye_bridge import detect_elvoye_backend
+
+                result["elvoye"] = detect_elvoye_backend()
                 print(json.dumps(result, indent=2, ensure_ascii=False))
                 return 0 if result["status"] == "ready" else 3
-        if args.command in {"workspace", "project", "task", "handoff", "inbox", "policy", "publish", "review", "delivery", "capability"}:
+        if args.command in {"workspace", "project", "task", "handoff", "inbox", "comm", "policy", "publish", "review", "delivery", "capability"}:
             from .task_cli import dispatch
             try:
                 return dispatch(args)

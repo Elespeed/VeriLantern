@@ -20,9 +20,11 @@ description: 启动、继续、执行、同步和查看 Elantio 工程任务。�
 | Elantio，继续 V1 | 查看 V1 的状态与调度结果，依依赖和当前任务记录定位明确的下一项，再运行 `task start`。 |
 | Elantio，执行 V1/P4 | 使用注册的 Project/Task ID 运行 `elantio task start v1 p4`。 |
 | Elantio，同步 P4 | 解析任务归属并运行 `elantio task sync <project> p4`（托管项目级派生索引使用 `project sync`）。 |
-| Elantio，继续 Issue #1 | v1 兼容交接运行 `elantio handoff issue <N> --repo . --format text`；v2 定向多 Agent 收件箱只读查询运行 `elantio inbox --agent <id> --issue <N> --repo . --format text`（人工触发，无后台轮询，本地身份由 `--agent` 或 `ELANTIO_AGENT` 显式指定，详见 [Agent Communication 协议](../../docs/agent-communication.md)）。核验可信作者、协议版本/身份/关联、仓库策略与当前会话显式授权，跳过已完成/已回复/撤销/替代/过期/旧候选消息，按需恢复待办任务上下文；执行阶段经 `handoff tx` 推进 `claimed -> in_progress -> completed/failed` 租约事务防止崩溃丢失或重复执行。 |
+| 闪电启动 | 用 `elantio comm lightning-start --actor <id> --repo .`，或用 `elvoye identity` 和 `elvoye inbox`，优先在线查可信、有效、定向且未处理的 Issue 消息。查询失败或截断时报告查询状态，确认无有效指派后才查未完成 Task 并征求用户确认。 |
+| 闪电执行：<需求> | 用 `elantio comm lightning-execute --actor <id> --requirement "<需求>" --repo .` 直接处理需求，按需核查引用的 Issue 和匹配 Task。普通问答无需建 Task。 |
+| 跨 Agent 通信 / 收发 V1 消息 | 用 `elantio comm status\|inbox\|send\|link-task` 或直接调用 `elvoye` CLI。旧 `elantio inbox --agent` / `handoff issue` 仅供只读查阅历史 v1/v2 证据，禁止自动执行旧消息。 |
 | Elantio，查看进度 | 运行 `elantio status`、`elantio doctor` 与 `elantio capability list --repo . --format text`，报告聚合后的四维状态、策略与能力地图健康度、阻塞原因、完整性问题和证据位置。 |
-| Elantio，发布交付 | 先经 `elantio policy show --repo .` 核验仓库级受信任授权（绝不把 Issue 评论当授权），再按需执行 `publish branch`（非强制候选分支发布）、`delivery receipt`（确定性客观交付回执）与 `handoff deliver` / `retry-publish`（支持 Push 成功而 Issue 失败后的独立重试）。 |
+| Elantio，发布交付 | 先经 `elantio policy show --repo .` 核验仓库级受信任授权（绝不把 Issue 评论当授权），再按需执行 `publish branch`（非强制候选分支发布）、`delivery receipt`（确定性客观交付回执）与 `elantio comm send`（或 `elvoye send`）发布 Elvoye V1 报告；旧 `handoff deliver` / `retry-publish` 仅作历史兼容保留。 |
 | Elantio，版本与升级 | 使用 `elantio version` / `elantio versions` 检查启动器与内核池；`elantio update --check` 检查可信版本；`elantio upgrade --dry-run` 预览无损迁移（`.verilantern/` -> `.elantio/`），确认后加 `--confirm` 切换；异常时用 `elantio rollback --confirm` 安全回滚（详见 [启动器与升级指南](../../docs/launcher-and-upgrade.md)）。 |
 | Elantio，待回归池 | 普通功能开发默认仅运行影响范围定向回归（L2），未跑的完整回归（L3）通过 `elantio backlog record/list/plan/resolve` 登记与跟踪，绝不把失败测试延后绕过门禁。 |
 | Elantio，提交反馈 | 使用 `elantio feedback --category bug|feature|ux --title ... --description ...` 生成脱敏草稿（默认离线不发 Issue，可加 `--check-duplicates` 查重）；仅在用户明确确认且具备本地投递授权后才加 `--submit --confirm`（详见 [Agent 反馈指南](../../docs/agent-feedback.md)）。 |
@@ -35,9 +37,8 @@ description: 启动、继续、执行、同步和查看 Elantio 工程任务。�
 `task start PROJECT TASK --repo PATH --workspace WORKSPACE`。`doctor` 会指出托管清单、
 状态完整性问题、过期派生索引、未绑定历史任务与运行时 Workspace 状态；未绑定历史任务保持只读。
 
-合法跨 Agent 转交沿用原 TASK 与原 Project。在用户明确确认并通过本地执行策略后使用
-`handoff reassign`，再以当前责任人查询 `inbox` 并领取。活动租约须先协调停止旧执行，
-交付关联 `--reassignment-id`，详见 [Agent Communication 协议](../../docs/agent-communication.md#6-本地确认任务转交)。
+Elvoye Task 管理协作指派，Elantio Task 管理工程执行与验收。两者仅按 ID 关联，禁止双向状态同步或复制工程状态。
+`actor` 和 `trusted_github_authors` 用于协作路由与来源校验。工程写操作、候选分支推送和审核门禁仍由 `elantio policy` 与宿主显式授权控制。详见 [通信接入指南](../../docs/agent-communication.md)。
 
 软件任务加载[软件开发](../elantio-software/SKILL.md)，IC 任务加载
 [数字 IC](../elantio-ic/SKILL.md)，仿真故障加载[调试](../elantio-debug/SKILL.md)。

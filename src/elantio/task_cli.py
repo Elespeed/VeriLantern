@@ -10,7 +10,75 @@ from pathlib import Path
 from .core import paths as layout
 
 
+def _trusted_author(value):
+    import argparse
+
+    sep_char = "=" if "=" in value else ":"
+    login, sep, author_id = value.partition(sep_char)
+    if not login or not sep or not author_id.isascii() or not author_id.isdecimal() or int(author_id) < 1:
+        raise argparse.ArgumentTypeError("使用 LOGIN=GITHUB_USER_ID 或 LOGIN:GITHUB_USER_ID 指定可信作者")
+    return login, int(author_id)
+
+
+def _positive_int(value):
+    import argparse
+
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("必须为正整数")
+    return number
+
+
+def _add_comm_commands(commands):
+    sub = commands.add_parser("comm", help="Elvoye V1 通信").add_subparsers(dest="action", required=True)
+    for action in ("status", "inbox", "send", "link-task", "lightning-start", "lightning-execute"):
+        command = sub.add_parser(action)
+        command.add_argument("--repo", type=Path)
+        command.add_argument("--format", choices=("json", "text"), default="text")
+        command.add_argument("--elvoye-cli", "--elvoye-bin")
+        if action != "status":
+            command.add_argument("--issue", "--issue-number", dest="issue_number", type=_positive_int)
+        if action in {"inbox", "send", "lightning-start", "lightning-execute"}:
+            command.add_argument("--actor", required=action != "inbox")
+            for name in ("runtime", "role", "session"):
+                command.add_argument(f"--{name}")
+        if action in {"inbox", "lightning-start", "lightning-execute"}:
+            command.add_argument("--issue-json", type=Path)
+            command.add_argument("--trusted-author", action="append", type=_trusted_author)
+        if action in {"inbox", "lightning-start"}:
+            command.add_argument("--limit", type=_positive_int, default=10)
+        if action == "lightning-start":
+            command.add_argument("--new-session", action="store_true")
+            command.add_argument("--continue-previous", action="store_true")
+        if action in {"link-task", "lightning-execute"}:
+            command.add_argument("--elvoye-task-id", "--elvoye-task", dest="elvoye_task_id")
+            command.add_argument("--project-id", "--project")
+            command.add_argument("--task-id", "--task")
+        if action == "lightning-execute":
+            command.add_argument("--requirement", required=True)
+        if action == "send":
+            body = command.add_mutually_exclusive_group(required=True)
+            body.add_argument("--body")
+            body.add_argument("--body-file", type=Path)
+            for name in ("title", "reply-to", "message-id", "engineering-task", "candidate-commit",
+                         "branch", "delivery-receipt"):
+                command.add_argument(f"--{name}")
+            command.add_argument("--project-id", "--project")
+            command.add_argument("--type", dest="msg_type", default="message")
+            command.add_argument("--to", nargs="+")
+            command.add_argument("--task", "--task-id", dest="task_ids", nargs="+")
+            command.add_argument("--dry-run", action="store_true")
+            command.add_argument("--authorized", action="store_true", default=None)
+        if action == "link-task":
+            command.add_argument("--list", action="store_true", help="列出已有的 ID 关联")
+
+
 def add_commands(commands):
+    _add_comm_commands(commands)
+    inbox = commands.choices["inbox"]
+    inbox.add_argument("--protocol", choices=("elvoye", "legacy"))
+    inbox.add_argument("--actor", help="Elvoye 路由身份")
+
     for group, actions in {
         "workspace": ("init", "status", "doctor"),
         "project": ("create", "create-managed", "migrate-target", "status", "sync", "schedule", "budget", "scan",
@@ -27,7 +95,11 @@ def add_commands(commands):
     }.items():
         sub = commands.add_parser(group).add_subparsers(dest="action", required=True)
         for action in actions:
-            command = sub.add_parser(action)
+            if group == "handoff" and action != "tx":
+                notice = "已弃用的旧通信兼容入口。建议使用 elantio comm。"
+                command = sub.add_parser(action, help=notice, description=notice)
+            else:
+                command = sub.add_parser(action)
             if group == "workspace":
                 command.add_argument("path", type=Path)
                 continue
@@ -628,11 +700,70 @@ def _refresh_changed_prompt_plan(task, workspace, project, args):
     return None
 
 
+def _print_comm_result(report, output_format):
+    if output_format == "json":
+        print(json.dumps(report, indent=2, ensure_ascii=False, default=str))
+    else:
+        import yaml
+
+        print(yaml.safe_dump(report, allow_unicode=True, sort_keys=False), end="")
+    if report.get("status") in {"query_failed", "issue_query_failed", "issue_query_incomplete", "send_failed"}:
+        return 4
+    return 3 if report.get("status") == "blocked" else 0
+
+
+def _dispatch_comm(args):
+    from .core import elvoye_bridge as bridge
+
+    repo = (args.repo or _managed_repo_from(Path.cwd()) or Path.cwd()).expanduser().resolve()
+    options = vars(args).copy()
+    for key in ("repo", "format", "command", "action", "config", "verilator", "wsl_distro"):
+        options.pop(key, None)
+    if "trusted_author" in options:
+        authors = options.pop("trusted_author")
+        options["trusted_authors"] = dict(authors) if authors else None
+    try:
+        if args.action == "status":
+            report = {
+                **bridge.detect_elvoye_backend(args.elvoye_cli),
+                "deprecated_legacy_comm_entrypoints": bridge.DEPRECATED_LEGACY_COMM_ENTRYPOINTS,
+                "retained_engineering_entrypoints": bridge.RETAINED_ENGINEERING_ENTRYPOINTS,
+            }
+        elif args.action == "link-task":
+            if options.pop("list"):
+                report = bridge.list_elvoye_task_links(repo)
+            elif not all(options[key] for key in ("elvoye_task_id", "project_id", "task_id")):
+                raise bridge.BridgeError("link-task requires --elvoye-task-id, --project-id and --task-id")
+            else:
+                report = bridge.link_elvoye_task(repo, **options)
+        else:
+            if args.action == "send":
+                body_file = options.pop("body_file")
+                if body_file is not None:
+                    options["body"] = body_file.read_text(encoding="utf-8")
+            handler = {
+                "inbox": bridge.query_elvoye_inbox, "send": bridge.send_elvoye_message,
+                "lightning-start": bridge.lightning_start, "lightning-execute": bridge.lightning_execute,
+            }[args.action]
+            report = handler(repo, **options)
+    except Exception as exc:
+        report = {"status": "blocked", "reason": "comm_context_unavailable", "error": str(exc)}
+    return _print_comm_result(report, args.format)
+
+
 def dispatch(args):
     from .core import storage
 
     code = 0
+    if args.command == "comm":
+        return _dispatch_comm(args)
     if args.command == "inbox":
+        if args.protocol == "elvoye" or (args.protocol is None and args.actor and not args.agent):
+            from .core.elvoye_bridge import query_elvoye_inbox
+
+            repo = args.repo or _managed_repo_from(Path.cwd()) or Path.cwd()
+            report = query_elvoye_inbox(repo, actor=args.actor, issue_number=args.issue, issue_json=args.issue_json)
+            return _print_comm_result(report, args.format)
         inbox_repo = getattr(args, "repo", None) or _managed_repo_from(Path.cwd())
         if inbox_repo is None:
             raise ValueError("inbox 命令需要在托管仓库内执行或显式指定 --repo")
@@ -647,8 +778,10 @@ def dispatch(args):
             workspace=args.workspace or layout.environment("ELANTIO_WORKSPACE", legacy_read=True),
             max_context_chars=args.max_chars,
         )
+        report.update(legacy_comm_deprecated=True, recommended_entrypoint="elantio comm inbox")
         if args.format == "text":
             print(agent_comm.render_inbox_text(report, include_history=args.include_history), end="")
+            print("旧通信兼容入口。建议使用 elantio comm inbox。")
         else:
             print(json.dumps(report, indent=2, ensure_ascii=False))
         return 0 if report.get("status") != "blocked" else 3

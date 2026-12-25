@@ -1,6 +1,33 @@
-# Elantio Agent Communication 协议与协作规范（v2 试装）
+# Elantio 跨 Agent 通信接入指南（Elvoye V1 活跃 + 历史 v1/v2 只读归档）
 
-本文档是 Elantio 逻辑身份注册、v2 定向消息协议、消息路由状态转换、只读 `inbox` 查询与跨会话恢复的**单一事实来源**。
+## 0. 唯一活跃协议
+
+Elantio 使用上游 Elvoye V1 协议与共享实现。协议和接入模板分别以 [PROTOCOL.md](https://github.com/Elespeed/elvoye/blob/main/PROTOCOL.md) 和 [AGENTS_INTEGRATION.md](https://github.com/Elespeed/elvoye/blob/main/docs/AGENTS_INTEGRATION.md) 为准。Python 3.10 工程环境可调用独立 Python 3.11+ 环境中的 Elvoye CLI，通过 `ELANTIO_ELVOYE_BIN` 指定可执行文件，或从 PATH 查找 `elvoye`。
+
+## 1. 活跃入口与工程门禁
+
+| 入口 | 用途 |
+| --- | --- |
+| `elantio comm status` | 检查 Elvoye 接入状态。 |
+| `elantio comm inbox` | 查询 Elvoye V1 收件箱。 |
+| `elantio comm send` | 按投递授权发送 Elvoye V1 消息。 |
+| `elantio comm link-task` | 通过纯 ID 关联 Elvoye Task 与 Elantio Task。 |
+| `elantio comm lightning-start` | **闪电启动**。从宿主识别真实 `actor`、`runtime` 和 `role`，创建或显式绑定独立 `session`，核对 Git 状态和仓库策略。优先在线查询本仓库可信、有效、定向且未处理的 Issue 消息。查询失败或截断时报告查询状态，确认无有效指派后才查未完成 Task 并征求用户确认。 |
+| `elantio comm lightning-execute` | **闪电执行：<需求>**。直接处理当前宿主提供的需求，仅在引用 Issue 时按需核查，按需复用或关联匹配 Task。普通问答无需建 Task。 |
+
+Elvoye Task 管理协作指派，Elantio Task 管理工程执行与验收。两者仅按 ID 关联，禁止双向状态同步或复制工程状态。
+
+`actor` 与 `trusted_github_authors` 用于协作路由与来源校验，不能授予工程权限。候选 Commit 与分支核验、独立审核、`elantio policy`、`delivery receipt` 和 `handoff tx` 本地租约事务均沿用工程工作流。工程写操作及候选分支推送继续受仓库策略和宿主显式授权约束。
+
+| 入口 | 当前用途 |
+| --- | --- |
+| 旧 `elantio inbox --agent`、`elantio handoff issue`、`.elantio/agents.yaml` | 仅供只读查阅历史 v1/v2 证据。 |
+| 旧 `elantio handoff deliver` 的 v1/v2 Issue 投递 | 停用新发。活跃消息通过 Elvoye 投递。 |
+| `elantio policy`、`publish branch`、`review`、`delivery receipt`、`handoff tx` | 保留为工程专用入口。 |
+
+## 历史 v1/v2 协议只读参考
+
+以下内容记录旧协议及旧版 CLI 行为，仅用于读取历史证据。旧协议已停用新发。禁止自动执行旧消息或下列历史操作示例，禁止批量重写或删除历史工程记录。
 
 ## 1. 安全与权限边界
 

@@ -1,0 +1,14 @@
+schema_version: 1
+agents:
+  dragon:
+    display_name: 龙娘
+    default_runtime: chatgpt-web
+    default_role: coordinator
+  codex:
+    display_name: Codex
+    default_runtime: codex-cli
+    default_role: executor
+  gemini:
+    display_name: 基米
+    default_runtime: antigravity
+    default_role: executor
