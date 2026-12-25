@@ -356,10 +356,30 @@ def _task_verification_gate(repo: Path, directory: Path, scope: dict, runs: list
         if not isinstance(base, str) or publication._SHA.fullmatch(base) is None:
             return {"required": True, "passed": False, "reason": "invalid_task_base_commit"}
         try:
-            paths.update(lifecycle._git_diff_paths(repo, base, git["candidate_commit"]))
+            paths.update(
+                path for path in lifecycle._git_diff_paths(repo, base, git["candidate_commit"])
+                if not lifecycle.is_allowed_delivery_record_path(path)
+            )
         except ValueError:
             return {"required": True, "passed": False, "reason": "unverifiable_task_diff"}
     return verification.high_risk_targeted_gate(paths, verification.scope_test_targets(scope), runs)
+
+
+def enforce_task_verification(repo: Path, project_id: str, task_id: str, directory: Path,
+                              git: dict, *, workspace=None) -> None:
+    """在任务生命周期中校验与交付回执共用的验证门禁。"""
+    scope = scheduler.resolve_task_scope(repo, project_id, task_id, workspace=workspace, strict=False)
+    runs, _, _ = _task_evidence(repo, directory, project_id, task_id, git, verification.scope_test_targets(scope))
+    gate = _task_verification_gate(repo, directory, scope, runs, git)
+    # 生命周期已校验验收所引用的证据链；未被选用的历史运行不覆盖该链的结果。
+    if not gate["passed"]:
+        reason = gate.get("reason", "high_risk_targeted_gate")
+        raise ValueError(f"任务验证门禁未通过: {reason} ({gate.get('missing_targets', [])})")
+    mode = policy.resolve_effective_policy(repo)["defaults"]["default_verification_mode"]
+    if policy.verification_requires_full(mode) and verification.full_regression_status(
+        runs, required=True, dual_env_ok=verification.dual_env_full_verified(runs),
+    ) != "passed":
+        raise ValueError("任务验证门禁未通过: full_regression_required")
 
 
 def _delivery_status(facts: dict, scoped: bool) -> str:
@@ -369,7 +389,8 @@ def _delivery_status(facts: dict, scoped: bool) -> str:
     if facts["git"]["frozen_source_binding"] == "mismatch" or (
         not scoped and not facts["project"]["healthy"]
     ) or any(
-        not task["high_risk_targeted_gate"]["passed"] or not task["healthy"] or task["execution"]["status"] in state_aggregator.BLOCKED_STATUSES
+        not task["high_risk_targeted_gate"]["passed"] or not task["healthy"]
+        or task["execution"]["status"] in state_aggregator.BLOCKED_STATUSES
         or task["acceptance"]["verdict"] in {"fail", "conflict"}
         or task["review"].get("verdict") in {"fail", "change_requested"}
         or (task["review"].get("open_blocking_count") or 0) > 0

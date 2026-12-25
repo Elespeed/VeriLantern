@@ -1,10 +1,11 @@
 """覆盖普通候选交付、风险门禁与独立回归积压。"""
 
 import subprocess
+from pathlib import Path
 
 import pytest
 
-from elantio.core import delivery_receipt, regression_backlog, storage, verification
+from elantio.core import delivery_receipt, handoff, lifecycle, regression_backlog, storage, verification
 from test_verification_policy import _init_repo_with_completed_task
 
 
@@ -87,13 +88,97 @@ def test_high_risk_requires_targeted_coverage(candidate):
     })
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "high-risk change")
-    _run(repo, "L1_smoke")
+    smoke = _run(repo, "L1_smoke")
     blocked = _delivery(repo)
     assert blocked["delivery_status"] == "blocked"
     gate = blocked["objective_facts"]["tasks"][0]["high_risk_targeted_gate"]
     assert gate["required"] and gate["missing_targets"] == ["tests/test_change.py"]
+    lifecycle.collect_evidence(repo, "demo", "change", execution_receipt=smoke["receipt_path"])
+    lifecycle.record_review_receipt(
+        repo, "demo", "change", reviewer="independent-reviewer", verdict="approve",
+        evidence_refs=["evidence/collected.json"],
+    )
+    completion = {
+        "acceptance": {"verdict": "pass", "gate_ids": ["review"]},
+        "evidence": ["evidence/collected.json", "evidence/review.json"],
+        "remaining": [],
+    }
+    integration = {
+        "status": "merged", "target_ref": "main", "verified_commit": _git(repo, "rev-parse", "HEAD"),
+    }
+    for options in ({}, {"integration": integration, "authorized_integration": True}):
+        with pytest.raises(ValueError, match="high_risk_targeted_gate"):
+            lifecycle.transition_task(repo, "demo", "change", "completed", **completion, **options)
     _run(repo)
     assert _delivery(repo)["delivery_status"] == "ready_for_review"
+    completed = lifecycle.transition_task(
+        repo, "demo", "change", "completed", **completion, integration=integration, authorized_integration=True,
+    )
+    assert completed["status"] == "completed"
+
+
+def test_high_risk_blocks_branch_and_ready_comments_but_reports_status(candidate, monkeypatch):
+    repo, task = candidate
+    policy_path = repo / "src/elantio/core/policy.py"
+    policy_path.parent.mkdir(parents=True)
+    policy_path.touch()
+    task_doc = storage.read_doc(task / "task.yaml")
+    storage.write_doc(task / "task.yaml", {
+        **task_doc, "implementation_files": ["src/elantio/core/policy.py"], "test_files": ["tests/test_change.py"],
+    })
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "high-risk change")
+    _git(repo, "remote", "add", "origin", "https://github.com/owner/demo.git")
+    monkeypatch.setattr(handoff.publication, "publish_candidate_branch",
+                        lambda *args, **kwargs: pytest.fail("blocked candidate reached branch publication"))
+    monkeypatch.setattr(handoff, "_github_token", lambda: None)
+    posts = []
+
+    def api(method, url, *, payload=None, token=None):
+        if method == "GET":
+            return []
+        posts.append(payload["body"])
+        return {"id": 42}
+
+    monkeypatch.setattr(handoff, "_github_api_request", api)
+    for status in ("ready_for_review", "review_requested"):
+        receipt = _delivery(repo) | {"delivery_status": status}
+        result = handoff.publish_issue_comment(
+            repo, 1, delivery_receipt.render_delivery_markdown(receipt), authorized=True,
+        )
+        assert result["reason"] == "delivery_gate_blocked"
+    assert posts == []
+
+    reported = handoff.deliver_project_to_issue(
+        repo, "demo", issue_number=1, task_id="change", authorized_push=True, authorized_issue=True,
+    )
+    assert reported["issue_published"] and not reported["push_succeeded"]
+    assert reported["delivery_receipt"]["delivery_status"] == "blocked"
+    assert len(posts) == 1 and 'status: "blocked"' in posts[0]
+
+
+def test_verilator_receipt_records_selected_backend(candidate, monkeypatch):
+    repo, _ = candidate
+    monkeypatch.setattr(verification.vl_config, "load_target", lambda *_: object())
+    monkeypatch.setattr(verification, "_validate_target_within_root", lambda *_: None)
+
+    def run_target(target, output_root, executable, *, total_timeout, execution_target, wsl_distro):
+        assert (executable, total_timeout, execution_target, wsl_distro) == ("verilator", 15, "wsl", "Ubuntu")
+        result_file = Path(output_root) / "result.json"
+        result_file.write_text("{}", encoding="utf-8")
+        return result_file, {
+            "run_id": "fake-verilator", "status": "pass", "verilator_version": "Verilator 5",
+            "stages": {"simulation": {"exit_code": 0}},
+        }
+
+    monkeypatch.setattr(verification.runner, "run_target", run_target)
+    result = verification.execute_verilator_run(
+        repo, "demo", "change", config_path="sim.toml", target_name="demo",
+        total_timeout=15, require_clean_source=False, execution_target="wsl", wsl_distro="Ubuntu",
+    )["receipt"]
+    assert result["execution_target"] == result["environment"]["execution_target"] == "wsl"
+    assert result["wsl_distro"] == result["environment"]["wsl_distro"] == "Ubuntu"
+    assert result["environment"]["verilator_version"] == "Verilator 5"
 
 
 def test_evidence_reuse_checks_identity_environment_and_targets():

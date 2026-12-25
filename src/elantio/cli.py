@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from .core import paths as layout
-from .config import load_target
+from .config import EXECUTION_TARGETS, load_target
 from .runner import run_target
 from .wave import list_signals, query_wave
 
@@ -65,6 +65,8 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("target")
     run.add_argument("--config", type=Path, help="Configuration file (defaults to ELANTIO_CONFIG or elantio.toml)")
     run.add_argument("--output-root", type=Path, help="Override .elantio/runs")
+    run.add_argument("--execution-target", choices=EXECUTION_TARGETS, default=None)
+    run.add_argument("--wsl-distro")
     run.add_argument("--verilator", default=os.environ.get("VERILATOR") or "verilator")
 
     inspect = commands.add_parser("inspect", help="Read the structured result of a run")
@@ -127,6 +129,7 @@ def _parser() -> argparse.ArgumentParser:
     feedback.add_argument("--check-duplicates", action="store_true")
     feedback.add_argument("--submit", action="store_true")
     feedback.add_argument("--confirm", action="store_true")
+    feedback.add_argument("--draft-digest", help="Digest from the reviewed feedback preview")
     feedback.add_argument("--format", choices=("json", "text"), default="json")
 
     from .task_cli import add_commands
@@ -190,7 +193,9 @@ def main() -> int:
             if args.submit:
                 result = {
                     "draft": draft,
-                    "submission": fb.submit_feedback_draft(draft, repo_root=args.repo, confirmed=bool(args.confirm)),
+                    "submission": fb.submit_feedback_draft(
+                        draft, repo_root=args.repo, confirmed=args.confirm, expected_digest=args.draft_digest,
+                    ),
                 }
                 exit_code = 0 if result["submission"].get("submitted") else 3
             else:
@@ -199,7 +204,12 @@ def main() -> int:
             if args.format == "json":
                 print(json.dumps(result, indent=2, ensure_ascii=False))
             else:
+                print(f"# {draft['title']}\n")
                 print(draft["body"])
+                print(f"target_repo: {draft['target_repo']}")
+                print(f"draft_digest: {draft['draft_digest']}")
+                if args.submit and not result["submission"].get("submitted"):
+                    print(result["submission"]["error"], file=sys.stderr)
             return exit_code
         if args.command == "backlog":
             from .core import regression_backlog as bl
@@ -370,7 +380,11 @@ def main() -> int:
                 layout.require_writable(target.root)
             root = args.output_root or (target.root / layout.METADATA_DIR / "runs")
             layout.reject_legacy_write(root.resolve())
-            result_file, result = run_target(target, root, args.verilator)
+            result_file, result = run_target(
+                target, root, args.verilator,
+                execution_target=args.execution_target or target.execution_target,
+                wsl_distro=args.wsl_distro if args.wsl_distro is not None else target.wsl_distro,
+            )
             print(json.dumps({
                 "result": str(result_file),
                 "status": result["status"],

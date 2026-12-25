@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from elantio.core import installer, launcher, migration, policy
+from elantio.core import installer, launcher, migration, paths, policy
 from elantio.core.lifecycle import _git_run
 
 SHA = "1" * 40
@@ -207,6 +207,8 @@ def test_failed_transaction_and_user_additions(tmp_path, pool):
     assert snapshot(repo / ".verilantern") == legacy
     migration.upgrade(repo, confirm=True)
     put(repo, ".elantio/user notes.md", b"new")
+    private = ".elantio/local/user-notes.txt"
+    put(repo, private, b"private")
     put(repo, ".elantio/agents.yaml", b"user-edited")
     rolled_back = migration.rollback(repo, confirm=True)
     assert rolled_back["preserved_modified_files"] == [".elantio/agents.yaml"]
@@ -214,6 +216,10 @@ def test_failed_transaction_and_user_additions(tmp_path, pool):
     assert (repo / ".elantio/user notes.md").read_bytes() == b"new"
     assert (repo / ".elantio/agents.yaml").read_bytes() == b"user-edited"
     assert not (repo / ".elantio/install.yaml").exists()
+    assert paths.metadata_dir(repo) == ".verilantern"
+    assert policy.resolve_effective_policy(repo)["effective_grants"]["execution"]
+    assert (repo / private).read_bytes() == b"private"
+    assert _git_run(repo, "check-ignore", "--quiet", "--", private)[0] == 0
 
 
 def test_interrupted_process_recovers_from_durable_journal(tmp_path, pool):
@@ -237,3 +243,45 @@ upgrade(Path.cwd(), confirm=True, fault_hook=stop)
     assert cli(repo, "rollback", "--confirm")["status"] == "rolled_back"
     assert not (repo / ".elantio").exists()
     assert snapshot(repo / ".verilantern") == before
+
+
+@pytest.mark.parametrize("location", ["index", "head", "other-head-file", "invalid-policy"])
+def test_rejects_untrusted_legacy_local_metadata(tmp_path, pool, location):
+    repo, _ = legacy_repo(tmp_path)
+    relative = ".verilantern/local/policy.json"
+    if location == "invalid-policy":
+        put(repo, relative, {"schema_version": 1, "grants": {"execution": True}})
+    else:
+        if location == "other-head-file":
+            relative = ".verilantern/local/authorization/other.json"
+            put(repo, relative, {"authorization": True})
+        assert _git_run(repo, "add", "-f", "--", relative)[0] == 0
+        if location != "index":
+            assert _git_run(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                            "-c", "commit.gpgsign=false", "commit", "-qm", "legacy local data")[0] == 0
+            assert _git_run(repo, "rm", "--cached", "--", relative)[0] == 0
+    with pytest.raises(ValueError, match="legacy local"):
+        migration.upgrade(repo, confirm=True)
+    assert not (repo / ".elantio").exists()
+    assert (repo / relative).is_file()
+
+
+def test_claim_cannot_start_during_upgrade(tmp_path, pool, monkeypatch):
+    from elantio.core import scheduler, storage
+
+    repo, _ = legacy_repo(tmp_path)
+    lock_path = installer.migration_lock_path(repo)
+    original_lock = storage.file_lock_retry
+
+    def immediate_lock(path, **kwargs):
+        return original_lock(path, **({"timeout": 0} if path == lock_path else kwargs))
+
+    monkeypatch.setattr(storage, "file_lock_retry", immediate_lock)
+
+    def check_claim(event, path):
+        if path.name == "managed.yaml":
+            with pytest.raises(ValueError, match="verilantern-bootstrap.lock"):
+                scheduler.claim_task(repo, "dsp", "fix-fir", owner_id="worker", authorized=True)
+            assert not (repo / ".elantio/local/claims").exists()
+
+    assert migration.upgrade(repo, confirm=True, fault_hook=check_claim)["status"] == "upgraded"

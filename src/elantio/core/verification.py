@@ -34,7 +34,7 @@ from xml.etree import ElementTree
 
 from .. import config as vl_config
 from .. import runner
-from . import paths as layout, scheduler, state_aggregator as agg, storage
+from . import context_builder, paths as layout, scheduler, state_aggregator as agg, storage
 
 
 _LOCAL_EVIDENCE_PATH = re.compile(
@@ -42,10 +42,27 @@ _LOCAL_EVIDENCE_PATH = re.compile(
     r"""[^"'\r\n;|<>\[\](),]*""",
     re.IGNORECASE,
 )
+_CREDENTIAL_NAME = r"password|passwd|token|secret|api[_-]?key|authorization"
+_CREDENTIAL_KEY = re.compile(rf"(?:^|[._-])(?:{_CREDENTIAL_NAME}|private[_-]?key)(?:$|[._-])", re.I)
+_CREDENTIAL_ASSIGNMENT = re.compile(
+    rf"""(?i)((?<![a-z0-9])(?:{_CREDENTIAL_NAME})["']?[ \t]*[:=][ \t]*)"""
+    r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)[ \t]+)?[^\s"';|]+)"""
+)
+_TOKEN_VALUE = re.compile(r"(?i)\b(?:Bearer[ \t]+[A-Za-z0-9._~+/=-]+|(?:ghp_|github_pat_|sk-)[A-Za-z0-9_-]+)")
+_PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----", re.S)
+_PUBLIC_RECEIPT_FIELDS = (
+    "schema_version", "run_id", "tier", "verification_mode", "candidate_commit", "source_clean",
+    "exit_code", "all_passed", "passed", "failed", "skipped", "duration_s", "evidence_trust_level",
+)
+_PUBLIC_ENVIRONMENT_FIELDS = (
+    "os_name", "system", "platform", "python_version", "python_executable", "pytest_version",
+    "verilator_requested", "verilator_available", "verilator_version", "uvm_home_configured",
+    "execution_target", "wsl_distro", "host_os",
+)
 
 
 def sanitize_evidence_payload(payload, *, repo_root=None, extra_roots=None):
-    """递归替换证据中的本机路径，保留原始对象。"""
+    """递归替换证据中的凭据和本机路径，保留原始对象。"""
     roots = [(sys.executable, "<PYTHON_EXECUTABLE>")]
     if repo_root:
         roots.append((str(repo_root), "<REPO_ROOT>"))
@@ -64,11 +81,18 @@ def sanitize_evidence_payload(payload, *, repo_root=None, extra_roots=None):
 
     def scrub(value):
         if isinstance(value, str):
+            value = _PRIVATE_KEY_BLOCK.sub("[REDACTED_PRIVATE_KEY]", value)
+            value = _CREDENTIAL_ASSIGNMENT.sub(r"\1[REDACTED]", value)
+            value = _TOKEN_VALUE.sub("[REDACTED]", value)
+            value = context_builder.redact_sensitive(value)
             for pattern, replacement in patterns:
                 value = pattern.sub(replacement, value)
             return _LOCAL_EVIDENCE_PATH.sub("<LOCAL_PATH>", value)
         if isinstance(value, dict):
-            return {scrub(key): scrub(item) for key, item in value.items()}
+            return {
+                scrub(key): "[REDACTED]" if isinstance(key, str) and _CREDENTIAL_KEY.search(key) else scrub(item)
+                for key, item in value.items()
+            }
         if isinstance(value, list):
             return [scrub(item) for item in value]
         if isinstance(value, tuple):
@@ -79,13 +103,47 @@ def sanitize_evidence_payload(payload, *, repo_root=None, extra_roots=None):
 
 
 def export_sanitized_receipt(receipt_path, output_path=None, *, repo_root=None):
-    """从原始回执创建派生副本并记录原始哈希。"""
+    """仅导出公开摘要字段，并记录原始回执字节的哈希。"""
     receipt_path = Path(receipt_path)
     raw = receipt_path.read_bytes()
     receipt = storage.parse_doc_bytes(raw, ".json", str(receipt_path))
     if receipt.get("sanitized_export") is True:
         raise ValueError("必须从原始回执导出")
-    result = sanitize_evidence_payload(receipt, repo_root=repo_root)
+    tests = receipt.get("tests")
+    start_git = receipt.get("start_git")
+    summary = {}
+    for source, keys in (
+        (tests, ("all_passed", "passed", "failed", "skipped")),
+        (start_git, ("candidate_commit", "source_clean")),
+        (receipt, _PUBLIC_RECEIPT_FIELDS),
+    ):
+        if isinstance(source, dict):
+            summary.update({
+                key: source[key] for key in keys
+                if key in source and type(source[key]) in (str, int, float, bool, type(None))
+            })
+    if "duration_s" not in summary and type(receipt.get("elapsed_seconds")) in (int, float):
+        summary["duration_s"] = receipt["elapsed_seconds"]
+    targets = receipt.get("targets", receipt.get("selected_targets"))
+    if targets is None and isinstance(receipt.get("target"), str):
+        targets = [receipt["target"]]
+    command = receipt.get("command")
+    if isinstance(command, list) and all(isinstance(arg, str) for arg in command):
+        summary["command"] = [
+            "[REDACTED]" if i and re.fullmatch(rf"--?(?:{_CREDENTIAL_NAME})", command[i - 1], re.I) else arg
+            for i, arg in enumerate(command)
+        ]
+    elif isinstance(command, str):
+        summary["command"] = command
+    if isinstance(targets, list) and all(isinstance(target, str) for target in targets):
+        summary["targets"] = targets
+    environment = receipt.get("environment")
+    if isinstance(environment, dict):
+        summary["environment"] = {
+            key: environment[key] for key in _PUBLIC_ENVIRONMENT_FIELDS
+            if key in environment and type(environment[key]) in (str, int, float, bool, type(None))
+        }
+    result = sanitize_evidence_payload(summary, repo_root=repo_root)
     result.update(sanitized_export=True, privacy_boundary="sanitized_public_export",
                   source_raw_receipt_sha256=hashlib.sha256(raw).hexdigest())
     if output_path is not None:
@@ -214,14 +272,15 @@ def _resolve_verilator_executable(verilator: str, env: dict[str, str] | None = N
     return (found or candidate), found
 
 
-def _probe_environment(repo_path: Path, verilator: str = "verilator", *, env: dict[str, str] | None = None) -> dict:
+def _probe_environment(repo_path: Path, verilator: str = "verilator", *,
+                       env: dict[str, str] | None = None, probe_verilator: bool = True) -> dict:
     """采集当前测试执行环境信息（与子进程共用同一环境，不泄露敏感路径或密钥）。"""
     effective_env = env if env is not None else os.environ
     try:
         pytest_ver = version("pytest")
     except PackageNotFoundError:
         pytest_ver = None
-    ver_cmd, ver_found = _resolve_verilator_executable(verilator, dict(effective_env))
+    _, ver_found = _resolve_verilator_executable(verilator, dict(effective_env)) if probe_verilator else (None, None)
     verilator_ver = runner._version(ver_found, repo_path, 5, env=dict(effective_env)) if ver_found else None
     return {
         "os_name": os.name,
@@ -908,6 +967,8 @@ def execute_verilator_run(
     executable: str = "verilator",
     total_timeout: float | None = None,
     require_clean_source: bool = True,
+    execution_target: str = "native",
+    wsl_distro: str | None = None,
 ) -> dict:
     """复用 runner.run_target 在受控快照边界内执行 Verilator 目标并产出 engine_executed 回执。"""
     from . import lifecycle
@@ -941,7 +1002,7 @@ def execute_verilator_run(
     out_root.mkdir(parents=True, exist_ok=False)
     rec_file = _prepare_fresh_output(repo_path, run_dir, receipt_path, "receipt.json")
 
-    ver_cmd, _ = _resolve_verilator_executable(executable)
+    ver_cmd = executable if execution_target == "wsl" else _resolve_verilator_executable(executable)[0]
     started_at = now.isoformat()
     iso_drift: list[str] = []
 
@@ -949,8 +1010,15 @@ def execute_verilator_run(
         cfg_file = storage.safe_path(exec_root, cfg_rel)
         target = vl_config.load_target(cfg_file, target_name)
         _validate_target_within_root(exec_root, target)
-        env_info = _probe_environment(exec_root, verilator=ver_cmd)
-        res_file, sim_res = runner.run_target(target, out_root, ver_cmd, total_timeout=total_timeout)
+        env_info = _probe_environment(exec_root, verilator=ver_cmd, probe_verilator=execution_target != "wsl")
+        res_file, sim_res = runner.run_target(
+            target, out_root, ver_cmd, total_timeout=total_timeout,
+            execution_target=execution_target, wsl_distro=wsl_distro,
+        )
+        env_info.update(execution_target=execution_target, wsl_distro=wsl_distro)
+        if execution_target == "wsl":
+            env_info.update(verilator_available=bool(sim_res.get("verilator_version")),
+                            verilator_version=sim_res.get("verilator_version"))
         if require_clean_source:
             wt_git = lifecycle._git_info(exec_root)
             if not wt_git.get("clean") or wt_git.get("candidate_commit") != start_git.get("candidate_commit"):
@@ -1015,6 +1083,8 @@ def execute_verilator_run(
         "isolated_snapshot": bool(require_clean_source),
         "run_id": sim_result["run_id"],
         "tier": "verilator_target",
+        "execution_target": execution_target,
+        "wsl_distro": wsl_distro,
         "project_id": project_id,
         "task_id": task_id,
         "target": target_name,

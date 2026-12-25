@@ -105,13 +105,12 @@ def versions() -> list[dict]:
 
 
 def read_project_pin(repo_root: Path) -> tuple[Path | None, dict | None]:
+    from . import paths
+
     repo = installer._absolute(repo_root)
-    for base in (".elantio", ".verilantern"):
-        path = installer._safe(repo, f"{base}/install.yaml")
-        doc = installer._doc(path)
-        if doc is not None:
-            return path, doc
-    return None, None
+    path = installer._safe(repo, f"{paths.metadata_dir(repo)}/install.yaml")
+    doc = installer._doc(path)
+    return (path, doc) if doc is not None else (None, None)
 
 
 def pin_matches(pin: dict, record: dict) -> bool:
@@ -122,7 +121,10 @@ def resolve_project_kernel(repo_root: Path) -> Path:
     path, pin = read_project_pin(repo_root)
     if pin is None:
         raise ValueError("No project kernel pin. Legacy managed repositories require a confirmed upgrade.")
-    if path.parent.name == ".verilantern":
+    schema = pin.get("schema_version", 1)
+    if type(schema) is not int or schema not in (1, 2):
+        raise ValueError(f"Unsupported installation schema: {schema!r}")
+    if schema == 1 and not all(key in pin for key in FIELDS):
         source = pin.get("source") or {}
         pin = {
             "software_version": pin.get("software_version", source.get("package_version")),
@@ -132,13 +134,30 @@ def resolve_project_kernel(repo_root: Path) -> Path:
             "release_status": pin.get("release_status", source.get("release_status")),
         }
         if not pin["commit_sha"] or not pin["digest_sha256"]:
-            raise ValueError("Legacy pin has no exact commit and package digest. Run a confirmed upgrade.")
+            raise ValueError("Checkout pin has no exact package digest. Use its recorded local CLI or run a confirmed upgrade.")
     _identity(pin)
     home = launcher_home()
     matches = [record for record in _registry(home)["kernels"] if pin_matches(pin, record)]
     if len(matches) != 1:
         raise ValueError(f"Pinned commit/digest is missing or ambiguous in the shared pool: {path}. Run elantio update.")
     return _verify(home, matches[0])
+
+
+def pool_source(root: Path, checkout: dict | None = None) -> tuple[dict, Path] | None:
+    """只选择当前运行的内核，或与可信源码检出对应的唯一已验证发布。"""
+    home = launcher_home()
+    matches = []
+    for record in _registry(home)["kernels"]:
+        directory = installer._safe(home, f"kernels/{_identity(record)}")
+        if directory == root:
+            return record, _verify(home, record)
+        if (checkout and record["commit_sha"] == checkout["commit"]
+                and installer._origin(record["source_origin"]) == checkout["repository"]):
+            try:
+                matches.append((record, _verify(home, record)))
+            except (ValueError, OSError):
+                continue
+    return matches[0] if len(matches) == 1 else None
 
 
 def _catalog(home: Path, *, ttl: int = CHECK_TTL) -> tuple[list[dict], bool, str | None]:
@@ -253,12 +272,18 @@ def _install_shim(home: Path) -> Path:
     path = shim_path(home)
     path.parent.mkdir(exist_ok=True)
     windows = os.name == "nt"
-    code = "from elantio.core.launcher import dispatch; raise SystemExit(dispatch())"
+    bootstrap = Path(__file__).resolve().parents[2]
+    if bootstrap.is_relative_to(home / "kernels") and path.is_file():
+        return path
+    code = ("import sys; sys.path[0] = sys.argv.pop(1); "
+            "from elantio.core.launcher import dispatch; raise SystemExit(dispatch())")
     if windows:
         python = sys.executable.replace("%", "%%")
-        script = f'@echo off\r\n"{python}" -IB -c "{code}" %*\r\n'
+        source = str(bootstrap).replace("%", "%%")
+        script = f'@echo off\r\n"{python}" -EB -c "{code}" "{source}" %*\r\n'
     else:
-        script = f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -IB -c {shlex.quote(code)} "$@"\n'
+        script = (f'#!/bin/sh\nexec {shlex.quote(sys.executable)} -EB -c {shlex.quote(code)} '
+                  f'{shlex.quote(str(bootstrap))} "$@"\n')
     if installer._read(path) != script.encode():
         _write_bytes_atomic(path, script.encode())
     if not windows:
@@ -335,10 +360,11 @@ def update(*, from_source: Path | None = None, check: bool = False) -> dict:
 def _probe_launcher(target: Path) -> None:
     try:
         probe = subprocess.run(
-            [sys.executable, "-IB", "-c",
-             "import sys; sys.path.insert(0, sys.argv[1]); from elantio.core.launcher import dispatch; "
+            [sys.executable, "-B", "-c",
+             "import sys; sys.path.pop(0); sys.path.insert(0, sys.argv[1]); from elantio.core.launcher import dispatch; "
              "from elantio.cli import _parser; _parser()",
              str(target / "src")],
+            env={k: v for k, v in os.environ.items() if k.upper() != "PYTHONPATH"},
             capture_output=True, timeout=10,
         )
     except subprocess.TimeoutExpired as exc:
@@ -383,6 +409,19 @@ def version_info(repo: Path) -> dict:
     return result
 
 
+def _dispatch_repo(command: str, arguments: list[str]) -> Path:
+    target = None
+    if command == "install":
+        for index, argument in enumerate(arguments):
+            if argument == "--":
+                break
+            if argument.startswith("--repo="):
+                target = argument.partition("=")[2]
+            elif argument == "--repo" and index + 1 < len(arguments):
+                target = arguments[index + 1]
+    return installer._absolute(target) if target else _project_root(Path.cwd())
+
+
 def dispatch() -> int:
     """稳定入口验证内核后，在显式执行命令时加载对应 CLI。"""
     try:
@@ -391,8 +430,13 @@ def dispatch() -> int:
         registry = _registry(home)
         selected = None
         if command not in MANAGEMENT:
-            repo = _project_root(Path.cwd())
-            if any(os.path.lexists(repo / marker) for marker in (".elantio", ".verilantern")):
+            repo = _dispatch_repo(command, sys.argv[2:])
+            from . import paths
+
+            metadata = repo / paths.metadata_dir(repo)
+            if metadata.name == paths.LEGACY_METADATA_DIR or any(
+                (metadata / name).is_file() for name in ("managed.yaml", "install.yaml")
+            ):
                 selected = resolve_project_kernel(repo)
         if selected is None and registry.get("launcher"):
             pin = registry["launcher"]
@@ -418,9 +462,9 @@ def dispatch() -> int:
         if selected is None:
             from elantio.cli import main
             return main()
-        code = ("import sys; sys.path.insert(0, sys.argv.pop(1)); "
+        code = ("import sys; sys.path[0] = sys.argv.pop(1); "
                 "from elantio.cli import main; raise SystemExit(main())")
-        return subprocess.call([sys.executable, "-IB", "-c", code, str(selected / "src"), *sys.argv[1:]])
+        return subprocess.call([sys.executable, "-EB", "-c", code, str(selected / "src"), *sys.argv[1:]])
     except (ValueError, OSError) as exc:
         print(f"elantio: {exc}", file=sys.stderr)
         return 2

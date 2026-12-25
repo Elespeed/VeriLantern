@@ -37,10 +37,7 @@ PRIVATE_KEYS = re.compile(
 def _root(repo: Path) -> tuple[Path, str, Path]:
     repo = installer._absolute(repo)
     fingerprint = policy.repo_identity_fingerprint(repo)["repo_fingerprint"]
-    code, git_dir = _git_run(repo, "rev-parse", "--absolute-git-dir")
-    if code or not git_dir:
-        raise ValueError("Cannot locate Git worktree metadata")
-    return repo, fingerprint, installer._absolute(git_dir)
+    return repo, fingerprint, installer.migration_lock_path(repo).parent
 
 
 def _files(root: Path):
@@ -150,6 +147,24 @@ def _check_leases(repo: Path, workspace: Path | None) -> None:
                         raise ValueError(f"Active handoff lease at {path}. Resolve it before migrating.")
 
 
+def _validate_legacy_local(repo: Path) -> None:
+    relative = f"{LEGACY}/local"
+    code, head = _git_run(repo, "rev-parse", "--verify", "--quiet", "HEAD")
+    if code not in (0, 1):
+        raise ValueError("Cannot verify Git HEAD for legacy local metadata")
+    code, tracked = _git_run(repo, "ls-files", "--", f":(icase,literal){relative}")
+    if code or tracked:
+        raise ValueError("Cannot verify legacy local metadata is untracked in the Git index")
+    if head:
+        policy_code, _ = _git_run(repo, "cat-file", "-e", f"HEAD:{relative}/policy.json")
+        code, tracked = _git_run(repo, "ls-files", f"--with-tree={head}", "--", f":(icase,literal){relative}")
+        if policy_code == 0 or code or tracked:
+            raise ValueError("Cannot verify legacy local metadata is untracked in Git HEAD")
+    resolved = policy.resolve_effective_policy(repo)
+    if not resolved["healthy"] or resolved["escalation_attempts"]:
+        raise ValueError("Cannot verify provenance of legacy local authorization")
+
+
 def _migrate_v1(repo: Path, source: Path, legacy: bool, add) -> None:
     if not legacy:
         return
@@ -195,6 +210,8 @@ def _plan(repo: Path, fingerprint: str, *, version: str | None, commit: str | No
             project = installer._safe(installer._safe(source, "managed"), relative)
             if project.name != "project.yaml" or (installer._doc(project) or {}).get("id") != project_id:
                 raise ValueError(f"Invalid managed project reference: {project_id}")
+    if legacy:
+        _validate_legacy_local(repo)
     local = installer._doc(installer._safe(source, "local/install.json")) or {}
     legacy_tools = {field: local.get(field) for field in
                     ("vl_source_root", "elantio_cli_executable", "python_executable")}
@@ -224,10 +241,8 @@ def _plan(repo: Path, fingerprint: str, *, version: str | None, commit: str | No
                      vl_commit=selected["commit_sha"])
         home = launcher.launcher_home()
         pool = launcher._verify(home, selected)
-        shim = launcher.shim_path(home)
         local.update(vl_source_root=str(pool), skills_root=str(pool / "skills"),
-                     elantio_cli_executable=str(shim), cli_entrypoint_kind="global_shim",
-                     cli_invocation=[str(shim)], python_executable=sys.executable)
+                     **installer._global_cli_record())
         if workspace is not None:
             local["workspace_path"] = str(workspace)
             new_binding = dict(binding or {})
@@ -238,10 +253,11 @@ def _plan(repo: Path, fingerprint: str, *, version: str | None, commit: str | No
                 installer._encode(Path("repo-binding.json"), new_binding))
         install_local = f"{CURRENT}/local/install.json"
         add(install_local, installer._safe(repo, install_local), installer._encode(Path(install_local), local))
+        profile = public.get("profile", "general")
+        if not isinstance(profile, str) or profile not in installer.PROFILES:
+            raise ValueError("Invalid installation profile")
         for name, lines in (
-            ("AGENTS.md", (f"Elantio commit: {selected['commit_sha']}",
-                           "Run elantio version to verify the pinned kernel.",
-                           "Use the shared kernel's skills/elantio/SKILL.md for project work.")),
+            ("AGENTS.md", installer._agent_lines(selected["commit_sha"], profile)),
             (".gitignore", (*installer.IGNORES, ".verilantern/local/")),
         ):
             path = installer._safe(repo, name)
@@ -309,6 +325,18 @@ def _restore(repo: Path, journal: Path, doc: dict, workspace: Path | None, *, dr
             else:
                 _write_bytes_atomic(path, old)
     if not dry_run:
+        local = installer._safe(repo, f"{CURRENT}/local")
+        if doc["legacy"] and local.is_dir() and any(
+            path.is_file() or path.is_symlink() for path in local.rglob("*")
+            if path.relative_to(local).parts[0] != "migration-backups"
+        ):
+            probe = f"{CURRENT}/local/"
+            if _git_run(repo, "check-ignore", "--quiet", "--no-index", "--", probe)[0] != 0:
+                ignore = installer._safe(repo, ".gitignore")
+                raw = installer._read(ignore) or b""
+                newline = b"\r\n" if b"\r\n" in raw else b"\n"
+                separator = newline if raw and not raw.endswith((b"\r", b"\n")) else b""
+                _write_bytes_atomic(ignore, raw + separator + b"/.elantio/local/" + newline)
         doc["state"] = "rolled_back"
         launcher._json_write(journal, doc)
     return preserved

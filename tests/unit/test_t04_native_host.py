@@ -2,9 +2,11 @@
 import json
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
+from elantio import cli, runner
 from elantio.core import host_exec as host
 
 
@@ -115,3 +117,29 @@ def test_real_wsl_or_blocked(tmp_path, monkeypatch):
     assert "Executable unavailable in WSL" in blocked.block_reason
     assert not host.detect_wsl_availability("missing-t04-distro-13b26fd").available
     print(f"Real WSL executed successfully in {availability.default_distro}")
+
+
+@pytest.mark.parametrize(("config_options", "cli_options", "target", "distro"), [
+    ("", [], "native", None),
+    ('execution_target = "wsl"\nwsl_distro = "Debian"\n', [], "wsl", "Debian"),
+    ('execution_target = "windows"\nwsl_distro = "Debian"\n',
+     ["--execution-target", "wsl", "--wsl-distro", "Ubuntu"], "wsl", "Ubuntu"),
+])
+def test_cli_records_execution_target(tmp_path, monkeypatch, capsys, config_options, cli_options, target, distro):
+    config = tmp_path / "elantio.toml"
+    config.write_text('version = 1\n[targets.check]\nmode = "lint"\nsources = ["test.sv"]\n'
+                      + config_options, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["elantio", "run", "check", "--config", str(config),
+                                    "--output-root", str(tmp_path / "runs"), *cli_options])
+
+    def fake_run(config_target, run_dir, executable, evidence, deadline, cancelled, **options):
+        assert options == {"execution_target": target, "wsl_distro": distro}
+        evidence.update(status="pass", phase="complete", reason=None)
+
+    monkeypatch.setattr(runner, "_version", lambda *a, **kw: None)
+    monkeypatch.setattr(runner, "_run", fake_run)
+    assert cli.main() == 0
+    result_path = Path(json.loads(capsys.readouterr().out)["result"])
+    evidence = json.loads(result_path.read_text(encoding="utf-8"))
+    assert evidence["execution_target"] == target
+    assert evidence["wsl_distro"] == distro

@@ -19,7 +19,8 @@ REPO = Path(__file__).resolve().parents[2]
 def cli(repo, *args):
     return subprocess.run(
         [sys.executable, "-m", "elantio", *args],
-        cwd=repo, capture_output=True, encoding="utf-8", timeout=30,
+        cwd=repo, env={**os.environ, "PYTHONPATH": str(REPO / "src")},
+        capture_output=True, encoding="utf-8", timeout=30,
     )
 
 
@@ -29,9 +30,9 @@ def test_package_and_official_skills():
     assert project["name"] == "elantio"
     assert project["scripts"] == {"elantio": "elantio.cli:main"}
     executable = REPO / ".venv" / ("Scripts/elantio.exe" if os.name == "nt" else "bin/elantio")
-    if not (REPO / ".venv").exists():
-        executable = Path(sys.executable).parent / executable.name
-    result = subprocess.run([str(executable), "--help"], capture_output=True, text=True, timeout=30)
+    command = [str(executable)] if executable.is_file() else [sys.executable, "-m", "elantio"]
+    result = subprocess.run([*command, "--help"], env={**os.environ, "PYTHONPATH": str(REPO / "src")},
+                            capture_output=True, text=True, timeout=30)
     assert result.returncode == 0, result.stderr
     assert result.stdout.startswith("usage: elantio")
     skills = {"elantio", "elantio-debug", "elantio-engineering", "elantio-ic", "elantio-software"}

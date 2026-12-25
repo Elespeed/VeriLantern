@@ -309,6 +309,16 @@ def _shared(source: dict, profile: str, project: str, adopted: bool) -> dict:
 
 
 def _validate_shared(doc: dict) -> None:
+    if type(doc.get("schema_version")) is int and doc["schema_version"] == 2:
+        from .launcher import _identity
+
+        _identity(doc)
+        profile = doc.get("profile", "general")
+        if not isinstance(profile, str) or profile not in PROFILES:
+            raise ValueError("安装清单 profile 无效")
+        if "root_project" in doc:
+            storage._id(doc["root_project"])
+        return
     storage._schema(doc, {"installer", "source", "profile", "root_project", "adopted", "skills",
                           "runtime_support", "managed_blocks"})
     profile, source = doc["profile"], doc["source"]
@@ -489,13 +499,30 @@ def _cli_record():
     }
 
 
-def _local_record(repo, fingerprint, source, workspace, prior):
+def _global_cli_record():
+    from .launcher import launcher_home, shim_path
+
+    shim = str(shim_path(launcher_home()))
+    return {
+        "elantio_cli_executable": shim,
+        "cli_entrypoint_kind": "global_shim",
+        "cli_invocation": [shim],
+        "python_executable": str(Path(sys.executable).absolute()),
+    }
+
+
+def _local_record(repo, fingerprint, source, workspace, prior, kernel):
     record = {
         "schema_version": 1, "repo_fingerprint": fingerprint, "repo_root": str(repo),
         "vl_source_root": source["source_root"], "vl_commit": source["commit"],
         "skills_root": source["skills_root"], "workspace_path": str(workspace),
         **_cli_record(),
     }
+    if kernel:
+        _, directory = kernel
+        record = {**(prior or {}), **record, **_global_cli_record(), "schema_version": 2,
+                  "vl_source_root": str(directory), "skills_root": str(directory / "skills")}
+        record.pop("installed_at", None)
     if prior and all(prior.get(key) == value for key, value in record.items()):
         record["installed_at"] = prior.get("installed_at")
     record["installed_at"] = record.get("installed_at") or datetime.now(timezone.utc).isoformat()
@@ -526,6 +553,12 @@ def _check_cli(local, result):
         elif (Path(executable).resolve().parent != active_python.parent.resolve()
               or Path(executable).samefile(active_python) or recorded != [executable]):
             issue = "console_script_invocation_mismatch"
+    elif kind == "global_shim" and local.get("schema_version") == 2:
+        shim = _global_cli_record()["elantio_cli_executable"]
+        if executable != shim or recorded != [shim]:
+            issue = "global_shim_invocation_mismatch"
+        elif not Path(shim).is_file() or not os.access(shim, os.X_OK):
+            issue = "global_shim_missing_or_not_executable"
     elif kind != "python_module" or executable is not None or recorded != [python, "-m", "elantio"]:
         issue = "python_module_invocation_mismatch"
     details.update(verified=issue is None, issue=issue)
@@ -533,7 +566,7 @@ def _check_cli(local, result):
         raise _Problem("cli_entrypoint_invalid", f"{issue}: refresh the pinned local install record", 1)
 
 
-def _plan(repo, paths, workspace_paths, source, result, requested_project, adopt):
+def _plan(repo, paths, workspace_paths, source, result, requested_project, adopt, kernel):
     fingerprint = result["target"]["repo_fingerprint"]
     workspace = workspace_paths["workspace.yaml"].parent
     profile = result["profile"]
@@ -546,7 +579,12 @@ def _plan(repo, paths, workspace_paths, source, result, requested_project, adopt
         raise _Problem("adoption_required", "仓库已有托管清单但缺少 install.yaml，请使用 --adopt 进行无损纳管")
     if prior_shared is not None:
         _validate_shared(prior_shared)
-        if prior_shared["source"]["commit"].lower() != source["commit"]:
+        if prior_shared.get("schema_version") == 2:
+            from .launcher import pin_matches
+
+            if not kernel or not pin_matches(prior_shared, kernel[0]):
+                raise _Problem("version_conflict", "现有安装固定在另一 Elantio 内核")
+        elif prior_shared["source"]["commit"].lower() != source["commit"]:
             raise _Problem("version_conflict", "现有安装固定在另一 Elantio 版本")
     prior_commits = _agent_commits(_read(paths["AGENTS.md"]) or b"")
     if adopt and prior_shared is None and not prior_commits:
@@ -595,9 +633,15 @@ def _plan(repo, paths, workspace_paths, source, result, requested_project, adopt
         path = paths[name]
         old = _read(path)
         add(path, _block(name, old or b"", lines), old)
+    shared = _shared(source, profile, project, adopted)
+    if kernel:
+        from .launcher import FIELDS
+
+        shared = {**(prior_shared or {}), **shared, "schema_version": 2,
+                  **{key: kernel[0][key] for key in FIELDS}}
     for path, doc in (
-        (paths[SHARED], _shared(source, profile, project, adopted)),
-        (paths[LOCAL], _local_record(repo, fingerprint, source, workspace, prior_local)),
+        (paths[SHARED], shared),
+        (paths[LOCAL], _local_record(repo, fingerprint, source, workspace, prior_local, kernel)),
         (binding_path, binding if binding is not None else {
             "schema_version": 1, "repo_fingerprint": fingerprint, "repo_root": str(repo),
         }),
@@ -627,39 +671,84 @@ def _check(repo, paths, workspace_paths, source, result):
     if shared is None or local is None:
         raise _Problem("missing_install_metadata", "缺少共享安装清单或本机安装记录", 1)
     _validate_shared(shared)
+    schema = shared["schema_version"]
+    if type(local.get("schema_version")) is not int or local["schema_version"] != schema:
+        raise _Problem("invalid_local_install", "共享和本机安装记录架构版本不一致", 1)
+    if schema == 1:
+        storage._schema(local, LOCAL_FIELDS)
+        commit = shared["source"]["commit"].lower()
+        source_root = Path(source["source_root"])
+    else:
+        from .launcher import resolve_project_kernel
+
+        commit = shared["commit_sha"]
+        source_root = resolve_project_kernel(repo)
+        if local.get("cli_entrypoint_kind") != "global_shim":
+            raise _Problem("cli_entrypoint_invalid", "共享内核需要全局启动器入口", 1)
     _check_cli(local, result)
-    storage._schema(local, LOCAL_FIELDS)
-    result["profile"], result["root_project"] = shared["profile"], shared["root_project"]
-    if local["repo_fingerprint"] != fingerprint:
+    profile = shared.get("profile", "general")
+    result["profile"] = profile
+    if local.get("repo_fingerprint") != fingerprint:
         raise _Problem("repo_fingerprint_mismatch", "本机安装记录属于其他 Git 仓库", 1)
-    if any(not isinstance(local[key], str) or not local[key] for key in BASE_LOCAL_FIELDS - {"elantio_cli_executable"}):
+    fields = {"repo_root", "vl_source_root", "vl_commit", "skills_root"}
+    if schema == 1 or "workspace_path" in local:
+        fields.add("workspace_path")
+    if schema == 1 or "installed_at" in local:
+        fields.add("installed_at")
+    if any(not isinstance(local.get(key), str) or not local[key] for key in fields):
         raise _Problem("invalid_local_install", "本机安装记录字段无效", 1)
-    timestamp = datetime.fromisoformat(local["installed_at"].replace("Z", "+00:00"))
-    if timestamp.utcoffset() != timezone.utc.utcoffset(None):
-        raise _Problem("invalid_local_install", "安装时间必须为 UTC", 1)
-    if local["vl_commit"] != source["commit"] or shared["source"]["commit"].lower() != source["commit"]:
-        raise _Problem("version_conflict", "运行中的 Git HEAD 与固定提交不一致", 1)
-    if (_absolute(local["vl_source_root"]) != Path(source["source_root"])
-            or _absolute(local["skills_root"]) != Path(source["skills_root"])):
-        raise _Problem("source_location_mismatch", "运行中的 CLI 与本机记录的 Skill 检出不一致", 1)
+    if "installed_at" in fields:
+        timestamp = datetime.fromisoformat(local["installed_at"].replace("Z", "+00:00"))
+        if timestamp.utcoffset() != timezone.utc.utcoffset(None):
+            raise _Problem("invalid_local_install", "安装时间必须为 UTC", 1)
+    if local["vl_commit"] != commit or source["commit"] != commit:
+        raise _Problem("version_conflict", "运行中的 Elantio 与固定提交不一致", 1)
+    if (_absolute(local["vl_source_root"]) != source_root
+            or _absolute(local["skills_root"]) != source_root / "skills"):
+        raise _Problem("source_location_mismatch", "运行中的 CLI 与本机记录的 Skill 来源不一致", 1)
     if (_absolute(local["repo_root"]) != repo
-            or _absolute(local["workspace_path"]) != workspace_paths["workspace.yaml"].parent):
+            or ("workspace_path" in fields
+                and _absolute(local["workspace_path"]) != workspace_paths["workspace.yaml"].parent)):
         raise _Problem("local_binding_mismatch", "仓库或工作区路径与本机记录不一致", 1)
-    if manifest is None or binding is None:
+    if "workspace_path" in fields and (manifest is None or binding is None):
         raise _Problem("missing_workspace_binding", "缺少工作区清单或仓库绑定", 1)
     _validate_authoritative(repo, paths[MANAGED], exit_code=1)
-    if shared["root_project"] not in _managed_projects(repo, paths[MANAGED]):
+    projects = _managed_projects(repo, paths[MANAGED])
+    project = shared.get("root_project")
+    result["root_project"] = project if project is not None else (next(iter(projects)) if len(projects) == 1 else None)
+    if project is not None and project not in projects:
         raise _Problem("corrupted_managed_state", "托管清单中缺少根工程", 1)
-    for name, lines in (("AGENTS.md", _agent_lines(source["commit"], shared["profile"])), (".gitignore", IGNORES)):
+    for name, lines in (("AGENTS.md", _agent_lines(commit, profile)), (".gitignore", IGNORES)):
         raw = _read(paths[name])
-        if raw is None or _block(name, raw, lines) != raw:
+        if schema == 2 and raw is not None:
+            start, end = (marker.encode("ascii") for marker in MARKERS[name])
+            block = raw.partition(start)[2].partition(end)[0]
+            existing_lines = tuple(block.decode("utf-8").splitlines()[1:])
+            if name == "AGENTS.md":
+                previous_lines = (
+                    f"Elantio commit: {commit}",
+                    "Run elantio version to verify the pinned kernel.",
+                    "Use the shared kernel's skills/elantio/SKILL.md for project work.",
+                )
+                valid = existing_lines in (lines, previous_lines)
+            else:
+                valid = set(lines).issubset(existing_lines)
+            lines = existing_lines
+        else:
+            valid = raw is not None
+        if not valid or _block(name, raw, lines) != raw:
             raise _Problem("bootstrap_block_mismatch", f"引导块缺失或内容不一致: {name}", 1)
-    for relative in (LOCAL, f"{BASE}/runs/.vl-check"):
-        if _git_run(repo, "check-ignore", "--quiet", "--", relative)[0] != 0:
-            raise _Problem("gitignore_coverage_missing", f"Git 未忽略 {relative}", 1)
+    _validate_ignore_coverage(repo)
     resolved = policy.resolve_effective_policy(repo)
     if not resolved["healthy"] or resolved["effective_grants"]["force_push"] or resolved["escalation_attempts"]:
         raise _Problem("unhealthy_policy", "仓库策略存在违规或候选提权尝试", 1)
+
+
+def migration_lock_path(repo: Path) -> Path:
+    code, git_dir = _git_run(repo, "rev-parse", "--absolute-git-dir")
+    if code or not git_dir:
+        raise ValueError("Cannot locate Git worktree metadata")
+    return _safe(_absolute(git_dir), "verilantern-bootstrap.lock")
 
 
 @contextmanager
@@ -792,7 +881,22 @@ def run_install(repo=None, *, profile="general", workspace=None, project=None, d
         git_dir = _absolute(repo / common)
         paths = _repo_paths(repo)
         result["preconditions"]["git_root"] = True
-        source = result["source"] = inspect_source(source_root)
+        from .launcher import pool_source
+
+        source = inspect_source(source_root)
+        reason = _source_problem(source)
+        kernel = pool_source(Path(source["source_root"]), source if reason is None else None)
+        if kernel and Path(source["source_root"]) == kernel[1]:
+            release, root = kernel
+            repository = _origin(release["source_origin"])
+            source.update(source_kind="verified_pool", commit=release["commit_sha"],
+                          repository=repository, origin_kind=_origin_kind(repository),
+                          source_clean=True, release_status=release["release_status"],
+                          package_version=release["software_version"],
+                          missing_files=[], skills_root=str(root / "skills"))
+            if source["cli_colocated"]:
+                reason = None
+        result["source"] = source
         _validate_local_index(repo)
         local = _doc(paths[LOCAL])
         default_workspace = repo.parent / f"{repo.name}-elantio-workspace"
@@ -803,7 +907,6 @@ def run_install(repo=None, *, profile="general", workspace=None, project=None, d
         workspace = workspace_paths["workspace.yaml"].parent
         result["workspace"] = str(workspace)
         result["root_project"] = project or _project_default(repo)
-        reason = _source_problem(source)
         result["preconditions"].update({
             "complete_vl_checkout": source["source_kind"] == "git_checkout",
             "known_vl_commit": bool(source["commit"]),
@@ -822,7 +925,7 @@ def run_install(repo=None, *, profile="general", workspace=None, project=None, d
             repo_lock = _safe(git_dir, "verilantern-bootstrap.lock")
             lock_id = hashlib.sha256(workspace.name.casefold().encode("utf-8")).hexdigest()[:24]
             workspace_lock = _absolute(workspace.parent / f".vl-bootstrap-{lock_id}.lock")
-            _plan(repo, paths, workspace_paths, source, result, project, adopt)
+            _plan(repo, paths, workspace_paths, source, result, project, adopt, kernel)
             if not dry_run:
                 tx = _Transaction(_fault_hook)
                 try:
@@ -834,7 +937,7 @@ def run_install(repo=None, *, profile="general", workspace=None, project=None, d
                                 paths = _repo_paths(repo)
                                 workspace_paths = _workspace_paths(repo, workspace)
                                 files, project_file, new_workspace = _plan(
-                                    repo, paths, workspace_paths, source, result, project, adopt)
+                                    repo, paths, workspace_paths, source, result, project, adopt, kernel)
                                 generated = _materialize(
                                     repo, result["root_project"], project_file, workspace_paths, new_workspace)
                                 for name in WORKSPACE_DIRS:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import platform
@@ -23,6 +24,11 @@ _ISSUE_URL = re.compile(r"https://github\.com/Elespeed/(?:Elantio|VeriLantern)/i
 _REDACTIONS = (
     (r"-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|\Z)", "[密钥已移除]"),
     (r"(?im)^\s*(?:```|~~~)[^\n]*\n[\s\S]*?(?:^\s*(?:```|~~~)[^\n]*|\Z)", "[代码或日志已移除]"),
+    (r"(?m)^[ \t]*Traceback \(most recent call last\):[^\n]*"
+     r"(?:\n[ \t]+[^\n]*)*(?:\n[\w.]+:[^\n]*)?", "[堆栈已移除]"),
+    (r"""(?m)^[ \t]*File ["'][^\n]+?["'], line \d+[^\n]*(?:\n[ \t]+[^\n]*)*""", "[堆栈已移除]"),
+    (r"(?im)^[ \t]*\[?\d{4}-\d{2}-\d{2}[T ][^\n]*?"
+     r"\b(?:TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b[^\n]*", "[日志已移除]"),
     (r"(?i)\b(?:bearer|basic)\s+[\w./+=-]+", "[凭据已移除]"),
     (r"""(?ix)["']?\b[\w-]*(?:token|secret|password|passwd|api[_-]?key|authorization|credential|pwd|access[_-]?key)["']?\s*[:=]\s*(?:"[^"\n]*"|'[^'\n]*'|[^\s,;<>]+)""", "[凭据已移除]"),
     (r"\b(?:gh[pousr]_[\w]+|github_pat_[\w]+|sk-[\w-]+|AKIA[A-Z0-9]{16}|eyJ[\w-]+\.[\w-]+\.[\w-]+)\b", "[凭据已移除]"),
@@ -32,7 +38,7 @@ _REDACTIONS = (
 
 
 def sanitize_feedback_text(text, *, repo_root=None):
-    """过滤常见凭据、邮箱、链接、绝对路径和代码块。"""
+    """过滤常见凭据、邮箱、链接、绝对路径、代码块和原始日志。"""
     if not isinstance(text, str):
         raise ValueError("反馈内容必须是文本")
     text = "".join(char for char in text if char.isprintable() or char in "\n\t")
@@ -163,40 +169,45 @@ def build_feedback_draft(title, category, description, *, repo_root=None, target
     warning = sanitize_feedback_text(duplicate_result.get("warning") or "", repo_root=repo_root)
     body = (f"## 反馈类别\n\n{category}\n\n## 反馈描述\n\n{clean_description}\n\n"
             f"## 运行环境\n\n```json\n{json.dumps(context, indent=2)}\n```\n")
-    return {"title": clean_title, "category": category, "description": clean_description,
+    canonical = json.dumps([target, clean_title, body], ensure_ascii=False, separators=(",", ":"))
+    draft_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return {"draft_digest": draft_digest, "title": clean_title, "category": category, "description": clean_description,
             "body": body, "context": context, "target_repo": target, "duplicate_candidates": candidates,
             "duplicate_status": duplicate_result.get("status", "not_checked")
             if duplicate_result.get("status") in {"checked", "unavailable"} else "not_checked",
             "duplicate_warning": warning or None, "privacy_checked": True, "submitted": False}
 
 
-def submit_feedback_draft(draft, *, repo_root, confirmed=False, gh_runner=None, authorized=None):
+def submit_feedback_draft(draft, *, repo_root, confirmed=False, expected_digest=None, gh_runner=None, authorized=None):
     """要求单次确认及独立授权，成功后记录由 GitHub 返回的 Issue。"""
     if _in_feedback.get() or os.environ.get("ELANTIO_IN_FEEDBACK"):
         return {"submitted": False, "error": "feedback_loop_blocked"}
     if confirmed is not True:
         return {"submitted": False, "error": "confirmation_required"}
+    if not expected_digest:
+        return {"submitted": False, "error": "preview_digest_required"}
     guard = _in_feedback.set(True)
     try:
-        return _submit(draft, Path(repo_root).resolve(), gh_runner, authorized)
+        return _submit(draft, Path(repo_root).resolve(), expected_digest, gh_runner, authorized)
     finally:
         _in_feedback.reset(guard)
 
 
-def _submit(draft, repo, gh_runner, authorized):
+def _submit(draft, repo, expected_digest, gh_runner, authorized):
     try:
         target = _trusted_target(draft["target_repo"])
         if draft.get("submitted") is not False:
             raise ValueError("反馈草稿状态无效")
+        clean = build_feedback_draft(draft["title"], draft["category"], draft["description"],
+                                     repo_root=repo, target_repo=target)
+        if (expected_digest != draft.get("draft_digest") or expected_digest != clean["draft_digest"]
+                or any(clean[key] != draft[key] for key in ("target_repo", "title", "body"))):
+            return {"submitted": False, "error": "draft_digest_mismatch"}
         allowed, _ = policy.is_action_authorized(
             repo, "issue_delivery", explicit_override=True if authorized is True else None
         )
         if not allowed or authorized is False:
             return {"submitted": False, "error": "issue_delivery_not_authorized"}
-        clean = build_feedback_draft(draft["title"], draft["category"], draft["description"],
-                                     repo_root=repo, target_repo=target)
-        if clean["title"] != draft["title"] or clean["body"] != draft["body"]:
-            return {"submitted": False, "error": "draft_changed_preview_again"}
     except (KeyError, TypeError, ValueError, OSError):
         return {"submitted": False, "error": "invalid_draft_or_policy"}
 

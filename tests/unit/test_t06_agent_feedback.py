@@ -1,8 +1,10 @@
 ﻿import json
 import subprocess
+import sys
 
 import pytest
 
+from elantio import cli
 from elantio.core import feedback
 
 
@@ -71,7 +73,7 @@ def test_confirmation_and_authorization(repo, monkeypatch):
 
     assert feedback.submit_feedback_draft(draft, repo_root=repo, gh_runner=blocked)["error"] == "confirmation_required"
     assert feedback.submit_feedback_draft(
-        draft, repo_root=repo, confirmed=True, gh_runner=blocked
+        draft, repo_root=repo, confirmed=True, expected_digest=draft["draft_digest"], gh_runner=blocked
     )["error"] == "issue_delivery_not_authorized"
 
 
@@ -86,12 +88,12 @@ def test_submit_success_and_failure(repo, monkeypatch):
         assert feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True)["error"] == "feedback_loop_blocked"
         return result(URL + "\n")
 
-    receipt = feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True, gh_runner=runner)
+    receipt = feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True, expected_digest=draft["draft_digest"], gh_runner=runner)
     assert receipt == {"submitted": True, "number": 27, "url": URL, "history_recorded": True}
     history = repo / ".elantio/local/feedback-history.json"
     assert json.loads(history.read_text(encoding="utf-8"))["issues"] == [{"number": 27, "url": URL}]
     failed = feedback.submit_feedback_draft(
-        draft, repo_root=repo, confirmed=True, gh_runner=lambda *a, **kw: result(returncode=1)
+        draft, repo_root=repo, confirmed=True, expected_digest=draft["draft_digest"], gh_runner=lambda *a, **kw: result(returncode=1)
     )
     assert failed == {"submitted": False, "error": "github_issue_create_failed"}
     assert len(json.loads(history.read_text(encoding="utf-8"))["issues"]) == 1
@@ -107,7 +109,8 @@ def test_untrusted_target(repo):
         feedback.find_duplicate_issues("故障", [], target_repo="third/other")
     draft = feedback.build_feedback_draft("故障", "bug", "加载缓慢")
     draft["target_repo"] = "third/other"
-    assert feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True)["error"] == "invalid_draft_or_policy"
+    assert feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True,
+                                          expected_digest=draft["draft_digest"])["error"] == "invalid_draft_or_policy"
 
 
 def test_rename_fallback():
@@ -132,3 +135,64 @@ def test_live_read_only_connectivity():
     issues = json.loads(response.stdout)
     assert isinstance(issues, list) and len(issues) <= 1
     assert all(type(issue["number"]) is int and issue["number"] > 0 for issue in issues)
+
+
+def test_unfenced_logs_and_traceback():
+    raw = (
+        "Before\n"
+        "Traceback (most recent call last):\n"
+        '  File "relative.py", line 7, in run\n'
+        "    private_source()\n"
+        "RuntimeError: private exception detail\n"
+        'File "standalone.py", line 8\n'
+        "2026-12-25 10:55:04,002 ERROR private error\n"
+        "[2026-12-25T10:55:05Z] INFO private info\n"
+        "2026-12-25 10:55:06 DEBUG private debug\n"
+        "After"
+    )
+    sanitized = feedback.sanitize_feedback_text(raw)
+    assert sanitized.startswith("Before\n")
+    assert sanitized.endswith("\nAfter")
+    for text in ("Traceback", "private", "relative.py", "standalone.py", "2026-12-25"):
+        assert text not in sanitized
+
+
+@pytest.mark.parametrize("field", ["target_repo", "title", "body", "description", "draft_digest"])
+def test_preview_digest_rejects_draft_changes(repo, monkeypatch, field):
+    monkeypatch.setattr(feedback, "_gh", lambda *a, **kw: pytest.fail("unexpected GitHub call"))
+    draft = feedback.build_feedback_draft("Failure", "bug", "Slow startup", repo_root=repo)
+    assert feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True)["error"] == "preview_digest_required"
+    digest = draft["draft_digest"]
+    draft[field] = feedback.LEGACY_REPO if field == "target_repo" else "Changed"
+    receipt = feedback.submit_feedback_draft(draft, repo_root=repo, confirmed=True, expected_digest=digest)
+    assert receipt == {"submitted": False, "error": "draft_digest_mismatch"}
+
+
+def test_cli_requires_reviewed_preview_digest(repo, monkeypatch, capsys):
+    monkeypatch.setattr(feedback, "resolve_feedback_target", lambda *a, **kw: feedback.OFFICIAL_REPO)
+    monkeypatch.setattr(feedback.policy, "is_action_authorized", lambda *a, **kw: (True, "allowed"))
+    deliveries = []
+
+    def deliver(args, runner, *, stdin):
+        deliveries.append(stdin)
+        return result(URL)
+
+    monkeypatch.setattr(feedback, "_gh", deliver)
+    argv = ["elantio", "feedback", "--repo", str(repo), "--title", "Failure",
+            "--category", "bug", "--description", "Slow startup", "--format", "json"]
+
+    def run(*args):
+        monkeypatch.setattr(sys, "argv", [*argv, *args])
+        code = cli.main()
+        return code, json.loads(capsys.readouterr().out)
+
+    code, preview = run()
+    assert code == 0
+    code, blocked = run("--submit", "--confirm")
+    assert code == 3
+    assert blocked["submission"]["error"] == "preview_digest_required"
+    assert deliveries == []
+    code, submitted = run("--submit", "--confirm", "--draft-digest", preview["draft_digest"])
+    assert code == 0
+    assert submitted["submission"]["url"] == URL
+    assert deliveries == [preview["body"]]

@@ -16,7 +16,7 @@ MIGRATION_NOTICE = "Legacy .verilantern/ detected (read-only). Run the T03 migra
 def metadata_dir(repo: Path) -> str:
     primary = repo / METADATA_DIR
     legacy = repo / LEGACY_METADATA_DIR
-    if not os.path.lexists(primary) and os.path.lexists(legacy):
+    if not any((primary / name).is_file() for name in ("managed.yaml", "install.yaml")) and os.path.lexists(legacy):
         return LEGACY_METADATA_DIR
     return METADATA_DIR
 

@@ -15,7 +15,7 @@ import re
 import threading
 import time
 import uuid
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import datetime, timezone
 from graphlib import CycleError, TopologicalSorter
 from pathlib import Path
@@ -1174,13 +1174,11 @@ def claim_task(repo, project_id: str, task_id: str, *, owner_id: str,
         raise ValueError("ttl_seconds 必须是正整数")
     repo_path = Path(repo).expanduser().resolve(strict=True)
     ws = Path(workspace).expanduser().resolve() if workspace else None
-    claims_dir = _claims_root(repo_path, ws, create=True)
-    lock_path = storage.safe_path(claims_dir, f".vl-claim-{storage._id(project_id)}.lock")
-
     from ..agents import budget as agent_budget
-    from . import policy as vl_policy
+    from . import installer, policy as vl_policy
 
-    with storage.file_lock_retry(lock_path):
+    with (installer._lock(installer.migration_lock_path(repo_path)),
+          _task_claim_lock(repo_path, project_id, ws)):
         # 无论是否已有租约，均在锁内强制检查授权、调用方预算与实时预算账本
         exec_allowed, exec_reason = vl_policy.is_action_authorized(
             repo_path, "execution", explicit_override=authorized,
@@ -1258,6 +1256,15 @@ def claim_task(repo, project_id: str, task_id: str, *, owner_id: str,
         return {"claimed": True, "duplicate_start": False, "reason": "claimed", "claim": claim}
 
 
+@contextmanager
+def _task_claim_lock(repo_path: Path, project_id: str, workspace: Path | None):
+    from . import paths
+
+    paths.require_writable(repo_path)
+    with storage.file_lock_retry(_claim_lock_path(repo_path, project_id, workspace)):
+        yield
+
+
 def _claim_lock_path(repo_path: Path, project_id: str, workspace: Path | None = None, *, create: bool = True) -> Path:
     claims_dir = _claims_root(repo_path, workspace, create=create)
     return storage.safe_path(claims_dir, f".vl-claim-{storage._id(project_id)}.lock")
@@ -1267,27 +1274,32 @@ def _issue_recovery_claim_locked(repo_path: Path, project_id: str, task_id: str,
                                  owner_id: str, ttl_seconds: int = 1800,
                                  workspace: Path | None = None, now: float | None = None) -> dict:
     """在已持有任务锁与项目租约锁的前提下，为恢复接管者颁发单调递增代次的新租约。"""
-    current = _now_ts() if now is None else now
-    cfile = _claim_file(repo_path, project_id, task_id, workspace, create=True)
-    existing = _read_claim(cfile)
-    upstreams = capture_upstream_fingerprints(repo_path, project_id, task_id, transitive=True, workspace=workspace)
-    claim = {
-        "schema_version": 1,
-        "project_id": project_id,
-        "task_id": task_id,
-        "owner_id": owner_id,
-        "claimed_at": _iso(current),
-        "claimed_at_epoch": current,
-        "expires_at": _iso(current + ttl_seconds),
-        "expires_at_epoch": current + ttl_seconds,
-        "lease_epoch": int((existing or {}).get("lease_epoch", 0)) + 1,
-        "lease_token": uuid.uuid4().hex,
-        "released": False,
-        "renew_count": 0,
-        "upstream_fingerprints": upstreams,
-    }
-    storage.write_doc(cfile, claim)
-    return claim
+    from . import installer, paths
+
+    # 调用方已持有项目租约锁，立即尝试迁移锁，避免反向锁序等待。
+    with storage.file_lock_retry(installer.migration_lock_path(repo_path), timeout=0):
+        paths.require_writable(repo_path)
+        current = _now_ts() if now is None else now
+        cfile = _claim_file(repo_path, project_id, task_id, workspace, create=True)
+        existing = _read_claim(cfile)
+        upstreams = capture_upstream_fingerprints(repo_path, project_id, task_id, transitive=True, workspace=workspace)
+        claim = {
+            "schema_version": 1,
+            "project_id": project_id,
+            "task_id": task_id,
+            "owner_id": owner_id,
+            "claimed_at": _iso(current),
+            "claimed_at_epoch": current,
+            "expires_at": _iso(current + ttl_seconds),
+            "expires_at_epoch": current + ttl_seconds,
+            "lease_epoch": int((existing or {}).get("lease_epoch", 0)) + 1,
+            "lease_token": uuid.uuid4().hex,
+            "released": False,
+            "renew_count": 0,
+            "upstream_fingerprints": upstreams,
+        }
+        storage.write_doc(cfile, claim)
+        return claim
 
 
 def release_claim(repo, project_id: str, task_id: str, *, owner_id: str,
@@ -1321,10 +1333,11 @@ def renew_claim(repo, project_id: str, task_id: str, *, owner_id: str,
     if type(ttl_seconds) is not int or ttl_seconds < 1:
         raise ValueError("ttl_seconds 必须是正整数")
     repo_path = Path(repo).expanduser().resolve(strict=True)
-    lock_path = _claim_lock_path(repo_path, project_id, workspace, create=True)
     from ..agents import budget as agent_budget
+    from . import installer
 
-    with storage.file_lock_retry(lock_path):
+    with (installer._lock(installer.migration_lock_path(repo_path)),
+          _task_claim_lock(repo_path, project_id, workspace)):
         if not authorized:
             return {"renewed": False, "reason": "execution_not_authorized"}
         # 续租属于当前已获准任务的保活心跳，不应被自身在途预留配额误拦截；但硬耗尽或 safe_stopped 仍阻断

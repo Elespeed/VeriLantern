@@ -630,8 +630,13 @@ def transition_handoff_transaction(
         raise ValueError("交接事务需要有效的操作者和非负租约时长")
     repo_path = Path(repo).expanduser().resolve(strict=True)
     gh_repo = github_repo or detect_github_repo(repo_path) or "unknown"
-    state_file, lock_file = _handoff_state_path(repo_path, gh_repo, issue_number, simulated=simulated, create=True)
-    with storage.file_lock_retry(lock_file):
+    from contextlib import ExitStack
+    from . import installer
+    with ExitStack() as stack:
+        if target_state in _LEASED_STATES:
+            stack.enter_context(installer._lock(installer.migration_lock_path(repo_path)))
+        state_file, lock_file = _handoff_state_path(repo_path, gh_repo, issue_number, simulated=simulated, create=True)
+        stack.enter_context(storage.file_lock_retry(lock_file))
         current, corrupted = _read_handoff_state_locked(state_file, gh_repo, issue_number, simulated=simulated)
         if corrupted or current is None:
             raise ValueError(f"交接状态记录已损坏: {state_file.name}")
@@ -1438,7 +1443,40 @@ def _guard_outbound_delivery(repo_path: Path, gh_repo: str, issue_number: int, b
     )
 
 
-def _post_outbox_entry(path: Path, doc: dict, entry: dict, *, actor: str) -> dict:
+def _ready_delivery_blocker(repo_path: Path, body: str, project_id: str | None) -> str | None:
+    from . import agent_comm
+
+    msg = agent_comm._extract_protocol_message(body, comment_id="outbound", author=None, created_at=None)
+    if not msg or msg.get("message_type") != "DELIVERY" or msg.get("status") not in {
+        "ready_for_review", "review_requested",
+    }:
+        return None
+    if project_id and msg.get("project_id") and project_id != msg["project_id"]:
+        return "delivery_project_mismatch"
+    project_id = msg.get("project_id") or project_id
+    if not project_id:
+        return "missing_delivery_project"
+    receipt = delivery_receipt.build_delivery_receipt(repo_path, project_id, task_id=msg.get("task_id"))
+    if receipt["delivery_status"] == "blocked":
+        return "delivery_gate_blocked"
+    git = receipt["objective_facts"]["git"]
+    commit = msg.get("candidate_commit")
+    if commit and commit != git["candidate_commit"]:
+        from . import lifecycle
+
+        if not publication._SHA.fullmatch(commit) or not git["candidate_commit"]:
+            return "delivery_candidate_changed"
+        try:
+            snapshot = lifecycle._source_snapshot_for_commit(repo_path, git["candidate_commit"])
+            lifecycle._verify_delivery_only_commit_pair(
+                repo_path, commit, git["candidate_commit"], snapshot["source_snapshot_sha256"],
+            )
+        except ValueError:
+            return "delivery_candidate_changed"
+    return None
+
+
+def _post_outbox_entry(repo_path: Path, path: Path, doc: dict, entry: dict, *, actor: str) -> dict:
     """在调用方持锁时持久化尝试并登记 GitHub 评论回执。"""
     token = _github_token()
     key = entry["idempotency_key"]
@@ -1449,6 +1487,8 @@ def _post_outbox_entry(path: Path, doc: dict, entry: dict, *, actor: str) -> dic
         raise ValueError("同一 idempotency_key 不允许复用不同评论正文")
     if body_error := _publish_body_error(entry["body"], token):
         return {"status": "blocked", "reason": body_error, "retryable": False}
+    if reason := _ready_delivery_blocker(repo_path, original_body, entry.get("project_id")):
+        return {"status": "blocked", "reason": reason, "retryable": False}
     url = f"{_issues_url(doc['github_repo'])}/{doc['issue_number']}/comments"
     repo_owner = doc["github_repo"].split("/", 1)[0].casefold()
     trusted_publishers = {repo_owner}
@@ -1528,7 +1568,7 @@ def publish_issue_comment(
                 "delivery_id": delivery_id, "candidate_commit": candidate_commit, "attempt_count": 0,
             }
         with _guard_outbound_delivery(repo_path, gh_repo, issue_number, entry["body"]):
-            return _post_outbox_entry(path, doc, entry, actor=actor)
+            return _post_outbox_entry(repo_path, path, doc, entry, actor=actor)
 
 
 def retry_issue_publish(
@@ -1557,7 +1597,7 @@ def retry_issue_publish(
         if not entry or not entry.get("retryable"):
             return {"status": "blocked", "reason": "no_retryable_issue_publish"}
         with _guard_outbound_delivery(repo_path, gh_repo, issue_number, entry["body"]):
-            return _post_outbox_entry(path, doc, entry, actor=actor)
+            return _post_outbox_entry(repo_path, path, doc, entry, actor=actor)
 
 
 def deliver_project_to_issue(
@@ -1579,9 +1619,16 @@ def deliver_project_to_issue(
     if reassignment_id is not None and (schema_version != 2 or issue_number is None or reply_to is None):
         raise ValueError("转交交付须指定 v2、原 Issue 与 TASK 回复目标")
     result = {"push_succeeded": False, "issue_published": False, "retryable_issue_publish": False}
-    if publish_branch:
+    receipt_options = dict(
+        task_id=task_id, reply_to=reply_to, semantic_notes=semantic_notes,
+        schema_version=schema_version, sender=sender, recipient=recipient, role=role,
+        message_id=message_id, reply_required=reply_required, reassignment_id=reassignment_id,
+    )
+    receipt = delivery_receipt.build_delivery_receipt(repo_path, project_id, **receipt_options)
+    if publish_branch and receipt["delivery_status"] != "blocked":
         pushed = publication.publish_candidate_branch(
             repo_path, project_id=project_id, task_id=task_id, branch=branch, remote=remote,
+            expected_commit=receipt["objective_facts"]["git"]["candidate_commit"],
             authorized=authorized_push, dry_run=dry_run, actor=actor,
         )
         result["branch_publication"] = pushed
@@ -1591,17 +1638,14 @@ def deliver_project_to_issue(
     allowed, reason = policy.is_action_authorized(repo_path, "issue_delivery", explicit_override=authorized_issue)
     if not allowed:
         return {**result, "status": "blocked", "stage": "issue_publication", "reason": reason}
-    receipt = delivery_receipt.build_delivery_receipt(
-        repo_path, project_id, task_id=task_id, reply_to=reply_to, semantic_notes=semantic_notes,
-        schema_version=schema_version, sender=sender, recipient=recipient, role=role,
-        message_id=message_id, reply_required=reply_required, reassignment_id=reassignment_id,
-    )
+    if result["push_succeeded"]:
+        receipt = delivery_receipt.build_delivery_receipt(repo_path, project_id, **receipt_options)
     git = receipt["objective_facts"]["git"]
     if result["push_succeeded"] and (
         git["candidate_commit"] != pushed["remote_sha"] or git["branch"] != pushed["branch"]
     ):
         return {**result, "status": "blocked", "stage": "delivery_receipt", "reason": "published_candidate_changed"}
-    key = _stable_key(project_id, task_id, git["branch"], git["candidate_commit"], reply_to,
+    key = _stable_key(project_id, task_id, git["branch"], git["candidate_commit"], reply_to, receipt["delivery_status"],
                       receipt.get("semantic_analysis"))
     if reassignment_id is not None:
         key = _stable_key(key, reassignment_id)

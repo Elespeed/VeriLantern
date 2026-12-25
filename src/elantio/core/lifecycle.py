@@ -998,6 +998,8 @@ def _verify_protected_files_untouched(repo_path: Path, task_dir: Path, state: di
 def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: str, task_rel: str,
                              state: dict, plan_doc: dict | None, workspace: Path | None) -> None:
     """强制验证真实可核查的完成门禁：禁止凭空声明 pass、绕过受保护文件约束或使用脏/漂移版本回执。"""
+    from . import delivery_receipt
+
     acceptance = state.get("acceptance")
     if not isinstance(acceptance, dict) or acceptance.get("verdict") != "pass":
         raise ValueError("转为 completed 需要显式 acceptance.verdict == 'pass'，禁止绕过独立审核门禁")
@@ -1111,10 +1113,16 @@ def _verify_completion_gates(repo_path: Path, managed_root: Path, project_id: st
             allow_legacy=False,
         )
 
+    delivery_receipt.enforce_task_verification(
+        repo_path, project_id, task_dir.name, task_dir, _git_info(repo_path), workspace=workspace,
+    )
+
 
 def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
                             task_dir: Path, integration: dict, *, workspace: Path | None = None) -> None:
     """验证 integration.status == 'merged' 时，verified_commit 与不可变已验收源码快照一致且确已被目标分支包含。"""
+    from . import delivery_receipt
+
     target_ref = integration.get("target_ref")
     verified_commit = integration.get("verified_commit")
     if not isinstance(target_ref, str) or not target_ref.strip():
@@ -1205,6 +1213,14 @@ def _verify_git_integration(repo_path: Path, project_id: str, task_id: str,
                 require_clean_worktree=True,
                 allow_legacy=False,
             )
+
+    snapshot = _source_snapshot_for_commit(repo_path, resolved_commit)
+    delivery_receipt.enforce_task_verification(
+        repo_path, project_id, task_id, task_dir,
+        {**cur_git, "candidate_commit": resolved_commit, "candidate_tree": snapshot["tree"],
+         "source_snapshot_sha256": snapshot["source_snapshot_sha256"]},
+        workspace=workspace,
+    )
 
 
 def transition_task(repo, project_id: str, task_id: str, target_status: str, *,

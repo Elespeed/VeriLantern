@@ -1472,7 +1472,7 @@ def query_agent_inbox(
     if routing["legacy_v1_messages"]:
         warnings.append(
             f"legacy_v1_unassigned_messages_present:{len(routing['legacy_v1_messages'])}"
-            "（定向模式不会自动认领无身份 v1 消息；请人工确认或使用 `verilantern handoff issue` 旧路径）"
+            "（定向模式不会自动认领无身份 v1 消息；请人工确认或使用 `elantio handoff issue` 旧路径）"
         )
     if routing["blocked_messages"]:
         warnings.append(f"invalid_protocol_messages_detected:{len(routing['blocked_messages'])}")

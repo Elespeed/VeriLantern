@@ -9,6 +9,9 @@ except ModuleNotFoundError:
     import tomli as tomllib
 
 
+EXECUTION_TARGETS = ("native", "windows", "wsl", "linux")
+
+
 @dataclass(frozen=True)
 class Target:
     name: str
@@ -29,6 +32,8 @@ class Target:
     build_timeout: int
     run_timeout: int
     jobs: int
+    execution_target: str = "native"
+    wsl_distro: str | None = None
 
 
 def load_target(config_file: Path, name: str) -> Target:
@@ -80,6 +85,10 @@ def load_target(config_file: Path, name: str) -> Target:
         if type(value) is not int or value <= 0:
             raise ValueError(f"{name}.{key} must be a positive integer")
         return value
+
+    execution_target = optional_text("execution_target") or "native"
+    if execution_target not in EXECUTION_TARGETS:
+        raise ValueError(f"{name}.execution_target must be one of {', '.join(EXECUTION_TARGETS)}")
 
     mode = optional_text("mode") or "simulation"
     if mode not in {"simulation", "lint"}:
@@ -135,4 +144,6 @@ def load_target(config_file: Path, name: str) -> Target:
         build_timeout=positive_int("build_timeout", 300),
         run_timeout=positive_int("run_timeout", 30),
         jobs=positive_int("jobs", 2),
+        execution_target=execution_target,
+        wsl_distro=optional_text("wsl_distro"),
     )

@@ -154,3 +154,35 @@ def test_pinned_remote_index_ttl_and_offline_cache(home, monkeypatch):
     monkeypatch.setattr(launcher, "_download", lambda url: b"unexpected")
     with pytest.raises(ValueError, match="index digest mismatch"):
         launcher.check_updates(ttl=0)
+
+
+def test_shim_install_dispatch_upgrade_and_check(home, tmp_path):
+    from elantio.core import installer
+    from test_installer import init_repo
+
+    first, initial = bundle(home, with_launcher=True)
+    trust(home, {**initial, "launcher": True})
+    shim = Path(launcher.update(from_source=first)["shim"])
+    repo = init_repo(tmp_path / "fresh")
+
+    def cli(*args, cwd=repo):
+        process = subprocess.run([str(shim), *args, "--format", "json"], cwd=cwd,
+                                 capture_output=True, encoding="utf-8", timeout=30)
+        assert process.returncode == 0, (process.stdout, process.stderr)
+        return json.loads(process.stdout)
+
+    assert cli("install", "--repo", str(repo), cwd=tmp_path)["ready"]
+    assert cli("version")["schema_version"] == 2
+    assert (launcher.resolve_project_kernel(repo) / "src/elantio/cli.py").is_file()
+    assert cli("install", "--check")["cli_entrypoint"]["cli_entrypoint_kind"] == "global_shim"
+
+    second, release = bundle(home, with_launcher=True, extra=("revision.txt", "second"))
+    release.update(commit_sha="e" * 40, software_version="0.2.1-candidate")
+    trust(home, {**initial, "launcher": True}, release)
+    cli("update", "--from-source", str(second))
+    cli("upgrade", "--confirm", "--to-commit", release["commit_sha"])
+    assert cli("version")["kernel"]["commit_sha"] == release["commit_sha"]
+    record = json.loads((repo / installer.LOCAL).read_bytes())
+    assert record["cli_invocation"] == [str(shim)]
+    checked = cli("install", f"--repo={repo}", "--check", cwd=tmp_path)
+    assert checked["healthy"] and checked["source"]["commit"] == release["commit_sha"]
