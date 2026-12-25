@@ -248,3 +248,28 @@ def test_comm_cli_smoke_and_exit_codes(repo):
     assert failed.returncode == 4 and json.loads(failed.stdout)["inbox_status"] == "unavailable"
     blocked = _cli(repo, "send", "--actor", "coordinator", "--issue", "9", "--body", "Delivery")
     assert blocked.returncode == 3 and json.loads(blocked.stdout)["reason"] == "issue_delivery_not_authorized"
+
+
+def test_inbox_passes_local_tasks_to_prevent_duplicate_claim(repo):
+    from elvoye.identity import Identity
+    from elvoye.storage import ElvoyePaths
+    from elvoye.tasks import add_task
+
+    path = _snapshot(repo, _preview(repo)["body"])
+    before = bridge.query_elvoye_inbox(repo, actor="implementer", issue_number=9, issue_json=path)
+    assert before["status"] == "ok" and len(before["assignments"]) == 1
+    anchor = before["assignments"][0]["anchor"]
+
+    # 登记关联同一 source_anchor 的本地 Elvoye Task，验证 analyze_messages 继承防重复领取
+    add_task(
+        ElvoyePaths.from_repo(repo),
+        title="Claimed Issue #9",
+        identity=Identity(actor="implementer", runtime="test", role="executor", session="sess-test-1"),
+        status="in_progress",
+        source_anchors=[anchor],
+    )
+    after = bridge.query_elvoye_inbox(repo, actor="implementer", issue_number=9, issue_json=path)
+    assert after["status"] == "ok"
+    assert after["assignments"] == []
+    assert after["messages"][0]["assignment_status"] == "claimed"
+    assert after["messages"][0]["executable"] is False

@@ -191,10 +191,12 @@ def query_elvoye_inbox(repo, *, actor=None, runtime=None, role=None, session=Non
                 raise BridgeError("Elvoye CLI inbox uses trusted authors from .elvoye/config.yaml")
             result = _cli(backend, repo, "inbox", *_flags(**options, issue=issue_number, limit=limit))
         else:
+            import inspect
             from elvoye.github import GitHubAdapter
             from elvoye.identity import resolve_identity
             from elvoye.protocol import analyze_messages
             from elvoye.storage import ElvoyePaths, load_config
+            from elvoye.tasks import list_tasks
 
             paths = ElvoyePaths.from_repo(repo)
             identity = resolve_identity(paths, **options)
@@ -207,14 +209,21 @@ def query_elvoye_inbox(repo, *, actor=None, runtime=None, role=None, session=Non
                     issue_number=issue_number, limit=limit,
                 )
                 entries = fetched["entries"]
+            analyze_kwargs = {
+                "for_actor": identity.actor if identity.actor != "unknown" else None,
+                "trusted_authors": (
+                    config.get("trusted_github_authors") if trusted_authors is None
+                    else trusted_authors
+                ),
+            }
+            if "local_tasks" in inspect.signature(analyze_messages).parameters:
+                analyze_kwargs["local_tasks"] = (
+                    list_tasks(paths, open_only=False) if paths.tasks_dir.is_dir() else []
+                )
             result = {
                 "for_actor": identity.actor, "issue_count": len(fetched["issues"]),
                 "has_more": fetched["has_more"],
-                **analyze_messages(
-                    entries, for_actor=identity.actor if identity.actor != "unknown" else None,
-                    trusted_authors=(config.get("trusted_github_authors") if trusted_authors is None
-                                     else trusted_authors),
-                ),
+                **analyze_messages(entries, **analyze_kwargs),
             }
         if not isinstance(result.get("messages"), list) or type(result.get("has_more")) is not bool:
             raise BridgeError("Incomplete Elvoye inbox response")
