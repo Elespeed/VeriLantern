@@ -37,6 +37,30 @@ def _parser() -> argparse.ArgumentParser:
     install.add_argument("--check", action="store_true")
     install.add_argument("--format", choices=("json", "text"), default="json")
 
+    for name, help_text in (
+        ("version", "Show launcher and project kernel identity"),
+        ("versions", "List installed shared kernels"),
+        ("update", "Check or install trusted releases"),
+        ("upgrade", "Migrate project metadata and pin a kernel"),
+        ("rollback", "Restore a project migration backup"),
+    ):
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument("--format", choices=("json", "text"), default="text")
+        if name in {"version", "upgrade", "rollback"}:
+            command.add_argument("--repo", type=Path, default=Path.cwd())
+        if name in {"upgrade", "rollback"}:
+            command.add_argument("--dry-run", action="store_true")
+            command.add_argument("--confirm", action="store_true")
+        if name == "update":
+            command.add_argument("--check", action="store_true")
+            command.add_argument("--from-source", type=Path)
+        if name == "upgrade":
+            target = command.add_mutually_exclusive_group()
+            target.add_argument("--to-version")
+            target.add_argument("--to-commit")
+        if name == "rollback":
+            command.add_argument("--migration-id")
+
     run = commands.add_parser("run", help="Build and run a configured target")
     run.add_argument("target")
     run.add_argument("--config", type=Path, help="Configuration file (defaults to ELANTIO_CONFIG or elantio.toml)")
@@ -77,12 +101,46 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _launcher_command(args) -> int:
+    from .core import launcher, migration
+
+    try:
+        if args.command == "version":
+            result = launcher.version_info(args.repo)
+        elif args.command == "versions":
+            result = {"kernels": launcher.versions()}
+        elif args.command == "update":
+            result = launcher.update(from_source=args.from_source, check=args.check)
+        elif args.command == "upgrade":
+            result = migration.upgrade(args.repo, version=args.to_version, commit=args.to_commit,
+                                       dry_run=args.dry_run, confirm=args.confirm)
+        else:
+            result = migration.rollback(args.repo, migration_id=args.migration_id,
+                                        dry_run=args.dry_run, confirm=args.confirm)
+    except (ValueError, OSError) as exc:
+        if args.format == "json":
+            print(json.dumps({"status": "error", "diagnostic": str(exc)}, ensure_ascii=False))
+        else:
+            print(f"elantio: {exc}", file=sys.stderr)
+        return 2
+    if args.format == "json":
+        print(json.dumps(result, indent=2, ensure_ascii=False))
+    else:
+        for key, value in result.items():
+            if isinstance(value, (dict, list)):
+                value = json.dumps(value, ensure_ascii=False)
+            print(f"{key.replace('_', ' ')}: {value}")
+    return 0
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     args = _parser().parse_args()
     try:
+        if args.command in {"version", "versions", "update", "upgrade", "rollback"}:
+            return _launcher_command(args)
         if args.command == "install":
             from .core.installer import format_install_text, run_install
             result = run_install(

@@ -372,7 +372,11 @@ def _workspace_state(paths: dict[str, Path], fingerprint: str) -> tuple[dict | N
     try:
         binding = _doc(paths["repo-binding.json"])
         if binding is not None:
-            storage._schema(binding, {"repo_fingerprint", "repo_root"})
+            # 外部绑定继续使用原有协议，安装架构版本作为独立字段。
+            binding_fields = {"repo_fingerprint", "repo_root"}
+            validation = (binding if "install_schema_version" not in binding else
+                          {key: binding.get(key) for key in {"schema_version", *binding_fields}})
+            storage._schema(validation, binding_fields)
             if (not isinstance(binding["repo_fingerprint"], str)
                     or not re.fullmatch(r"[0-9a-f]{64}", binding["repo_fingerprint"])
                     or not isinstance(binding["repo_root"], str) or not binding["repo_root"]):
@@ -407,6 +411,9 @@ def resolve_installed_workspace(repo: Path) -> str | None:
         if layout.migration_notice(repo):
             if type(local.get("schema_version")) is not int or local["schema_version"] != 1:
                 return None
+        elif local.get("schema_version") == 2:
+            from .launcher import resolve_project_kernel
+            resolve_project_kernel(repo)
         else:
             storage._schema(local, LOCAL_FIELDS if CLI_FIELDS & local.keys() else BASE_LOCAL_FIELDS)
         fingerprint = policy.repo_identity_fingerprint(repo)["repo_fingerprint"]
