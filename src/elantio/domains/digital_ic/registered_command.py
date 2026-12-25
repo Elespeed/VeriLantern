@@ -5,11 +5,11 @@ import json
 import os
 import re
 import shutil
-import signal
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
+from ...core.host_exec import host_os, resolve_target, validate_workspace, windows_to_wsl
+from ...runner import _execute as _execute_stage
 from ...core.storage import read_doc, safe_path, write_doc, write_text
 from ...diagnostics import analyze_log
 
@@ -57,16 +57,19 @@ def _identifier(value, label):
     return value
 
 
-def _command(config, substitutions, *, probe=False):
+def _command(config, substitutions, *, probe=False, execution_target="native"):
     _fields(config, {"executable", "argv", "timeout"})
     exe = config["executable"]
     if not isinstance(exe, str) or not exe or not Path(exe).is_absolute():
         raise ValueError("注册工具需要绝对可执行文件路径")
-    executable = shutil.which(exe)
+    if execution_target == "wsl":
+        executable = exe if Path(exe).is_file() else None
+    else:
+        executable = shutil.which(exe)
     if not executable:
         raise _Blocked("infrastructure", "注册的可执行文件不可用")
     executable = Path(executable).resolve(strict=True)
-    if ((os.name == "nt" and executable.suffix.lower() != ".exe")
+    if ((os.name == "nt" and execution_target != "wsl" and executable.suffix.lower() != ".exe")
             or executable.stem.casefold() in {"cmd", "powershell", "pwsh", "bash", "sh", "dash", "zsh", "fish"}):
         raise ValueError("注册项需要直接工具入口")
     template = config["argv"]
@@ -99,41 +102,12 @@ def _command(config, substitutions, *, probe=False):
     return [str(executable), *arguments], timeout
 
 
-def _stop(process):
-    if os.name == "posix":
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except ProcessLookupError:
-            pass
-    else:
-        system = Path(os.environ.get("SystemRoot", "C:/Windows"))
-        try:
-            subprocess.run([str(system / "System32/taskkill.exe"), "/PID", str(process.pid), "/T", "/F"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                           stdin=subprocess.DEVNULL, timeout=5, check=False)
-        except (OSError, subprocess.TimeoutExpired):
-            pass
-    if process.poll() is None:
-        process.kill()
-
-
-def _execute(argv, timeout, cwd, log):
-    outcome = {"argv": argv, "timeout": timeout, "exit_code": None, "timed_out": False, "log": log.name}
-    with log.open("xb") as stream:
-        try:
-            with subprocess.Popen(argv, cwd=cwd, stdin=subprocess.DEVNULL, stdout=stream,
-                                  stderr=subprocess.STDOUT, start_new_session=os.name == "posix") as process:
-                try:
-                    outcome["exit_code"] = process.wait(timeout=timeout)
-                except subprocess.TimeoutExpired:
-                    _stop(process)
-                    outcome["timed_out"] = True
-                except BaseException:
-                    _stop(process)
-                    raise
-        except OSError as error:
-            outcome["launch_error"] = str(error)
-    return outcome
+def _execute(argv, timeout, cwd, log, *, execution_target="native", wsl_distro=None):
+    if execution_target == "wsl":
+        argv = [windows_to_wsl(argv[0]), *argv[1:]]
+    outcome = _execute_stage(argv, cwd, log, timeout, exclusive=True,
+                             execution_target=execution_target, wsl_distro=wsl_distro)
+    return {**outcome, "timeout": timeout, "log": log.name}
 
 
 def _registration(workspace, registration_id, simulator):
@@ -223,7 +197,8 @@ def _outputs(cwd, values):
 
 
 def run_registered(workspace, worktree, evidence, registration_id, *, simulator, read_scopes,
-                   target=None, seed=None, uvm_test=None, trusted_local=False):
+                   target=None, seed=None, uvm_test=None, trusted_local=False,
+                   execution_target="native", wsl_distro=None):
     """运行操作者注册的固定命令。调用方负责锁和受管 Git 快照检查。"""
     evidence = Path(evidence)
     worktree = Path(worktree).resolve(strict=True)
@@ -239,11 +214,15 @@ def run_registered(workspace, worktree, evidence, registration_id, *, simulator,
         "seed": seed, "target": target, "uvm_test": uvm_test, "license": "unknown",
         "cwd": str(cwd), "stages": [], "version": None, "diagnostics": [], "files": {},
     }
+    options = {"execution_target": execution_target, "wsl_distro": wsl_distro}
+    manifest.update(options, host_os=host_os())
     files = []
     declared = []
     try:
         if trusted_local is not True:
             raise _Blocked("policy_violation", "执行注册命令需要明确 trusted-local 授权")
+        resolve_target(execution_target)
+        validate_workspace(worktree, worktree)
         _identifier(registration_id, "注册标识")
         config = _registration(workspace, registration_id, simulator)
         manifest["registration_sha256"] = hashlib.sha256(
@@ -256,6 +235,8 @@ def run_registered(workspace, worktree, evidence, registration_id, *, simulator,
             for name, path in aliases.items()
         }
         variables = {**aliases, "run_dir": cwd.resolve()}
+        if execution_target == "wsl":
+            variables = {key: windows_to_wsl(value) for key, value in variables.items()}
         if target is not None:
             variables["target"] = _identifier(target, "测试目标")
         if uvm_test is not None:
@@ -266,16 +247,17 @@ def run_registered(workspace, worktree, evidence, registration_id, *, simulator,
             if type(seed) is not int or not 1 <= seed <= 2**31 - 1:
                 raise ValueError("seed 超出范围")
             variables["seed"] = seed
-        probe, limit = _command(config["probe"], {}, probe=True)
-        commands = [_command(step, variables) for step in config["steps"]]
+        probe, limit = _command(config["probe"], {}, probe=True, execution_target=execution_target)
+        commands = [_command(step, variables, execution_target=execution_target) for step in config["steps"]]
         executables = {Path(argv[0]) for argv in (probe, *(argv for argv, _ in commands))}
         manifest["executables"] = {str(path): _digest(path) for path in sorted(executables)}
         declared = _outputs(cwd, config.get("output_files", []))
         _setup(cwd, config.get("setup_files", {}))
         probe_log = evidence / "probe.log"
         files.append(probe_log)
-        result = _execute(probe, limit, cwd, probe_log)
+        result = _execute(probe, limit, cwd, probe_log, **options)
         manifest["probe"] = result
+        manifest["wsl_distro"] = options["wsl_distro"] = result["wsl_distro"]
         version, license_error, _ = _view(probe_log, simulator)
         if license_error:
             manifest["license"] = "unavailable"
@@ -287,7 +269,7 @@ def run_registered(workspace, worktree, evidence, registration_id, *, simulator,
         for index, (argv, timeout) in enumerate(commands, 1):
             log = evidence / f"step-{index:02}.log"
             files.append(log)
-            operation = _execute(argv, timeout, cwd, log)
+            operation = _execute(argv, timeout, cwd, log, **options)
             manifest["stages"].append(operation)
             if index == len(commands):
                 last_view = evidence / "simulator.normalized.log"

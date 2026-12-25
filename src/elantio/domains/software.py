@@ -18,6 +18,7 @@ from ..core.storage import (
     _id, project_target_override, read_doc, repo_lock, safe_path, task_lock, task_path, write_doc, write_text,
 )
 from ..runner import _execute
+from ..core.host_exec import host_os, resolve_target, run_host_command, windows_to_wsl
 
 
 _GATES = ["pytest", "independent-review"]
@@ -298,7 +299,7 @@ def _commit(root, project, base, task_id, name, tests, content):
 
 
 def _run(archive, state, workspace, project, task, registration, prompt, profiles, executable, timeout, save, *,
-         target_ref, budget_context=None):
+         target_ref, budget_context=None, execution_target="native", wsl_distro=None):
     deadline = monotonic() + registration["timeout"]
     base = project["repository"]["base_commit"]
     leaf = state.get("integration_leaf", "integration")
@@ -448,10 +449,13 @@ def _run(archive, state, workspace, project, task, registration, prompt, profile
     else:
         log = archive / f"pytest-{uuid4().hex}.log"
         junit = log.with_suffix(".xml")
-        argv = [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-                f"--junitxml={junit}",
+        python = "python3" if execution_target == "wsl" else sys.executable
+        junit_arg = windows_to_wsl(junit.resolve()) if execution_target == "wsl" else str(junit)
+        argv = [python, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                f"--junitxml={junit_arg}",
                 "-o", "pythonpath=src", "--", *registration["tests"]]
-        outcome = _execute(argv, root, log, _remaining(deadline, registration["timeout"]))
+        outcome = _execute(argv, root, log, _remaining(deadline, registration["timeout"]),
+                           execution_target=execution_target, wsl_distro=wsl_distro, repo_root=root)
         record(log)
         outcome.update(log=log.name, git=git_revision)
         if outcome["exit_code"] != 0 or outcome["timed_out"]:
@@ -507,26 +511,53 @@ def _fresh_source(workspace, project):
 
 
 def start_python(task, workspace, project, *, trusted_local, executable="codex", agent_timeout=120,
-                 fresh=False, budget_context=None):
+                 fresh=False, budget_context=None, execution_target="native", wsl_distro=None):
     """执行 Python 注册任务。以已核对的回执恢复执行和返回验收结果。"""
     if trusted_local is not True:
         return {"status": "blocked", "reason": "Python 工作流需要显式 --trusted-local"}
     with task_lock(task):
-        return _start_locked(task, workspace, project, executable, agent_timeout, fresh, budget_context=budget_context)
+        return _start_locked(task, workspace, project, executable, agent_timeout, fresh, budget_context=budget_context,
+                             execution_target=execution_target, wsl_distro=wsl_distro)
 
 
-def _runtime_environment():
+def _runtime_environment(cwd=None, execution_target="native", wsl_distro=None):
+    resolve_target(execution_target)
+    if wsl_distro is not None and execution_target != "wsl":
+        raise ValueError("A WSL distribution requires execution_target='wsl'.")
+    metadata = {
+        "execution_target": execution_target, "host_os": host_os(), "wsl_distro": wsl_distro,
+    }
+    if execution_target == "wsl":
+        result = run_host_command(
+            ["python3", "-c", "import json, os, sys, pytest; "
+             "print(json.dumps({'python': sys.version, 'python_executable': sys.executable, "
+             "'pytest': pytest.__version__, 'distribution': os.getenv('WSL_DISTRO_NAME'), "
+             "'environment': {k: v for k, v in os.environ.items() "
+             "if k.startswith(('PYTEST_', 'PYTHONPATH'))}}))"],
+            cwd=Path.cwd() if cwd is None else cwd, target=execution_target, wsl_distro=wsl_distro, timeout_s=20,
+        )
+        if result.status != "ok":
+            raise ValueError(result.block_reason or result.stderr.strip() or "WSL pytest probe failed.")
+        runtime = json.loads(result.stdout)
+        runtime["pytest_environment_sha256"] = _key(runtime.pop("environment"))
+    else:
+        runtime = _native_runtime_environment()
+    return {**metadata, **runtime,
+            "workflow_sha256": _digest(Path(__file__).read_bytes())}
+
+
+def _native_runtime_environment():
     return {
         "python": sys.version,
         "python_executable": sys.executable,
         "pytest": version("pytest"),
         "pytest_environment_sha256": _key({k: v for k, v in os.environ.items()
                                            if k.startswith(("PYTEST_", "PYTHONPATH"))}),
-        "workflow_sha256": _digest(Path(__file__).read_bytes()),
     }
 
 
-def _start_locked(task, workspace, project, executable, agent_timeout, fresh, *, budget_context=None):
+def _start_locked(task, workspace, project, executable, agent_timeout, fresh, *, budget_context=None,
+                  execution_target="native", wsl_distro=None):
     try:
         historical = read_python_result(task)
         if historical and historical.get("integration_status") == "merged" and not fresh:
@@ -537,7 +568,8 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh, *,
             if failed_archive(task):
                 return historical
         prompt = _text(safe_path(task, "prompt.md"))
-        runtime_env = _runtime_environment()
+        runtime_env = _runtime_environment(task, execution_target, wsl_distro)
+        backend_distro = runtime_env.get("distribution", wsl_distro)
         if historical and historical["status"] == "completed" and not fresh:
             # 未集成的已完成结果仅在验收环境与工作流指纹一致时复用；已集成结果已在上方独立返回。
             frozen = read_doc(safe_path(task, f"{historical['archive']}/inputs.json"))
@@ -623,12 +655,15 @@ def _start_locked(task, workspace, project, executable, agent_timeout, fresh, *,
             effective_project = {**project, "repository": {**metadata, "base_commit": source}}
             session = archive / f"session-{uuid4().hex}.json"
             _record(state, archive, session, {"profiles": profiles, "executable": executable,
-                                             "python": sys.version, "pytest": inputs["pytest"]})
+                                             "python": inputs["python"], "pytest": inputs["pytest"],
+                                             "execution_target": execution_target, "host_os": host_os(),
+                                             "wsl_distro": backend_distro})
             result.update(status="running")
             _save_checkpoint(archive, state, latest, result)
             outcome = _run(archive, state, workspace, effective_project, task, registration, prompt, profiles,
                            executable, agent_timeout, lambda: _save_checkpoint(archive, state, latest, result),
-                           target_ref=target_ref, budget_context=budget_context)
+                           target_ref=target_ref, budget_context=budget_context,
+                           execution_target=execution_target, wsl_distro=backend_distro)
             if _text(prompt_path) != prompt or _registration(task, workspace, project) != registration:
                 raise ValueError("Python 任务输入在执行期间发生变化")
             result.pop("reason", None)
