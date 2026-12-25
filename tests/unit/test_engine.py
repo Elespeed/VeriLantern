@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from verilantern.core import engine
-from verilantern.core.storage import read_doc, write_doc, write_text
+from elantio.core import engine
+from elantio.core.storage import read_doc, write_doc, write_text
 
 
 @pytest.fixture

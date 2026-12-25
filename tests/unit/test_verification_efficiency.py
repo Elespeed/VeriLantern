@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from verilantern import cli, task_cli
-from verilantern.core import (
+from elantio import cli, task_cli
+from elantio.core import (
     delivery_receipt,
     lifecycle,
     publication,
@@ -124,7 +124,7 @@ def test_preflight_catches_syntax_and_real_secret_in_working_junit(tmp_path):
     assert task_cli.dispatch(pf_args) == 0
 
     # 未提交的 JUnit 产物包含真实形态密钥必须被拦截（不放宽真实密钥扫描）
-    junit_dir = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t1" / "evidence" / "runs" / "r1"
+    junit_dir = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t1" / "evidence" / "runs" / "r1"
     junit_dir.mkdir(parents=True, exist_ok=True)
     leaked_junit = junit_dir / "junit.xml"
     leaked_junit.write_text(
@@ -239,7 +239,7 @@ def test_scope_inheritance_reuses_valid_evidence_and_invalidates_on_scope_or_unk
     assert missing_scan["unreadable_files"] == ["[REDACTED]"]
 
     # 5. 工作树中缩小 task.yaml 作用域不能让已受影响的提交对变为允许继承（VL4-01）
-    t2_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
+    t2_yaml = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
     t2_doc = storage.read_doc(t2_yaml)
     t2_doc["implementation_files"] = ["src/alpha.py"]
     storage.write_doc(t2_yaml, t2_doc)
@@ -355,8 +355,8 @@ def test_scope_inheritance_respects_upstream_deps_package_init_and_environment(t
     # 声明 t2 依赖上游 t1，且 t1 暴露接口文件
     (repo / "src" / "__init__.py").write_text("# pkg\n", encoding="utf-8")
     (repo / "src" / "iface.py").write_text("API_VER = 1\n", encoding="utf-8")
-    t1_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t1" / "task.yaml"
-    t2_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
+    t1_yaml = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t1" / "task.yaml"
+    t2_yaml = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
     t1_doc = storage.read_doc(t1_yaml)
     t1_doc["interface_files"] = ["src/iface.py"]
     storage.write_doc(t1_yaml, t1_doc)
@@ -492,7 +492,7 @@ def test_scope_inheritance_nested_pytest_config_null_symlink_and_env_chain(tmp_p
     assert "tests/unit/.pytest.toml" in inh_nested["affected_paths"]
 
     # 2. 显式 null 与调度器一致必须被保守拒绝；单字符串路径与调度器一致可正常解析
-    t1_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t1" / "task.yaml"
+    t1_yaml = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t1" / "task.yaml"
     t1_doc = storage.read_doc(t1_yaml)
     t1_doc["shared_dependencies"] = None
     storage.write_doc(t1_yaml, t1_doc)
@@ -533,7 +533,7 @@ def test_scope_inheritance_nested_pytest_config_null_symlink_and_env_chain(tmp_p
     monkeypatch.setattr(lifecycle, "_git_run_raw", orig_git_run_raw)
 
     # 4. 正式证据链（collect_evidence -> verify -> delivery_receipt）贯通 required_environment 校验
-    t2_yaml = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
+    t2_yaml = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t2" / "task.yaml"
     assert t2_yaml.is_file()
     l2_res = verification.run_tiered_verification(
         repo, "eff", tier="l2", task_id="t2", require_clean_source=True,
@@ -577,7 +577,7 @@ def test_scope_inheritance_nested_pytest_config_null_symlink_and_env_chain(tmp_p
     assert t2_runs and all(r.get("scope_inheritance_valid") is True for r in t2_runs)
 
     # 篡改已收集的 required_environment 为不兼容环境：lifecycle 复核与 delivery_receipt 均拒绝
-    col_path = repo / ".verilantern" / "managed" / "projects" / "eff" / "tasks" / "t2" / "evidence" / "collected.json"
+    col_path = repo / ".elantio" / "managed" / "projects" / "eff" / "tasks" / "t2" / "evidence" / "collected.json"
     col_doc = storage.read_doc(col_path)
     col_doc["tests"]["execution_receipts"][0]["required_environment"] = {"os_name": wrong_os}
     storage.write_doc(col_path, col_doc)

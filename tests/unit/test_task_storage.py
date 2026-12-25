@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from verilantern.core import storage
+from elantio.core import storage
 
 
 def git(repo, *args):
@@ -30,11 +30,11 @@ def registered(tmp_path):
 def test_workspace_precedence_and_editable_template(tmp_path, monkeypatch, registered):
     ws, repo, project = registered
     second = storage.init_workspace(tmp_path / "another")
-    monkeypatch.setenv("VERILANTERN_WORKSPACE", str(second))
+    monkeypatch.setenv("ELANTIO_WORKSPACE", str(second))
     monkeypatch.chdir(ws / "config")
     assert storage.resolve_workspace(ws) == ws
     assert storage.resolve_workspace() == second
-    monkeypatch.delenv("VERILANTERN_WORKSPACE")
+    monkeypatch.delenv("ELANTIO_WORKSPACE")
     assert storage.resolve_workspace() == ws
     with pytest.raises(ValueError):
         storage.resolve_workspace(tmp_path)
@@ -140,7 +140,7 @@ def test_shared_repo_and_process_locks(tmp_path, registered):
             pytest.fail("overlapping writer")
     task = storage.create_task(ws, "demo", "verify", "Verify counter")
     child = (
-        "import sys\nfrom verilantern.core.storage import task_lock\n"
+        "import sys\nfrom elantio.core.storage import task_lock\n"
         "try:\n with task_lock(sys.argv[1]): pass\nexcept BlockingIOError: sys.exit(7)\n"
     )
     env = dict(os.environ, PYTHONPATH=str(Path(storage.__file__).resolve().parents[2]))

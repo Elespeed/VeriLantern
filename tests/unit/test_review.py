@@ -2,7 +2,7 @@ from copy import deepcopy
 
 import pytest
 
-from verilantern.agents import review as review_agent
+from elantio.agents import review as review_agent
 
 
 REQUIREMENTS = ["R1", "R2"]

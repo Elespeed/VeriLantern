@@ -13,8 +13,8 @@ from urllib.error import URLError
 
 import pytest
 
-from verilantern.cli import main
-from verilantern.core import capability_registry, handoff, lifecycle, policy, publication, storage, verification
+from elantio.cli import main
+from elantio.core import capability_registry, handoff, lifecycle, policy, publication, storage, verification
 
 
 PROJECT = "delivery-demo"
@@ -43,14 +43,14 @@ def _git_identity(repo: Path) -> None:
 @pytest.fixture
 def cli(monkeypatch, capsys, tmp_path):
     """调用真实 CLI 并核对退出码，保留命令输出供验收断言。"""
-    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
+    monkeypatch.delenv("ELANTIO_WORKSPACE", raising=False)
     monkeypatch.setenv("GIT_ALLOW_PROTOCOL", "file")
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(tmp_path / "gitconfig"))
     monkeypatch.setenv("GIT_CONFIG_COUNT", "0")
 
     def run(*args, code=0, as_json=True):
-        monkeypatch.setattr(sys, "argv", ["verilantern", *map(str, args)])
+        monkeypatch.setattr(sys, "argv", ["elantio", *map(str, args)])
         result = main()
         out, err = capsys.readouterr()
         assert result == code, (args, result, out, err)
@@ -71,11 +71,11 @@ def candidate(tmp_path, cli):
     remote = tmp_path / "origin.git"
     _git(tmp_path, "init", "-q", "--bare", "--object-format=sha1", "-b", "main", str(remote))
     _git(repo, "remote", "add", "origin", str(remote))
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     cli("project", "create-managed", PROJECT, "--repo", repo)
     cli("task", "create", PROJECT, "t1", "--repo", repo)
     cli("task", "create", PROJECT, "t2", "--repo", repo, "--depends-on", "t1")
-    assert (repo / ".verilantern/managed.yaml").is_file()
+    assert (repo / ".elantio/managed.yaml").is_file()
     task = storage.managed_project_dir(repo, PROJECT) / "tasks/t1"
     metadata = task / "task.yaml"
     storage.write_doc(metadata, {
@@ -84,7 +84,7 @@ def candidate(tmp_path, cli):
         "implementation_files": ["candidate.py"],
         "test_files": [TEST_FILE],
     })
-    storage.write_doc(repo / ".verilantern/capabilities.yaml", {
+    storage.write_doc(repo / ".elantio/capabilities.yaml", {
         "schema_version": 1,
         "capabilities": [{"id": CAPABILITY, "title": "交付能力", "domain": "core", "summary": "验证交付候选"}],
     })
@@ -184,7 +184,7 @@ def test_stage_b_end_to_end_delivery_pipeline_via_cli(candidate, cli, tmp_path, 
     assert cli(*schedule)["executable_now"] == ["t2"]
 
     workspace = storage.init_workspace(tmp_path / "workspace")
-    monkeypatch.setenv("VERILANTERN_WORKSPACE", str(workspace))
+    monkeypatch.setenv("ELANTIO_WORKSPACE", str(workspace))
     rebuilt = cli("capability", "rebuild", "--repo", repo)
     assert _capability(rebuilt)["readiness"] == "verified"
     check = cli("capability", "check", "--repo", repo)
@@ -261,7 +261,7 @@ def test_stage_b_cross_machine_trust_boundary_and_reverification(candidate, cli,
     clone = tmp_path / "fresh-clone"
     _git(tmp_path, "clone", "-q", "--no-local", "--branch", BRANCH, str(repo), str(clone))
     assert (clone / receipt_path).read_bytes() == (repo / receipt_path).read_bytes()
-    assert not (clone / ".verilantern/local").exists()
+    assert not (clone / ".elantio/local").exists()
     with pytest.raises(ValueError, match="缺少本地引擎运行账本"):
         verification.verify_execution_receipt(clone, receipt_path, require_local_ledger=True)
     portable = verification.verify_execution_receipt(clone, receipt_path, require_local_ledger=False)
@@ -387,7 +387,7 @@ def test_stage_b_handoff_tx_crash_recovery_duplicate_conflict_and_outbox_retry(c
     assert delivered["retryable_issue_publish"] is True
     assert _git(remote, "rev-parse", f"refs/heads/{BRANCH}") == head
     key = delivered["issue_publication"]["idempotency_key"]
-    outbox, = (repo / ".verilantern/local/handoff/outbox").glob("*.json")
+    outbox, = (repo / ".elantio/local/handoff/outbox").glob("*.json")
     saved = storage.read_doc(outbox)["entries"][key]
     assert saved["status"] == "publish_failed"
     assert saved["attempt_count"] == 1
@@ -413,7 +413,7 @@ def test_stage_b_candidate_policy_cannot_escalate_and_doctor_flags_violations(ca
     """候选策略无法自授权限，复制的本地策略受仓库身份约束。"""
     repo, _, _ = candidate
     assert _grant(cli, repo)["execution"] is True
-    storage.write_doc(repo / ".verilantern/policy.yaml", {
+    storage.write_doc(repo / ".elantio/policy.yaml", {
         "schema_version": 1, "grants": {"main_integration": True}, "allow_force_push": True,
     })
     cli("capability", "rebuild", "--repo", repo)
@@ -440,7 +440,7 @@ def test_stage_b_candidate_policy_cannot_escalate_and_doctor_flags_violations(ca
 def test_stage_b_real_repo_historical_pending_acceptance_preserved():
     """只读核对当前仓库中原有的历史阶段状态和权限。"""
     repo = Path(__file__).resolve().parents[2]
-    projects = repo / ".verilantern/managed/projects/verilantern/projects"
+    projects = storage.managed_root(repo) / "projects/verilantern/projects"
     expected_history = {
         "v1": {"p4", "p5", "p6", "p7", "self-hosting-refactor"},
         "self-hosting": {"incremental-sync"},

@@ -6,9 +6,9 @@ import json
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-from verilantern.cli import main
-from verilantern.core import state_aggregator as agg
-from verilantern.core import storage
+from elantio.cli import main
+from elantio.core import state_aggregator as agg
+from elantio.core import storage
 
 
 def _init_repo(tmp_path):
@@ -151,13 +151,13 @@ def test_corrupted_missing_conflicting_states_reported_explicitly(tmp_path, monk
     assert "missing_evidence_file" in codes
 
     # CLI status 和 doctor 必须返回退出码 3（不得静默成功）
-    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
-    monkeypatch.setattr("sys.argv", ["verilantern", "status", str(repo)])
+    monkeypatch.delenv("ELANTIO_WORKSPACE", raising=False)
+    monkeypatch.setattr("sys.argv", ["elantio", "status", str(repo)])
     assert main() == 3
     out = json.loads(capsys.readouterr().out)
     assert out["aggregation"]["healthy"] is False
 
-    monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(repo)])
+    monkeypatch.setattr("sys.argv", ["elantio", "doctor", str(repo)])
     assert main() == 3
     doc_out = json.loads(capsys.readouterr().out)
     assert doc_out["healthy"] is False
@@ -238,8 +238,8 @@ def test_conflict_never_counts_as_pass_and_non_string_status_no_crash(tmp_path, 
     assert res["summary"]["acceptance_counts"].get("pass", 0) == 0
     assert res["summary"]["acceptance_counts"].get("conflict", 0) == 1
 
-    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
-    monkeypatch.setattr("sys.argv", ["verilantern", "status", str(repo)])
+    monkeypatch.delenv("ELANTIO_WORKSPACE", raising=False)
+    monkeypatch.setattr("sys.argv", ["elantio", "status", str(repo)])
     assert main() == 3
     out = json.loads(capsys.readouterr().out)
     assert out["aggregation"]["healthy"] is False
@@ -321,7 +321,7 @@ def test_symlink_task_rejected_without_following(tmp_path):
 
 def test_project_sync_rejects_non_managed_workspace(tmp_path, monkeypatch):
     ws = storage.init_workspace(tmp_path / "ws")
-    monkeypatch.setattr("sys.argv", ["verilantern", "project", "sync", "demo", "--workspace", str(ws)])
+    monkeypatch.setattr("sys.argv", ["elantio", "project", "sync", "demo", "--workspace", str(ws)])
     assert main() == 2
 
 
@@ -354,7 +354,7 @@ def test_readonly_status_creates_no_lock_and_detects_updated_at_tamper(tmp_path)
     pdir = storage.create_managed_project(repo, "ro", title="只读锁检查")
     storage.create_managed_task(repo, "ro", "t1", title="任务一")
     agg.aggregate_project(repo, "ro", write=True)
-    lock_file = repo / ".verilantern" / ".vl-managed-init.lock"
+    lock_file = repo / ".elantio" / ".vl-managed-init.lock"
     if lock_file.exists():
         lock_file.unlink()
     agg.aggregate_repository(repo, write=False)
@@ -369,7 +369,7 @@ def test_readonly_status_creates_no_lock_and_detects_updated_at_tamper(tmp_path)
 
 
 def test_unverified_runtime_pass_never_pollutes_managed_acceptance(tmp_path):
-    from verilantern.core.doc_bridge import bind_task
+    from elantio.core.doc_bridge import bind_task
 
     repo = _init_repo(tmp_path)
     (repo / "a.py").write_text("x = 1\n", encoding="utf-8")

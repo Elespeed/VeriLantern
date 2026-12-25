@@ -1,6 +1,6 @@
-# VeriLantern
+# Elantio
 
-VeriLantern 是一套 Verilator 自动化运行与 AI 辅助调试工具。每次运行都会保存实际命令参数、工具版本、源文件清单、日志和结构化的 JSON 结果。配套的调试 Skill 根据这些记录定位问题，并用相同参数复跑来验证修复。
+Elantio 是一套 Verilator 自动化运行与 AI 辅助调试工具。每次运行都会保存实际命令参数、工具版本、源文件清单、日志和结构化的 JSON 结果。配套的调试 Skill 根据这些记录定位问题，并用相同参数复跑来验证修复。
 
 ## 快速开始
 
@@ -11,37 +11,37 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install -e '.[test]'
 
-verilantern run smoke --config examples/counter/verilantern.toml
-verilantern run lint --config examples/counter/verilantern.toml
-make -f make/verilantern.mk TB=smoke VERILANTERN_CONFIG=examples/counter/verilantern.toml run-batch
+elantio run smoke --config examples/counter/elantio.toml
+elantio run lint --config examples/counter/elantio.toml
+make -f make/elantio.mk TB=smoke ELANTIO_CONFIG=examples/counter/elantio.toml run-batch
 ```
 
 计数器示例中的 `bad_expectation` 会故意触发断言失败。运行结果会指出断言内容及其在仿真日志中的行号。
 
 ```sh
-verilantern run bad_expectation --config examples/counter/verilantern.toml
+elantio run bad_expectation --config examples/counter/elantio.toml
 ```
 
 ## 接入已有工程
 
 ### 工作区与任务
 
-仓库内的 `.verilantern/managed.yaml` 和 `.verilantern/managed/` 保存 Project、Task、Prompt 和可跟踪的验收记录。外部 Workspace 使用独立的 `workspace.yaml`，运行证据和 Git 工作树保存在 Workspace 内。`.verilantern/runs/` 继续保存独立 Verilator 运行产物。
+仓库内的 `.elantio/managed.yaml` 和 `.elantio/managed/` 保存 Project、Task、Prompt 和可跟踪的验收记录。外部 Workspace 使用独立的 `workspace.yaml`，运行证据和 Git 工作树保存在 Workspace 内。`.elantio/runs/` 继续保存独立 Verilator 运行产物。
 
 ```sh
-export VERILANTERN_WORKSPACE="$(dirname "$PWD")/vl-workspace"
-vl init --repo "$PWD"
-vl init "$VERILANTERN_WORKSPACE"
-vl project create-managed product --repo "$PWD"
-vl task create product verify-counter --repo "$PWD"
-vl task edit product verify-counter --repo "$PWD" --prompt-file requirements.md
-vl project create counter --repo "$PWD" --domain digital_ic --scope examples/counter
-vl task create counter verify-counter
-vl task bind product verify-counter --repo "$PWD" --runtime-project counter --runtime-task verify-counter
-vl status
-vl doctor
-vl task sync product verify-counter --repo "$PWD"
-vl task start product verify-counter --repo "$PWD" --trusted-local
+export ELANTIO_WORKSPACE="$(dirname "$PWD")/elantio-workspace"
+elantio init --repo "$PWD"
+elantio init "$ELANTIO_WORKSPACE"
+elantio project create-managed product --repo "$PWD"
+elantio task create product verify-counter --repo "$PWD"
+elantio task edit product verify-counter --repo "$PWD" --prompt-file requirements.md
+elantio project create counter --repo "$PWD" --domain digital_ic --scope examples/counter
+elantio task create counter verify-counter
+elantio task bind product verify-counter --repo "$PWD" --runtime-project counter --runtime-task verify-counter
+elantio status
+elantio doctor
+elantio task sync product verify-counter --repo "$PWD"
+elantio task start product verify-counter --repo "$PWD" --trusted-local
 ```
 
 数字 IC 启动根据注册的验证目标规划并运行矩阵。独立审核继续通过 `task review --requirements FILE` 执行。
@@ -50,47 +50,47 @@ Python 工程使用 `--domain python`，由操作者在 Workspace 的
 例如 `{"schema_version":1,"tests":["tests/test_api.py"],"implementation":"src/api.py","timeout":180}`。
 路径必须位于已授权范围，`implementation` 可设为 `null` 以仅做验证。引擎使用 pytest 和独立 Codex 审核作为强制门禁，通过后保留候选提交。
 
-[统一激活 Skill](skills/verilantern/SKILL.md) · [工作流自动化架构与迁移](docs/workflow-automation.md) · [自举交付和验收](.verilantern/managed/projects/verilantern/projects/self-hosting/acceptance.md)
+[统一激活 Skill](skills/elantio/SKILL.md) · [工作流自动化架构与迁移](docs/workflow-automation.md) · [自举交付和验收](.verilantern/managed/projects/verilantern/projects/self-hosting/acceptance.md)
 
 ### 确定性工作流自动化命令
 
 仓库托管状态聚合、依赖调度、上下文构建、生命周期流转与预算监控已下沉至 Python 工作流引擎（详见[架构与迁移指南](docs/workflow-automation.md)）：
 
-- `vl status . [--write] [--rebuild] [--update-readme]`：递归聚合多层级 Project/Task 四维状态并按需原子刷新派生 `status.json` 与 README 自动区。
-- `vl project sync PROJECT --repo . [--rebuild] [--update-readme]`：沿父子链向上刷新当前项目及全部祖先派生索引。
-- `vl project schedule PROJECT --repo . [--authorized] [--max-parallel N]`：校验 Task/Node DAG 环与非法引用、计算 `Ready`/`Blocked`/`Running` 集合、检测上游变更导致的下游失效并按授权/预算门禁输出候选。
-- `vl task context PROJECT TASK --repo . [--format json|text] [--max-chars N]`：按需构建脱敏且带上游失效校验的 Agent 上下文包。
-- `vl task transition PROJECT TASK --repo . --to STATUS` / `vl task recover PROJECT TASK --repo .`：经确定性状态机、门禁与操作日志更新任务状态或执行中断/失败/失效节点恢复，并自动刷新祖先索引。
-- `vl project budget PROJECT --repo . [--task TASK]`：查询与供应商解耦的 Agent 用量（未知项标 `unknown`）及任务/项目级预算门禁状态。
-- `vl policy show|grant|revoke --repo .` / `vl publish branch|retry --repo .` / `vl review record|resolve|history PROJECT TASK` / `vl delivery receipt PROJECT --repo .` / `vl handoff issue|tx|deliver` / `vl inbox --agent ID --issue N --repo .`：仓库级策略隔离、安全非强制分支发布、单权威审核事件协议、确定性交付回执、人工触发 GitHub Issue 事务交接与多 Agent 定向只读收件箱（详见 [Agent Communication 协议](docs/agent-communication.md)）。
-- `vl capability list|query|check|rebuild --repo .`：面向 Agent 的紧凑能力地图（定义见 [capabilities.yaml](.verilantern/capabilities.yaml)，派生索引 `.verilantern/capabilities.json`）。
+- `elantio status . [--write] [--rebuild] [--update-readme]`：递归聚合多层级 Project/Task 四维状态并按需原子刷新派生 `status.json` 与 README 自动区。
+- `elantio project sync PROJECT --repo . [--rebuild] [--update-readme]`：沿父子链向上刷新当前项目及全部祖先派生索引。
+- `elantio project schedule PROJECT --repo . [--authorized] [--max-parallel N]`：校验 Task/Node DAG 环与非法引用、计算 `Ready`/`Blocked`/`Running` 集合、检测上游变更导致的下游失效并按授权/预算门禁输出候选。
+- `elantio task context PROJECT TASK --repo . [--format json|text] [--max-chars N]`：按需构建脱敏且带上游失效校验的 Agent 上下文包。
+- `elantio task transition PROJECT TASK --repo . --to STATUS` / `elantio task recover PROJECT TASK --repo .`：经确定性状态机、门禁与操作日志更新任务状态或执行中断/失败/失效节点恢复，并自动刷新祖先索引。
+- `elantio project budget PROJECT --repo . [--task TASK]`：查询与供应商解耦的 Agent 用量（未知项标 `unknown`）及任务/项目级预算门禁状态。
+- `elantio policy show|grant|revoke --repo .` / `elantio publish branch|retry --repo .` / `elantio review record|resolve|history PROJECT TASK` / `elantio delivery receipt PROJECT --repo .` / `elantio handoff issue|tx|deliver` / `elantio inbox --agent ID --issue N --repo .`：仓库级策略隔离、安全非强制分支发布、单权威审核事件协议、确定性交付回执、人工触发 GitHub Issue 事务交接与多 Agent 定向只读收件箱（详见 [Agent Communication 协议](docs/agent-communication.md)）。
+- `elantio capability list|query|check|rebuild --repo .`：面向 Agent 的紧凑能力地图（定义见 [capabilities.yaml](.verilantern/capabilities.yaml)，派生索引 `.elantio/capabilities.json`）。
 
-安装后可用 `vl` 或 `verilantern`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。
+安装后可用 `elantio`。工作区保存任务记录，工程源码由注册的 Git 仓库管理。先在包含至少一个提交的仓库根目录执行以下示例（Linux / WSL）。
 
 ```sh
-export VERILANTERN_WORKSPACE="$(dirname "$PWD")/vl-workspace"
-vl workspace init "$VERILANTERN_WORKSPACE"
-vl project create counter --repo "$PWD" --domain digital_ic --scope examples/counter
-echo '审核 counter 的同步复位约定，并记录验收依据。' | vl task create counter review-reset --prompt-file -
-vl task plan counter review-reset --backend fake
-vl task run counter review-reset --backend fake
-vl task status counter review-reset --json
-vl task report counter review-reset
+export ELANTIO_WORKSPACE="$(dirname "$PWD")/elantio-workspace"
+elantio workspace init "$ELANTIO_WORKSPACE"
+elantio project create counter --repo "$PWD" --domain digital_ic --scope examples/counter
+echo '审核 counter 的同步复位约定，并记录验收依据。' | elantio task create counter review-reset --prompt-file -
+elantio task plan counter review-reset --backend fake
+elantio task run counter review-reset --backend fake
+elantio task status counter review-reset --json
+elantio task report counter review-reset
 ```
 
-工作区解析优先使用命令的 `--workspace` 参数，然后使用 `VERILANTERN_WORKSPACE`，最后从当前目录向上查找。使用 `task edit` 编辑需求，也可用 `--prompt-file` 从文件或标准输入写入。修改已规划任务的 prompt 后，使用 `task plan ... --backend fake --replan` 冻结新版本。
+工作区解析优先使用命令的 `--workspace` 参数，然后使用 `ELANTIO_WORKSPACE`，最后从当前目录向上查找。使用 `task edit` 编辑需求，也可用 `--prompt-file` 从文件或标准输入写入。修改已规划任务的 prompt 后，使用 `task plan ... --backend fake --replan` 冻结新版本。
 
 `fake` 显式运行离线调度用例，检验计划、节点执行、证据及报告。其完成状态只表示模拟工作流执行完毕。真实 EDA 基线和各阶段交付记录见[开发任务清单](.verilantern/managed/projects/verilantern/projects/v1/README.md)。
 
 对于已提交的普通 SV 目标，可以在独立任务工作树运行真实 Verilator。
 
 ```sh
-vl task evaluate counter review-reset --config examples/counter/verilantern.toml --target smoke --trusted-local
+elantio task evaluate counter review-reset --config examples/counter/elantio.toml --target smoke --trusted-local
 ```
 
 `--trusted-local` 授权在本机执行已知可信的配置和 HDL。运行使用 Project 注册时的提交并在任务目录保存原始 simulator result 和证据清单。CLI 返回本次工具评价结果，任务整体验收继续保持 `unknown`。包含外部库、UVM 或复杂 filelist 的工程可使用以下旧入口。
 
-已注册的工程可用 `vl project scan counter` 发现提交中的仿真目标。对于复用现有验证环境的任务，`vl task plan counter review-reset --backend codex` 支持生成受校验的 TaskSpec 和计划，归档于任务的 `planning/`。当你明确授权在本机 Codex 处理提示和授权目标清单时，可添加 `--trusted-local`。当前 Codex 规划归档后的执行状态为 `pending`，真实仿真可用前述评价命令。
+已注册的工程可用 `elantio project scan counter` 发现提交中的仿真目标。对于复用现有验证环境的任务，`elantio task plan counter review-reset --backend codex` 支持生成受校验的 TaskSpec 和计划，归档于任务的 `planning/`。当你明确授权在本机 Codex 处理提示和授权目标清单时，可添加 `--trusted-local`。当前 Codex 规划归档后的执行状态为 `pending`，真实仿真可用前述评价命令。
 
 后续工程操作通过版本化输入执行。
 
@@ -107,7 +107,7 @@ vl task evaluate counter review-reset --config examples/counter/verilantern.toml
 
 ### Verilator 工程配置
 
-将 `verilantern.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。
+将 `elantio.toml` 放在工程根目录，或者通过 `--config` 指定配置文件。每个运行目标都有自己的名称，多个用例可以共用同一个 testbench，并传入不同的运行参数。
 
 ```toml
 version = 1
@@ -140,7 +140,7 @@ TOML 中的源文件路径以配置文件所在目录为基准，也可以包含
 CLI 会输出一行 JSON 摘要，其中包含 `result.json` 的路径。默认情况下，运行产物保存在配置文件所在目录下。
 
 ```text
-.verilantern/runs/<target>/<run-id>/
+.elantio/runs/<target>/<run-id>/
 ├── result.json
 ├── resolved.f
 ├── build.log
@@ -149,17 +149,17 @@ CLI 会输出一行 JSON 摘要，其中包含 `result.json` 的路径。默认�
 └── build/
 ```
 
-`result.json` 记录格式版本、运行状态、执行阶段、带日志行号的诊断信息，以及各阶段的命令参数和工作目录。其中的产物路径均相对于本次运行目录。生成的 `resolved.f` 是传给 Verilator 的输入清单，其中也保留工程现有清单的引用。复现时使用记录中的输入，并采用相同版本的源代码和依赖库。 [结果 JSON Schema](src/verilantern/schemas/result-v1.schema.json)
+`result.json` 记录格式版本、运行状态、执行阶段、带日志行号的诊断信息，以及各阶段的命令参数和工作目录。其中的产物路径均相对于本次运行目录。生成的 `resolved.f` 是传给 Verilator 的输入清单，其中也保留工程现有清单的引用。复现时使用记录中的输入，并采用相同版本的源代码和依赖库。 [结果 JSON Schema](src/elantio/schemas/result-v1.schema.json)
 
 将下面命令中的路径替换为 CLI 输出对应的产物路径。VCD 查询的时间范围以波形文件声明的时间尺度为准，起止时间均使用整数刻度。
 
 ```sh
-verilantern inspect path/to/result.json
-verilantern signals path/to/trace.vcd --match count
-verilantern wave path/to/trace.vcd counter_tb.count --start 0 --end 40000 --limit 12
+elantio inspect path/to/result.json
+elantio signals path/to/trace.vcd --match count
+elantio wave path/to/trace.vcd counter_tb.count --start 0 --end 40000 --limit 12
 ```
 
-退出码 `0` 表示通过，`1` 表示失败，`2` 表示命令行参数或配置无效，`3` 表示现有证据不足以判定。配套 Skill 介绍了如何利用结果文件、日志和波形查询开展 AI 辅助调试。 [VeriLantern Debug Skill](skills/verilantern-debug/SKILL.md)
+退出码 `0` 表示通过，`1` 表示失败，`2` 表示命令行参数或配置无效，`3` 表示现有证据不足以判定。配套 Skill 介绍了如何利用结果文件、日志和波形查询开展 AI 辅助调试。 [Elantio Debug Skill](skills/elantio-debug/SKILL.md)
 
 ## Python 任务交付与资源
 
@@ -177,8 +177,8 @@ verilantern wave path/to/trace.vcd counter_tb.count --start 0 --end 40000 --limi
 
 ```sh
 export UVM_HOME=/path/to/1800.2-2020.3.2
-verilantern run uvm_smoke --config examples/uvm_counter/verilantern.toml
-verilantern run uvm_scoreboard_error --config examples/uvm_counter/verilantern.toml
+elantio run uvm_smoke --config examples/uvm_counter/elantio.toml
+elantio run uvm_scoreboard_error --config examples/uvm_counter/elantio.toml
 ```
 
 UVM 结果会记录实际运行的测试类和各级别的报告计数。通过判定要求进程正常退出、实际测试类与请求一致，并且最终汇总中的 `UVM_ERROR` 和 `UVM_FATAL` 计数均为零。兼容性取决于 Verilator 和 UVM 的版本，以及工程使用的具体特性。 [Accellera UVM 下载](https://accellera.org/downloads/standards/uvm) · [Verilator UVM 支持情况](https://github.com/verilator/verilator/issues/1538)

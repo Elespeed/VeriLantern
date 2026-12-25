@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from verilantern.core.storage import create_project, create_task, init_workspace, read_doc
-from verilantern.domains.digital_ic.matrix import run_matrix
+from elantio.core.storage import create_project, create_task, init_workspace, read_doc
+from elantio.domains.digital_ic.matrix import run_matrix
 
 
 VERILATOR = os.environ.get("VERILATOR") or "verilator"
@@ -31,7 +31,7 @@ def test_sv_then_uvm_uses_the_same_tree(tmp_path):
     ]:
         stages.append({
             "id": phase, "simulator": "verilator", "required": True, "depends_on": depends,
-            "cases": [{"id": case, "target": target, "config": f"examples/{case}/verilantern.toml",
+            "cases": [{"id": case, "target": target, "config": f"examples/{case}/elantio.toml",
                        "seeds": [seed]}],
         })
     outcome = run_matrix(workspace, task, project, {"schema_version": 1, "stages": stages},

@@ -13,5 +13,9 @@ build/
 dist/
 obj_dir/
 core
-!src/verilantern/core/
+!src/elantio/core/
 core.*
+**/.elantio/runs/
+**/.elantio/local/
+**/.elantio/config.local.*
+**/.elantio/managed/**/binding.json

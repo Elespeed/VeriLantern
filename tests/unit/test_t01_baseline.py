@@ -4,8 +4,8 @@ import sys
 
 import pytest
 
-from verilantern.core import installer
-from verilantern.core.verification import export_sanitized_receipt
+from elantio.core import installer
+from elantio.core.verification import export_sanitized_receipt
 
 
 def test_sanitized_export_keeps_raw_receipt_and_trust(tmp_path):
@@ -42,17 +42,17 @@ def test_module_fallback_skips_other_cli_on_path(tmp_path, monkeypatch):
     python.parent.mkdir()
     python.touch()
     monkeypatch.setattr(sys, "executable", str(python))
-    monkeypatch.setattr(sys, "argv", [str(tmp_path / "verilantern" / "__main__.py")])
-    other_cli = tmp_path / ("vl.exe" if sys.platform == "win32" else "vl")
+    monkeypatch.setattr(sys, "argv", [str(tmp_path / "elantio" / "__main__.py")])
+    other_cli = tmp_path / ("elantio.exe" if sys.platform == "win32" else "elantio")
     other_cli.touch()
     other_cli.chmod(0o755)
     monkeypatch.setenv("PATH", str(tmp_path))
     record = installer._cli_record()
     assert record == {
-        "vl_cli_executable": None,
+        "elantio_cli_executable": None,
         "python_executable": str(python),
         "cli_entrypoint_kind": "python_module",
-        "cli_invocation": [str(python), "-m", "verilantern"],
+        "cli_invocation": [str(python), "-m", "elantio"],
     }
     result = {}
     installer._check_cli(record, result)

@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from verilantern.agents import fake
-from verilantern.core.plan import bootstrap, validate_plan
+from elantio.agents import fake
+from elantio.core.plan import bootstrap, validate_plan
 
 
 PROJECT = {"id": "counter", "domain": "digital_ic"}

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from verilantern import cli, task_cli
-from verilantern.core import lifecycle, policy, state_aggregator, storage, verification
+from elantio import cli, task_cli
+from elantio.core import lifecycle, policy, state_aggregator, storage, verification
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -122,7 +122,7 @@ def test_policy_default_verification_mode_and_validation(tmp_path):
     assert eff["defaults"]["default_verification_tier"] == "l2"
 
     # 合法候选配置可设置 balanced 或 strict，非法模式会被记录为违规
-    pol_path = repo / ".verilantern" / "policy.yaml"
+    pol_path = repo / ".elantio" / "policy.yaml"
     pol_path.parent.mkdir(parents=True, exist_ok=True)
     pol_path.write_text("schema_version: 1\ndefault_verification_mode: balanced\n", encoding="utf-8")
     eff2 = policy.resolve_effective_policy(repo)
@@ -190,14 +190,14 @@ def test_audit_modes_fast_balanced_do_not_require_dual_l3_while_strict_does(tmp_
     assert task_cli.dispatch(strict_args) == 3
 
     # VL4-07：省略 --mode 时遵循仓库 policy.yaml 的 default_verification_mode
-    pol_path = repo / ".verilantern" / "policy.yaml"
+    pol_path = repo / ".elantio" / "policy.yaml"
     pol_path.write_text("schema_version: 1\ndefault_verification_mode: strict\n", encoding="utf-8")
     omitted_args = cli._parser().parse_args(["project", "audit", "demo", "--repo", str(repo)])
     assert task_cli.dispatch(omitted_args) == 3
 
 
 def test_engineering_skill_documents_verification_modes_without_hard_caps():
-    skill_path = Path(__file__).resolve().parents[2] / "skills" / "verilantern-engineering" / "SKILL.md"
+    skill_path = Path(__file__).resolve().parents[2] / "skills" / "elantio-engineering" / "SKILL.md"
     text = skill_path.read_text(encoding="utf-8")
     for token in ("Fast", "Balanced", "Strict", "不设置全量/重型测试的最大触发次数", "不设置审核轮数硬上限"):
         assert token in text

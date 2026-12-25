@@ -7,9 +7,9 @@ import subprocess
 
 import pytest
 
-from verilantern.cli import main
-from verilantern.core import context_builder as cb
-from verilantern.core import storage
+from elantio.cli import main
+from elantio.core import context_builder as cb
+from elantio.core import storage
 
 
 def _init_repo(tmp_path):
@@ -108,7 +108,7 @@ def test_context_builder_on_demand_redaction_and_formats(tmp_path, monkeypatch, 
     assert "Remaining: 修复接口并返回 200" in compact
 
     # CLI 验证 text 与 json 双输出
-    monkeypatch.setattr("sys.argv", ["verilantern", "task", "context", "ctx", "down", "--repo", str(repo), "--format", "text"])
+    monkeypatch.setattr("sys.argv", ["elantio", "task", "context", "ctx", "down", "--repo", str(repo), "--format", "text"])
     assert main() == 0
     assert "# Context: ctx/down" in capsys.readouterr().out
 
@@ -194,7 +194,7 @@ def test_context_budget_truncation_keeps_core_constraints(tmp_path):
     assert "Forbidden Actions: " + ", ".join(full["forbidden_actions"]) in compact
     assert "Git:" not in compact
 
-    cache_path = repo / ".verilantern/local/context-cache/bud/big.json"
+    cache_path = repo / ".elantio/local/context-cache/bud/big.json"
     with pytest.raises(cb.ContextBudgetError) as exc:
         cb.build_context(repo, "bud", "big", node_id="n" * 300, role="r" * 300, max_chars=512)
     assert exc.value.required_chars > exc.value.max_chars == 512
@@ -233,7 +233,7 @@ def test_context_budget_blocks_oversized_mandatory_section(tmp_path, section):
         cb.build_context(repo, "bud", "big", max_chars=1200)
     assert exc.value.required_chars > exc.value.max_chars == 1200
     assert any(path.endswith(section) for path in exc.value.mandatory_sections)
-    assert not (repo / ".verilantern/local/context-cache/bud/big.json").exists()
+    assert not (repo / ".elantio/local/context-cache/bud/big.json").exists()
 
 
 def test_context_cli_reports_insufficient_budget(tmp_path, monkeypatch, capsys):
@@ -241,7 +241,7 @@ def test_context_cli_reports_insufficient_budget(tmp_path, monkeypatch, capsys):
     storage.create_managed_project(repo, "bud", title="预算裁剪")
     storage.create_managed_task(repo, "bud", "big", title="大文本", prompt="原始需求")
     monkeypatch.setattr("sys.argv", [
-        "verilantern", "task", "context", "bud", "big", "--repo", str(repo), "--max-chars", "512",
+        "elantio", "task", "context", "bud", "big", "--repo", str(repo), "--max-chars", "512",
     ])
     assert main() != 0
     result = capsys.readouterr()
@@ -249,7 +249,7 @@ def test_context_cli_reports_insufficient_budget(tmp_path, monkeypatch, capsys):
     assert "上下文预算不足" in result.err
     assert "512" in result.err
     assert "拒绝丢弃强制约束" in result.err
-    assert not (repo / ".verilantern/local/context-cache/bud/big.json").exists()
+    assert not (repo / ".elantio/local/context-cache/bud/big.json").exists()
 
 
 def test_context_rejects_sensitive_prompt_redacts_keys_and_transitive_invalidation(tmp_path):
@@ -327,7 +327,7 @@ def test_a2_protected_files_not_dropped_by_sensitive_filter_and_tampered_cache_r
     storage.write_doc(ws / "config/python/rp/rt.json", {
         "schema_version": 1, "tests": ["tests/test_secret_guard.py"], "implementation": "src/up_impl.py", "timeout": 30,
     })
-    from verilantern.core import doc_bridge
+    from elantio.core import doc_bridge
     doc_bridge.bind_task(repo, "p", "up", ws, "rp", "rt")
 
     b1 = cb.build_context(repo, "p", "down", workspace=ws)

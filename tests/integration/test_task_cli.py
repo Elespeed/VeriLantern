@@ -7,7 +7,7 @@ import sys
 
 def invoke(*args, env, stdin=None, code=0):
     process = subprocess.run(
-        [sys.executable, "-m", "verilantern", *map(str, args)], env=env,
+        [sys.executable, "-m", "elantio", *map(str, args)], env=env,
         input=stdin, capture_output=True, text=True, encoding="utf-8", timeout=20,
     )
     assert process.returncode == code, process.stderr or process.stdout
@@ -25,7 +25,7 @@ def test_prompt_to_mock_report(tmp_path):
     imports = [str(Path(__file__).resolve().parents[2] / "src")]
     if os.environ.get("PYTHONPATH"):
         imports.append(os.environ["PYTHONPATH"])
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "VERILANTERN_WORKSPACE": str(workspace),
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8", "ELANTIO_WORKSPACE": str(workspace),
            "PYTHONPATH": os.pathsep.join(imports)}
     invoke("workspace", "init", workspace, env=env)
     invoke("project", "create", "demo", "--repo", repo, "--domain", "digital_ic",

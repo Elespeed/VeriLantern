@@ -1,6 +1,6 @@
 import pytest
 
-from verilantern.wave import query_wave
+from elantio.wave import query_wave
 
 
 @pytest.mark.parametrize("token", ["#bogus", "#1_0", "#+2", "#-2", "#١", "#"])

@@ -4,8 +4,8 @@ import subprocess
 
 import pytest
 
-from verilantern.core.storage import create_project, create_task, init_workspace, read_doc
-from verilantern.domains.digital_ic.construction import design_task
+from elantio.core.storage import create_project, create_task, init_workspace, read_doc
+from elantio.domains.digital_ic.construction import design_task
 
 
 VERILATOR = os.environ.get("VERILATOR") or "verilator"
@@ -31,7 +31,7 @@ def test_separate_role_commits_simulate_a_new_design(tmp_path, kind, monkeypatch
             {"name": "count", "direction": "output", "width": 2},
         ],
         "requirements": [{"id": "REQ-001", "text": "高电平同步复位清零，否则每周期递增并回绕。"}],
-        "rtl": "ip/rtl/count2.sv", "tb": "ip/test/count2_tb.sv", "config": "ip/sim/verilantern.toml",
+        "rtl": "ip/rtl/count2.sv", "tb": "ip/test/count2_tb.sv", "config": "ip/sim/elantio.toml",
         "target": "smoke", "seed": 123,
     }
     source = {
@@ -138,9 +138,9 @@ endmodule""",
     assert not (repo / "ip").exists()
     assert design_task(ws, task, project, contract, verilator=VERILATOR, provider=submit) == outcome
     if kind == "counter":
-        from verilantern.agents import review
-        from verilantern.domains.digital_ic.delivery import deliver, integrate
-        from verilantern.domains.digital_ic.matrix import run_matrix
+        from elantio.agents import review
+        from elantio.domains.digital_ic.delivery import deliver, integrate
+        from elantio.domains.digital_ic.matrix import run_matrix
 
         def accepted(request, *_args, **_kwargs):
             assert len(request["tool_evidence"]) == 2

@@ -1,4 +1,4 @@
-from verilantern.core import storage
+from elantio.core import storage
 
 
 def test_managed_task_creation_is_separate_from_runtime(tmp_path):
@@ -7,7 +7,7 @@ def test_managed_task_creation_is_separate_from_runtime(tmp_path):
     (repo / ".git").mkdir()
     workspace = storage.init_workspace(tmp_path / "runtime")
     root = storage.init_managed(repo)
-    assert root == repo / ".verilantern" / "managed"
+    assert root == repo / ".elantio" / "managed"
     assert storage.resolve_workspace(workspace) == workspace
     assert not (root / "workspace.yaml").exists()
 

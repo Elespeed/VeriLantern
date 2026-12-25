@@ -9,8 +9,8 @@ import subprocess
 
 import pytest
 
-from verilantern.core import capability_registry as registry
-from verilantern.core import lifecycle, review_protocol, storage, verification
+from elantio.core import capability_registry as registry
+from elantio.core import lifecycle, review_protocol, storage, verification
 
 
 @pytest.fixture
@@ -18,7 +18,7 @@ def repo(tmp_path):
     for args in (("init", "-q"), ("config", "user.name", "Test"),
                  ("config", "user.email", "test@example.invalid")):
         subprocess.run(["git", *args], cwd=tmp_path, check=True)
-    (tmp_path / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     storage.create_managed_project(tmp_path, "root")
     storage.create_managed_project(tmp_path, "nested", parent_id="root")
     return tmp_path

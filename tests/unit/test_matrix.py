@@ -2,13 +2,13 @@ from copy import deepcopy
 
 import pytest
 
-from verilantern.domains.digital_ic.matrix import _ordered, _verdict
+from elantio.domains.digital_ic.matrix import _ordered, _verdict
 
 
 @pytest.fixture
 def matrix():
     first = {"id": "smoke", "simulator": "verilator", "required": True, "depends_on": [],
-             "cases": [{"id": "counter", "config": "verilantern.toml", "target": "smoke", "seeds": [42]}]}
+             "cases": [{"id": "counter", "config": "elantio.toml", "target": "smoke", "seeds": [42]}]}
     second = {"id": "uvm", "simulator": "modelsim", "required": True, "depends_on": ["smoke"],
               "cases": [{"id": "counter", "registration": "uvm_counter", "target": "regress", "seeds": [1, 2]}]}
     return {"schema_version": 1, "stages": [second, first]}

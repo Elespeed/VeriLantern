@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 
-from verilantern.core import git_manager, resources
-from verilantern.core.incremental import sync_runtime
-from verilantern.core.storage import (
+from elantio.core import git_manager, resources
+from elantio.core.incremental import sync_runtime
+from elantio.core.storage import (
     create_project, create_task, init_workspace, load_project, migrate_project_target, read_doc, write_doc,
 )
-from verilantern.core.task_status import runtime_task_status
-from verilantern.domains import software
-from verilantern.cli import main
+from elantio.core.task_status import runtime_task_status
+from elantio.domains import software
+from elantio.cli import main
 
 
 def _fixture(tmp_path, *, separate_target=False, legacy=False):
@@ -131,7 +131,7 @@ def test_integrated_result_survives_workspace_cleanup_and_fresh_acceptance(tmp_p
         return subprocess.check_output(["git", "-C", str(repo), *argv], text=True).strip()
 
     def task_command(action, *args, code=0):
-        monkeypatch.setattr(sys, "argv", ["verilantern", "task", action, "sample", task.name,
+        monkeypatch.setattr(sys, "argv", ["elantio", "task", action, "sample", task.name,
                                           "--workspace", str(workspace), *args])
         assert main() == code
         return capsys.readouterr().out
@@ -174,7 +174,7 @@ def test_integrated_result_survives_workspace_cleanup_and_fresh_acceptance(tmp_p
             registration, task / "software/latest.json",
             *(archive / name for name in ("result.json", "receipt.json", "inputs.json", "pytest.json", "review.json")),
         )}
-        monkeypatch.setattr(sys, "argv", ["verilantern", "project", "migrate-target", "sample",
+        monkeypatch.setattr(sys, "argv", ["elantio", "project", "migrate-target", "sample",
                                          "--workspace", str(workspace), "--target-ref", "delivery"])
         assert main() == 0
         assert json.loads(capsys.readouterr().out)["target_ref"] == "refs/heads/delivery"
@@ -280,7 +280,7 @@ def test_record_existing_requires_python_project(tmp_path, monkeypatch, capsys):
     repo, workspace, _, _ = _fixture(tmp_path)
     create_project(workspace, "chip", repo, "digital_ic", ["value.py"])
     create_task(workspace, "chip", "design")
-    monkeypatch.setattr(sys, "argv", ["verilantern", "task", "integrate", "chip", "design",
+    monkeypatch.setattr(sys, "argv", ["elantio", "task", "integrate", "chip", "design",
                                      "--workspace", str(workspace), "--record-existing"])
     assert main() == 2
     assert "--record-existing" in capsys.readouterr().err
@@ -368,8 +368,8 @@ def test_python_resume_restarts_when_pytest_environment_changes(tmp_path, monkey
 
 
 def test_fresh_revision_preserves_reclaimability_of_prior_integrated_worktrees(tmp_path, monkeypatch):
-    from verilantern.core import resources
-    from verilantern.core.task_status import runtime_task_status
+    from elantio.core import resources
+    from elantio.core.task_status import runtime_task_status
 
     _, workspace, project, task = _fixture(tmp_path, separate_target=True)
 

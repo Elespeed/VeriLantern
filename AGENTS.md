@@ -1,9 +1,10 @@
-# VeriLantern
+# Elantio
 
-用户提到 VeriLantern 启动、继续、执行、同步或查看进度时，读取
-[VeriLantern Skill](skills/verilantern/SKILL.md)，以 CLI 状态和证据为准。
+用户提到 Elantio 启动、继续、执行、同步或查看进度时，读取
+[Elantio Skill](skills/elantio/SKILL.md)，以 CLI 状态和证据为准。
 
-- 仓库内的 `.verilantern/` 保存工程记录（含共享逻辑身份注册表 `.verilantern/agents.yaml`）。运行时 Workspace 位于仓库外。
+- 仓库内的 `.elantio/` 保存工程记录（含共享逻辑身份注册表 `.elantio/agents.yaml`）。运行时 Workspace 位于仓库外。
+- 自托管仓库尚未完成 T03 时，旧版 .verilantern/ 工程记录处于只读状态。完成迁移后再更新托管状态。
 - 先保留用户原始 Prompt，再按需加载工程管理、软件、IC 或调试 Skill。
 - 注释使用中文。验收登记实际执行的命令、版本、证据、审核和未完成事项。
 - 保留工作流的权限与验收门禁。Git 集成须有显式授权。逻辑身份仅用于定向消息路由，不用于认证或提权（详见 [Agent Communication 协议](docs/agent-communication.md)）。

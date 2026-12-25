@@ -9,8 +9,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from verilantern.cli import main
-from verilantern.core import scheduler, storage
+from elantio.cli import main
+from elantio.core import scheduler, storage
 
 
 def _init_repo(tmp_path):
@@ -222,7 +222,7 @@ def test_cli_project_schedule_on_real_managed_project(tmp_path, monkeypatch, cap
     storage.create_managed_project(repo, "demo", title="CLI 调度")
     storage.create_managed_task(repo, "demo", "t1", title="T1")
     storage.create_managed_task(repo, "demo", "t2", title="T2", depends_on=["t1"])
-    monkeypatch.setattr("sys.argv", ["verilantern", "project", "schedule", "demo", "--repo", str(repo), "--authorized"])
+    monkeypatch.setattr("sys.argv", ["elantio", "project", "schedule", "demo", "--repo", str(repo), "--authorized"])
     assert main() == 0
     out = json.loads(capsys.readouterr().out)
     assert out["valid"] is True
@@ -232,7 +232,7 @@ def test_cli_project_schedule_on_real_managed_project(tmp_path, monkeypatch, cap
 
 
 def test_node_level_acceptance_integration_requirements_and_real_budget_gate(tmp_path):
-    from verilantern.agents import budget
+    from elantio.agents import budget
 
     plan = {
         "nodes": [
@@ -456,7 +456,7 @@ def test_claim_captures_transitive_upstreams(tmp_path):
 
 
 def test_lease_renewal_respects_live_budget_and_authorization(lease_repo):
-    from verilantern.agents import budget
+    from elantio.agents import budget
 
     args = (lease_repo, "lease", "task")
     first = scheduler.claim_task(*args, owner_id="agent", authorized=True, now=100)["claim"]

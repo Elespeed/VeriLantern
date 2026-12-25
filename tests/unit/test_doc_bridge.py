@@ -2,7 +2,7 @@ import subprocess
 
 import pytest
 
-from verilantern.core import doc_bridge, storage
+from elantio.core import doc_bridge, storage
 
 
 def _git(repo, *args):

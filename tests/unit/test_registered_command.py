@@ -3,8 +3,8 @@ import sys
 
 import pytest
 
-from verilantern.core.storage import init_workspace, write_doc
-from verilantern.domains.digital_ic.registered_command import run_registered
+from elantio.core.storage import init_workspace, write_doc
+from elantio.domains.digital_ic.registered_command import run_registered
 
 
 def _step(code, *argv):

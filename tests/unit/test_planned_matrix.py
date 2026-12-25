@@ -3,8 +3,8 @@ import json
 
 import pytest
 
-from verilantern.core.storage import read_doc, write_doc
-from verilantern.domains.digital_ic.planned_matrix import matrix_from_planning
+from elantio.core.storage import read_doc, write_doc
+from elantio.domains.digital_ic.planned_matrix import matrix_from_planning
 
 
 def _fixture(task):
@@ -28,7 +28,7 @@ def _fixture(task):
         "id": "env", "kind": "verification_environment", "method": "sv_tb",
         "supported_simulators": ["verilator"], "targets": [{
             "id": "target-one", "target": "smoke", "mode": "simulation",
-            "config": "rtl/verilantern.toml",
+            "config": "rtl/elantio.toml",
         }],
     }]}
     for name, value in (("task.yaml", approved), ("plan.yaml", plan), ("inventory.yaml", inventory)):
@@ -51,11 +51,11 @@ def test_maps_approved_stage_and_uses_stable_seed_default(tmp_path):
     assert matrix == {"schema_version": 1, "stages": [{
         "id": "evaluation", "simulator": "verilator", "required": True,
         "depends_on": [], "cases": [{"id": "target-one", "target": "smoke",
-                                     "config": "rtl/verilantern.toml", "seeds": [1]}],
+                                     "config": "rtl/elantio.toml", "seeds": [1]}],
     }, {
         "id": "regression", "simulator": "verilator", "required": True,
         "depends_on": ["evaluation"], "cases": [{"id": "target-one", "target": "smoke",
-                                                "config": "rtl/verilantern.toml", "seeds": [1]}],
+                                                "config": "rtl/elantio.toml", "seeds": [1]}],
     }]}
     assert digest == hashlib.sha256(b"verify counter\n").hexdigest()
 
@@ -95,7 +95,7 @@ def test_maps_first_stage_to_evaluation_and_regression_depends_on_leaves(tmp_pat
     inventory = read_doc(inventory_path)
     inventory["resources"][0]["targets"].append({
         "id": "target-two", "target": "regress", "mode": "simulation",
-        "config": "rtl/verilantern.toml", "seed": 13,
+        "config": "rtl/elantio.toml", "seed": 13,
     })
     write_doc(inventory_path, inventory)
     latest_path = task / "planning" / "latest.json"

@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from verilantern.core.storage import create_project, create_task, init_workspace, read_doc
-from verilantern.domains.digital_ic.debug_loop import repair
+from elantio.core.storage import create_project, create_task, init_workspace, read_doc
+from elantio.domains.digital_ic.debug_loop import repair
 
 
 VERILATOR = os.environ.get("VERILATOR") or "verilator"
@@ -36,7 +36,7 @@ def test_debug_reproduce_repair_and_regression(tmp_path, fixed):
             return {"hypothesis": "Count increments by two each cycle", "evidence": context["failure"]["run"]}
         return {"source": known_good if fixed else context["rtl_source"]}
 
-    result = repair(workspace, task, project, config="counter/verilantern.toml", target="smoke",
+    result = repair(workspace, task, project, config="counter/elantio.toml", target="smoke",
                     rtl="counter/rtl/counter.sv", seed=42, regressions=[("lint", 42), ("smoke", 43)],
                     trusted_local=True, verilator=VERILATOR, max_attempts=1, proposer=propose)
     assert result["status"] == ("repaired" if fixed else "failed"), result

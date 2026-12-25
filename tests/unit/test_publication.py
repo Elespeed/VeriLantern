@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from verilantern.core import policy, publication, storage
+from elantio.core import policy, publication, storage
 
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="需要 Git")
@@ -43,7 +43,7 @@ def repos(tmp_path):
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "config", "user.name", "测试")
     _git(repo, "config", "user.email", "test@example.invalid")
-    _commit(repo, ".gitignore", ".verilantern/local/\n")
+    _commit(repo, ".gitignore", ".elantio/local/\n")
     _git(repo, "remote", "add", "origin", str(remote))
     _git(repo, "switch", "-qc", "candidate")
     _commit(repo, "candidate.txt", "candidate\n")
@@ -89,7 +89,7 @@ def test_persists_evidence_and_verifies_idempotently(repos):
     storage.init_managed(repo)
     project = storage.create_managed_project(repo, "delivery")
     storage.create_managed_task(repo, "delivery", "check", title="验证发布")
-    _git(repo, "add", "--", ".verilantern")
+    _git(repo, "add", "--", ".elantio")
     _git(repo, "commit", "-qm", "登记工程")
     head = _git(repo, "rev-parse", "HEAD")
     result = publication.publish_candidate_branch(
@@ -162,7 +162,7 @@ def test_retry_rejects_redirect_after_network_failure(repos, tmp_path):
     missing = tmp_path / "missing.git"
     _git(repo, "remote", "set-url", "origin", str(missing))
     assert publication.publish_candidate_branch(repo, authorized=True, remote="origin")["retryable"]
-    journal = storage.read_doc(repo / ".verilantern/local/publications/_repo.json")
+    journal = storage.read_doc(repo / ".elantio/local/publications/_repo.json")
     assert journal["remote_url"].replace("\\", "/") == missing.as_posix()
     _git(repo, "remote", "set-url", "origin", str(remote))
     assert publication.retry_publication(repo, authorized=True)["reason"] == "remote_destination_mismatch"
@@ -175,7 +175,7 @@ def test_candidate_default_remote_cannot_redirect_destination(repos, tmp_path):
     other.mkdir()
     _git(other, "init", "--bare", "-q")
     _git(repo, "remote", "add", "alternate", str(other))
-    _commit(repo, ".verilantern/policy.yaml", "schema_version: 1\ndefault_remote: alternate\n")
+    _commit(repo, ".elantio/policy.yaml", "schema_version: 1\ndefault_remote: alternate\n")
     policy.grant_trusted_policy(
         repo, grants={"branch_publication": True}, actor="test", trusted_remote_urls={"alternate": str(other)},
     )
@@ -279,7 +279,7 @@ def test_new_remote_branch_only_excludes_advertised_ancestry(repos):
 
 def test_engine_local_state_blocks_even_after_removal(repos):
     repo, remote = repos
-    path = ".verilantern/local/state.json"
+    path = ".elantio/local/state.json"
     _commit(repo, path, "{}", force=True)
     _git(repo, "rm", path)
     _git(repo, "commit", "-qm", "移除本地状态")
@@ -294,7 +294,7 @@ def test_dry_run_and_cleanliness(repos):
     result = publication.publish_candidate_branch(repo, authorized=True, dry_run=True)
     assert result["status"] == "dry_run"
     assert result["changed_files_count"] == 3
-    assert not (repo / ".verilantern/local/publications").exists()
+    assert not (repo / ".elantio/local/publications").exists()
     assert not _remote_head(remote)
     (repo / "candidate.txt").write_text("dirty\n", encoding="utf-8")
     assert publication.publish_candidate_branch(repo, authorized=True)["reason"] == "dirty_worktree"
@@ -302,7 +302,7 @@ def test_dry_run_and_cleanliness(repos):
 
 def test_publish_scope_limit(repos):
     repo, remote = repos
-    _commit(repo, ".verilantern/policy.yaml", "schema_version: 1\nmax_publish_files: 1\n")
+    _commit(repo, ".elantio/policy.yaml", "schema_version: 1\nmax_publish_files: 1\n")
     result = publication.scan_publication_range(repo)
     assert result["reason"] == "publish_scope_limit_exceeded"
     assert result["changed_files_count"] == 3

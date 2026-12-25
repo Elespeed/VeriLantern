@@ -1,7 +1,7 @@
 import sys
 from time import monotonic
 
-from verilantern.runner import _execute
+from elantio.runner import _execute
 
 
 def test_cancel_active_managed_process(tmp_path):

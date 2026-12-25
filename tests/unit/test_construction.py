@@ -1,8 +1,8 @@
 import pytest
 
-from verilantern.config import load_target
-from verilantern.domains.digital_ic import construction
-from verilantern.domains.digital_ic.contract import freeze_contract
+from elantio.config import load_target
+from elantio.domains.digital_ic import construction
+from elantio.domains.digital_ic.contract import freeze_contract
 
 
 @pytest.fixture
@@ -16,7 +16,7 @@ def contract():
             {"name": "count", "direction": "output", "width": 8},
         ],
         "requirements": [{"id": "REQ-001", "text": "Synchronous active-low reset clears the count."}],
-        "rtl": "ip/rtl/counter.sv", "tb": "ip/tb/counter_tb.sv", "config": "ip/sim/verilantern.toml",
+        "rtl": "ip/rtl/counter.sv", "tb": "ip/tb/counter_tb.sv", "config": "ip/sim/elantio.toml",
         "target": "smoke", "seed": 42,
     }
 

@@ -8,8 +8,8 @@ import subprocess
 
 import pytest
 
-from verilantern.agents import budget
-from verilantern.core import delivery_receipt, handoff, lifecycle, publication, review_protocol, storage, verification
+from elantio.agents import budget
+from elantio.core import delivery_receipt, handoff, lifecycle, publication, review_protocol, storage, verification
 
 
 def _git(repo, *args):
@@ -43,7 +43,7 @@ def repo_tasks(tmp_path, monkeypatch):
     _set_state(task, status="pending_acceptance", nodes={"check": "completed"})
     _set_state(historical, status="pending_acceptance")
     (repo / ".gitignore").write_text(
-        ".verilantern/local/\n**/.vl-*.lock\n**/delivery-receipt.json\n**/delivery-receipt.md\n",
+        ".elantio/local/\n**/.vl-*.lock\n**/delivery-receipt.json\n**/delivery-receipt.md\n",
         encoding="utf-8",
     )
     (repo / "tests").mkdir()
@@ -122,7 +122,7 @@ def test_collects_verified_runs_reviews_and_publication(repo_tasks, tmp_path):
     assert result["uvm_home_configured"] is False and result["uvm_skipped_warning"] is True
     assert result["trust_level"] == "local_ledger_verified"
     assert result["trusted_as_engine_executed"] is True
-    (repo / f".verilantern/local/verification-runs/{result['run_id']}.json").unlink()
+    (repo / f".elantio/local/verification-runs/{result['run_id']}.json").unlink()
     portable = _build(repo)
     assert portable["delivery_status"] == "incomplete"
     result, = portable["objective_facts"]["tasks"][0]["verification_runs"]
@@ -141,7 +141,7 @@ def test_tracked_publication_claim_cannot_verify_itself(repo_tasks):
     evidence = task_dir / "evidence/publication.json"
     evidence.parent.mkdir(parents=True, exist_ok=True)
     storage.write_doc(evidence, claim)
-    journal = repo / ".verilantern/local/publications/delivery.json"
+    journal = repo / ".elantio/local/publications/delivery.json"
     journal.parent.mkdir(parents=True, exist_ok=True)
     storage.write_doc(journal, {**claim, "attempts": [claim]})
     _git(repo, "add", "-f", "--", str(evidence), str(journal))

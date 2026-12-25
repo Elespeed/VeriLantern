@@ -2,8 +2,8 @@ import subprocess
 
 import pytest
 
-from verilantern.core import git_manager as git
-from verilantern.core.storage import create_project, init_workspace, repo_lock
+from elantio.core import git_manager as git
+from elantio.core.storage import create_project, init_workspace, repo_lock
 
 
 def command(repo, *argv):

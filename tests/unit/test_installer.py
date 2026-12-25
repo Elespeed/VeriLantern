@@ -9,7 +9,7 @@ import sys
 import pytest
 import yaml
 
-from verilantern.core import installer, policy, storage
+from elantio.core import installer, policy, storage
 
 
 def git(repo, *args):
@@ -45,9 +45,9 @@ def setup(tmp_path, monkeypatch):
         path.write_text("# Test skill\n", encoding="utf-8")
     git(source, "add", ".")
     git(source, "commit", "-qm", "source")
-    git(source, "remote", "add", "origin", f"{installer.OFFICIAL_REPOSITORY}.git")
+    git(source, "remote", "add", "origin", f"{installer.OFFICIAL_ORIGIN}.git")
     # 单元测试仅替换模块位置，源码完整性及 Git 检查仍走真实路径。
-    monkeypatch.setattr(installer.verilantern, "__file__", str(source / "src/verilantern/__init__.py"))
+    monkeypatch.setattr(installer.elantio, "__file__", str(source / "src/elantio/__init__.py"))
     repo = init_repo(tmp_path / "Example Software")
     workspace = tmp_path / "outer folder" / "runtime workspace"
 
@@ -91,8 +91,8 @@ def test_fresh_install_and_dry_run(setup, committed):
     success(result)
     project = result["root_project"]
     for relative in (
-        installer.SHARED, installer.LOCAL, installer.MANAGED, ".verilantern/policy.yaml",
-        f".verilantern/managed/projects/{project}/project.yaml", "AGENTS.md", ".gitignore",
+        installer.SHARED, installer.LOCAL, installer.MANAGED, ".elantio/policy.yaml",
+        f".elantio/managed/projects/{project}/project.yaml", "AGENTS.md", ".gitignore",
     ):
         assert (repo / relative).is_file(), relative
     assert storage.managed_manifest(repo)["projects"][project] == f"projects/{project}/project.yaml"
@@ -148,7 +148,7 @@ def test_adopt_existing_electrix_project_and_task(setup):
     storage.write_doc(task / "state.json", state)
     (task / "evidence").mkdir(exist_ok=True)
     (task / "evidence" / "hardware.txt").write_bytes(b"existing evidence\r\n")
-    (repo / ".verilantern/policy.yaml").write_bytes(b"schema_version: 1\r\n")
+    (repo / ".elantio/policy.yaml").write_bytes(b"schema_version: 1\r\n")
     pin_source(repo, source)
     storage.create_managed_project(repo, "gpu", parent_id="electrix-3d")
     (repo / ".gitignore").write_bytes(b"sim/\r\n")
@@ -192,7 +192,7 @@ def test_blocked_install_leaves_target_untouched(setup, condition, code):
     if condition in {"manifest-pin", "agents-pin", "corrupt-managed"}:
         storage.init_managed(repo)
     if condition == "manifest-pin":
-        source_doc = installer.inspect_vl_source(source)
+        source_doc = installer.inspect_source(source)
         source_doc["commit"] = "0" * 40
         shared = installer._shared(source_doc, "general", "example-software", False)
         storage.write_doc(repo / installer.SHARED, shared)
@@ -230,7 +230,7 @@ def test_reject_non_root_and_internal_workspace(setup):
     for target in (non_git, nested):
         conflict(run(target), 2, "not_git_root")
     conflict(run(workspace=nested / "workspace"), 2, "unsafe_path")
-    assert not (repo / ".verilantern").exists()
+    assert not (repo / ".elantio").exists()
     assert not list(nested.iterdir())
     assert not workspace.parent.exists()
 
@@ -245,9 +245,9 @@ def test_reject_links(setup, location):
     if location == "repo":
         link, target = repo.parent / "repo alias", repo
     elif location == "managed-dir":
-        link, target = repo / ".verilantern", outside
+        link, target = repo / ".elantio", outside
     else:
-        (repo / ".verilantern").mkdir()
+        (repo / ".elantio").mkdir()
         link, target = repo / installer.MANAGED, sentinel
     junction = os.name == "nt" and target.is_dir()
     if junction:
@@ -310,7 +310,8 @@ def test_official_remote_and_release_status(setup, url):
     git(source, "tag", "local-tag")
     candidate = run(dry_run=True)
     success(candidate)
-    assert candidate["source"]["repository"] == installer.OFFICIAL_REPOSITORY
+    assert candidate["source"]["repository"] == installer.LEGACY_OFFICIAL_REPOSITORIES[0]
+    assert candidate["source"]["origin_kind"] == "pre_rename_legacy"
     assert candidate["source"]["release_status"] == "candidate"
     git(source, "update-ref", "refs/remotes/origin/main", "HEAD")
     official = run(dry_run=True)
@@ -380,7 +381,7 @@ def test_corrupt_authoritative_records(setup, relative, code):
     repo, _, workspace, run = setup
     success(run())
     storage.create_managed_task(repo, "example-software", "broken", title="Broken")
-    (repo / ".verilantern" / relative).write_bytes(b"invalid: [")
+    (repo / ".elantio" / relative).write_bytes(b"invalid: [")
     before = snapshot(repo), snapshot(workspace)
     conflict(run(adopt=True), 3, code)
     conflict(run(check=True), 1, code)
@@ -403,7 +404,7 @@ def test_unowned_populated_workspace(setup, relative, invalid_binding):
     assert snapshot(workspace) == before
 
 
-@pytest.mark.parametrize("relative", [installer.LOCAL, ".verilantern/local/other.json"])
+@pytest.mark.parametrize("relative", [installer.LOCAL, ".elantio/local/other.json"])
 def test_index_blocks_tracked_local_metadata(setup, relative):
     repo, _, _, run = setup
     local = repo / relative
@@ -417,7 +418,7 @@ def test_index_blocks_tracked_local_metadata(setup, relative):
 def test_check_detects_tracked_run_probe(setup):
     repo, _, _, run = setup
     success(run())
-    relative = ".verilantern/runs/.vl-check"
+    relative = ".elantio/runs/.vl-check"
     probe = repo / relative
     probe.parent.mkdir()
     probe.write_bytes(b"")
@@ -446,7 +447,7 @@ def test_os_releases_bootstrap_lock_after_process_exit(setup):
     repo, _, _, run = setup
     lock = repo / ".git/verilantern-bootstrap.lock"
     child = ("import os, sys; from pathlib import Path; "
-             "from verilantern.core.storage import file_lock_retry; "
+             "from elantio.core.storage import file_lock_retry; "
              "guard = file_lock_retry(Path(sys.argv[1])); guard.__enter__(); os._exit(0)")
     subprocess.run([sys.executable, "-c", child, str(lock)], check=True, timeout=15)
     assert lock.is_file()
@@ -455,9 +456,9 @@ def test_os_releases_bootstrap_lock_after_process_exit(setup):
 
 
 @pytest.mark.parametrize(("profile", "skills", "domains"), [
-    ("general", ["verilantern-engineering"], []),
-    ("software", ["verilantern-engineering", "verilantern-software"], ["python"]),
-    ("digital_ic", ["verilantern-engineering", "verilantern-ic", "verilantern-debug"], ["digital_ic"]),
+    ("general", ["elantio-engineering"], []),
+    ("software", ["elantio-engineering", "elantio-software"], ["python"]),
+    ("digital_ic", ["elantio-engineering", "elantio-ic", "elantio-debug"], ["digital_ic"]),
 ])
 def test_profile_manifest(setup, monkeypatch, profile, skills, domains):
     repo, _, _, run = setup
@@ -466,7 +467,7 @@ def test_profile_manifest(setup, monkeypatch, profile, skills, domains):
     monkeypatch.setenv("PATH", str(Path(git_path).parent))
     success(run(profile=profile))
     doc = yaml.safe_load((repo / installer.SHARED).read_bytes())
-    assert doc["skills"] == {"entry": "skills/verilantern/SKILL.md",
+    assert doc["skills"] == {"entry": "skills/elantio/SKILL.md",
                              "domain_skills": [f"skills/{name}/SKILL.md" for name in skills]}
     assert doc["runtime_support"]["declared_domains"] == domains
     note = doc["runtime_support"]["note"].lower()
@@ -502,14 +503,14 @@ def test_check_detects_unhealthy_install(setup, damage, code):
     elif damage in {"escalation", "invalid-policy"}:
         body = (b"grants:\n  execution: true\n" if damage == "escalation" else
                 b"default_verification_tier: invalid\n")
-        (repo / ".verilantern/policy.yaml").write_bytes(b"schema_version: 1\n" + body)
+        (repo / ".elantio/policy.yaml").write_bytes(b"schema_version: 1\n" + body)
     else:
         ignore = repo / ".gitignore"
         contents = ignore.read_bytes()
         if damage == "ignore":
-            ignore.write_bytes(contents.replace(b".verilantern/local/\n", b""))
+            ignore.write_bytes(contents.replace(b".elantio/local/\n", b""))
         else:
-            ignore.write_bytes(contents + b"!/.verilantern/local/\n")
+            ignore.write_bytes(contents + b"!/.elantio/local/\n")
     before = snapshot(repo), snapshot(workspace)
     result = run(check=True)
     conflict(result, 1, code)
@@ -554,7 +555,7 @@ def test_install_blocks_and_rolls_back_when_gitignore_negates_local(setup):
     ignore.write_bytes(b"# existing\n" + installer.MARKERS[".gitignore"][0].encode() + b"\n"
                        + b"\n".join(item.encode() for item in installer.IGNORES) + b"\n"
                        + installer.MARKERS[".gitignore"][1].encode() + b"\n"
-                       + b"!/.verilantern/local/\n!/.verilantern/local/install.json\n")
+                       + b"!/.elantio/local/\n!/.elantio/local/install.json\n")
     before = snapshot(repo), snapshot(workspace)
     conflict(run(), 1, "gitignore_coverage_missing")
     assert (snapshot(repo), snapshot(workspace)) == before
@@ -568,11 +569,11 @@ def test_check_validates_recorded_entrypoint(setup, damage, monkeypatch):
     path = repo / installer.LOCAL
     record = json.loads(path.read_bytes())
     python = Path(record["python_executable"])
-    assert record["vl_cli_executable"] != str(python)
+    assert record["elantio_cli_executable"] != str(python)
     checked = run(check=True)["cli_entrypoint"]
     assert checked["verified"] is True
     assert checked["cli_invocation"] == record["cli_invocation"]
-    console = "verilantern.exe" if os.name == "nt" else "verilantern"
+    console = "elantio.exe" if os.name == "nt" else "elantio"
     executable, expected = {
         "interpreter": (python, "invalid_console_script_name"),
         "missing": (python.parent / console, "console_script_missing_or_not_executable"),
@@ -584,10 +585,10 @@ def test_check_validates_recorded_entrypoint(setup, damage, monkeypatch):
         monkeypatch.setattr(type(executable), "is_file",
                             lambda path: path != executable and is_file(path))
     if damage == "argv":
-        if not record["vl_cli_executable"]:
+        if not record["elantio_cli_executable"]:
             pytest.skip("当前环境没有 console script")
-        executable = Path(record["vl_cli_executable"])
-    record.update(vl_cli_executable=str(executable), cli_entrypoint_kind="console_script",
+        executable = Path(record["elantio_cli_executable"])
+    record.update(elantio_cli_executable=str(executable), cli_entrypoint_kind="console_script",
                   cli_invocation=[str(executable)] if damage != "argv" else [str(python)])
     path.write_text(json.dumps(record), encoding="utf-8")
     result = run(check=True)

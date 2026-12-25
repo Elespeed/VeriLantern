@@ -1,4 +1,4 @@
-from verilantern.wave import list_signals, query_wave
+from elantio.wave import list_signals, query_wave
 
 
 def test_window_and_truncation(tmp_path):

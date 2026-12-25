@@ -9,15 +9,15 @@ import urllib.request
 
 import pytest
 
-from verilantern.cli import main
-from verilantern.core import handoff, lifecycle, storage, verification
+from elantio.cli import main
+from elantio.core import handoff, lifecycle, storage, verification
 
 
 def _init_repo(tmp_path, branch="feat/demo"):
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "README.md").write_text("# Demo\n", encoding="utf-8")
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     for argv in (
         ["init", "-q", "-b", branch],
         ["config", "user.name", "Test"],
@@ -151,7 +151,7 @@ def test_handoff_recovers_latest_trusted_cr_skips_valid_done_and_tracks_ack(tmp_
     # 1. CLI 文本输出恢复（包含离线模拟标签、要求正文与权限边界提示）
     monkeypatch.setattr(
         "sys.argv",
-        ["verilantern", "handoff", "issue", "1", "--repo", str(repo), "--issue-json", str(snap), "--format", "text"],
+        ["elantio", "handoff", "issue", "1", "--repo", str(repo), "--issue-json", str(snap), "--format", "text"],
     )
     assert main() == 0
     out_text = capsys.readouterr().out
@@ -182,7 +182,7 @@ def test_handoff_recovers_latest_trusted_cr_skips_valid_done_and_tracks_ack(tmp_
     assert rep_dup["handoff_marker"]["last_processed"] == first_processed
 
     # 3. 交接标记文件损坏时显式阻塞（绝不静默退回空集合）
-    state_file = repo / ".verilantern/local/handoff" / rep_ack["handoff_marker"]["state_file"]
+    state_file = repo / ".elantio/local/handoff" / rep_ack["handoff_marker"]["state_file"]
     state_file.write_text("{CORRUPTED", encoding="utf-8")
     rep_corrupt = handoff.recover_from_issue(repo, 1, issue_json=snap)
     assert rep_corrupt["status"] == "blocked"

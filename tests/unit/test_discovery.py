@@ -1,8 +1,8 @@
 from pathlib import Path
 import subprocess
 
-from verilantern.core.storage import create_project, init_workspace
-from verilantern.domains.digital_ic import discovery
+from elantio.core.storage import create_project, init_workspace
+from elantio.domains.digital_ic import discovery
 
 
 def _git(repo, *args):
@@ -14,7 +14,7 @@ def test_discovery_reads_authorized_committed_configuration(tmp_path, monkeypatc
     repo.mkdir()
     for folder in ("allowed", "outside"):
         (repo / folder).mkdir()
-    allowed = repo / "allowed/verilantern.toml"
+    allowed = repo / "allowed/elantio.toml"
     allowed.write_text(
         '''
 version = 1
@@ -36,7 +36,7 @@ mode = "test"
 '''.strip(),
         encoding="utf-8",
     )
-    (repo / "outside/verilantern.toml").write_text(allowed.read_text(), encoding="utf-8")
+    (repo / "outside/elantio.toml").write_text(allowed.read_text(), encoding="utf-8")
     _git(repo, "init", "-q")
     _git(repo, "add", "--all")
     _git(repo, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "base")
@@ -44,7 +44,7 @@ mode = "test"
     project = create_project(workspace, "ic", repo, "digital_ic", ["allowed"])
     allowed.write_text("dirty TOML", encoding="utf-8")
     (repo / "allowed/scratch").mkdir()
-    (repo / "allowed/scratch/verilantern.toml").write_text("untracked", encoding="utf-8")
+    (repo / "allowed/scratch/elantio.toml").write_text("untracked", encoding="utf-8")
     monkeypatch.setattr(discovery, "_capabilities", lambda: {"verilator": {"status": "unavailable"}})
     result = discovery.discover(project)
     assert result["observed_commit"] == project["repository"]["base_commit"]
@@ -58,7 +58,7 @@ mode = "test"
     assert grouped["lint"]["kind"] == "lint_environment"
     all_targets = [entry for environment in result["resources"] for entry in environment["targets"]]
     assert len({entry["id"] for entry in all_targets}) == 4
-    assert {entry["config"] for entry in all_targets} == {"allowed/verilantern.toml"}
+    assert {entry["config"] for entry in all_targets} == {"allowed/elantio.toml"}
     assert {entry["status"] for entry in result["resources"]} == {"discovered"}
 
 

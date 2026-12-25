@@ -9,7 +9,7 @@ import urllib.error
 
 import pytest
 
-from verilantern.core import handoff, policy, publication, storage
+from elantio.core import handoff, policy, publication, storage
 
 
 GITHUB_REPO = "owner/example"
@@ -28,7 +28,7 @@ def repo(tmp_path):
     _git(path, "config", "user.name", "Test")
     _git(path, "config", "user.email", "test@example.invalid")
     _git(path, "remote", "add", "origin", f"https://github.com/{GITHUB_REPO}.git")
-    (path / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (path / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     storage.create_managed_project(path, "demo", title="演示")
     storage.create_managed_task(path, "demo", "task1", title="任务")
     _git(path, "add", ".")
@@ -158,7 +158,7 @@ def test_expired_lease_failed_retry_and_corruption(repo, tmp_path):
     assert failed["handoff_marker"]["recoverable"]
     assert transition("in_progress", "retry")["attempt_count"] == 3
     assert transition("claimed", "forced", force_recover=True)["owner_id"] == "forced"
-    state_file = repo / ".verilantern/local/handoff" / report["handoff_marker"]["state_file"]
+    state_file = repo / ".elantio/local/handoff" / report["handoff_marker"]["state_file"]
     state_file.write_text('{"schema_version": 1}', encoding="utf-8")
     with pytest.raises(ValueError, match="已损坏"):
         handoff.get_handoff_transactions(repo, 1, simulated=True)
@@ -280,7 +280,7 @@ def test_real_branch_push_and_independent_issue_retry(repo, tmp_path, monkeypatc
     assert result["push_succeeded"] and not result["issue_published"] and result["retryable_issue_publish"]
     assert _git(bare, "rev-parse", "refs/heads/feat/demo") == _git(repo, "rev-parse", "HEAD")
     key = result["issue_publication"]["idempotency_key"]
-    outbox = next((repo / ".verilantern/local/handoff/outbox").glob("*.json"))
+    outbox = next((repo / ".elantio/local/handoff/outbox").glob("*.json"))
     saved = storage.read_doc(outbox)["entries"][key]
     assert saved["status"] == "publish_failed"
     assert saved["attempt_count"] == 1

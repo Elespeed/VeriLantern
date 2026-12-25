@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from verilantern.core import policy, storage
+from elantio.core import policy, storage
 
 
 def _git(repo, *args):
@@ -20,7 +20,7 @@ def _git(repo, *args):
 @pytest.fixture
 def repo(tmp_path):
     _git(tmp_path, "init", "--quiet")
-    (tmp_path / ".gitignore").write_text(".verilantern/local/\n", encoding="utf-8")
+    (tmp_path / ".gitignore").write_text(".elantio/local/\n", encoding="utf-8")
     return tmp_path
 
 
@@ -49,7 +49,7 @@ def test_default_policy(repo):
     }
     assert len(resolved["repo_fingerprint"]) == 64
     assert not resolved["violations"]
-    assert not (repo / ".verilantern").exists()
+    assert not (repo / ".elantio").exists()
     assert policy.is_branch_protected(repo, "refs/heads/main")
     assert not policy.is_branch_protected(repo, "feature/main")
 

@@ -1,8 +1,8 @@
 import subprocess
 import sys
 
-from verilantern.core.engine import run_task
-from verilantern.core.storage import create_project, create_task, init_workspace
+from elantio.core.engine import run_task
+from elantio.core.storage import create_project, create_task, init_workspace
 
 
 def test_python_project_reuses_workflow_core(tmp_path):

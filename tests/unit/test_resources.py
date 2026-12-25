@@ -2,12 +2,12 @@ import os
 
 import pytest
 
-from verilantern.cli import _parser
-from verilantern.core import git_manager as git, resources
-from verilantern.core.storage import create_project, create_task, init_workspace, read_doc, repo_lock, task_lock, write_doc
-from verilantern.core.task_status import runtime_task_status
-from verilantern.domains import software
-from verilantern.task_cli import dispatch
+from elantio.cli import _parser
+from elantio.core import git_manager as git, resources
+from elantio.core.storage import create_project, create_task, init_workspace, read_doc, repo_lock, task_lock, write_doc
+from elantio.core.task_status import runtime_task_status
+from elantio.domains import software
+from elantio.task_cli import dispatch
 
 
 @pytest.fixture
@@ -287,7 +287,7 @@ def test_symbolic_archive_ref_and_duplicate_worktree_block_reclamation(failure):
 
 def test_temporary_vl_branch_rejected_as_delivery_target_and_protected_in_preview(failure, capsys):
     import json
-    from verilantern.core.storage import migrate_project_target
+    from elantio.core.storage import migrate_project_target
 
     workspace, project, task, repo, _, _ = failure
     with pytest.raises(ValueError, match="非临时本地分支"):

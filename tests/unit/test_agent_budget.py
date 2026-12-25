@@ -6,9 +6,9 @@ import json
 import subprocess
 from pathlib import Path
 
-from verilantern.agents import budget, router
-from verilantern.cli import main
-from verilantern.core import scheduler, storage
+from elantio.agents import budget, router
+from elantio.cli import main
+from elantio.core import scheduler, storage
 
 
 def _init_repo(tmp_path):
@@ -109,7 +109,7 @@ def test_task_and_project_budget_exhaustion_safe_stop_and_resume(tmp_path, monke
     assert claim["claimed"] is False
 
     # CLI project budget 在超限时返回退出码 3
-    monkeypatch.setattr("sys.argv", ["verilantern", "project", "budget", "lim", "--repo", str(repo), "--task", "t1"])
+    monkeypatch.setattr("sys.argv", ["elantio", "project", "budget", "lim", "--repo", str(repo), "--task", "t1"])
     assert main() == 3
     assert json.loads(capsys.readouterr().out)["allowed"] is False
 

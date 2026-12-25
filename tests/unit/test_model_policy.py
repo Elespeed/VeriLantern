@@ -3,8 +3,8 @@ import subprocess
 
 import pytest
 
-from verilantern.agents import budget, router
-from verilantern.core import context_builder, handoff, storage
+from elantio.agents import budget, router
+from elantio.core import context_builder, handoff, storage
 
 
 def test_policy_documentation():
@@ -20,7 +20,7 @@ def test_policy_documentation():
         "请求模型、实际模型", "任务范围", "`unknown`", "不声称框架能拦截宿主内部行为",
     ):
         assert rule in policy
-    skill = (root / "skills/verilantern/SKILL.md").read_text(encoding="utf-8")
+    skill = (root / "skills/elantio/SKILL.md").read_text(encoding="utf-8")
     assert "[AGENTS.md](../../AGENTS.md)" in skill
     assert "无法强制拦截或观测" in skill
 

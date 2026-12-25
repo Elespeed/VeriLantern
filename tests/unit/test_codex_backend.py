@@ -3,8 +3,8 @@ import sys
 
 import pytest
 
-from verilantern.agents import codex, router
-from verilantern.core.storage import read_doc
+from elantio.agents import codex, router
+from elantio.core.storage import read_doc
 
 
 def _available():

@@ -2,9 +2,9 @@ from copy import deepcopy
 
 import pytest
 
-from verilantern.agents.codex import CodexBlockedError
-from verilantern.domains.digital_ic import planning
-from verilantern.domains.digital_ic.planning import _planned
+from elantio.agents.codex import CodexBlockedError
+from elantio.domains.digital_ic import planning
+from elantio.domains.digital_ic.planning import _planned
 
 
 INVENTORY = {"resources": [{
@@ -59,7 +59,7 @@ def test_reuse_binds_plan_to_scope_and_archives(tmp_path, monkeypatch):
     (task / "prompt.md").write_text("Verify smoke", encoding="utf-8")
     inventory = deepcopy(INVENTORY)
     inventory["resources"][0]["top"] = "counter_tb"
-    inventory["resources"][0]["targets"][0].update(target="smoke", config="counter/verilantern.toml")
+    inventory["resources"][0]["targets"][0].update(target="smoke", config="counter/elantio.toml")
     monkeypatch.setattr(planning, "discover", lambda _: inventory)
     calls = []
 

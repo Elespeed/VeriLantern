@@ -10,10 +10,10 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from verilantern.agents import budget, router
-from verilantern.cli import main
-from verilantern.core import context_builder as cb
-from verilantern.core import doc_bridge, lifecycle, scheduler, state_aggregator as agg, storage, verification
+from elantio.agents import budget, router
+from elantio.cli import main
+from elantio.core import context_builder as cb
+from elantio.core import doc_bridge, lifecycle, scheduler, state_aggregator as agg, storage, verification
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -24,7 +24,7 @@ def _init_git_repo(path: Path) -> Path:
     for argv in (
         ["init", "-q"],
         ["config", "user.name", "VeriLantern Acceptance"],
-        ["config", "user.email", "acceptance@verilantern.invalid"],
+        ["config", "user.email", "acceptance@elantio.invalid"],
     ):
         subprocess.run(["git", "-C", str(path), *argv], check=True)
     return path
@@ -107,7 +107,7 @@ def test_acceptance_01_02_03_multilevel_idempotent_git_diff_and_rebuild(tmp_path
 def test_acceptance_04_historical_pending_acceptance_never_upgraded(tmp_path):
     """场景 4：在真实仓库托管记录副本上全量重建，历史 6 项 pending_acceptance 状态零改动且不升级。"""
     repo = _init_git_repo(tmp_path / "repo-copy")
-    shutil.copytree(REPO_ROOT / ".verilantern", repo / ".verilantern")
+    shutil.copytree(REPO_ROOT / ".elantio", repo / ".elantio")
     historical_pending = [
         "projects/verilantern/projects/v1/tasks/p4/state.json",
         "projects/verilantern/projects/v1/tasks/p5/state.json",
@@ -116,7 +116,7 @@ def test_acceptance_04_historical_pending_acceptance_never_upgraded(tmp_path):
         "projects/verilantern/projects/v1/tasks/self-hosting-refactor/state.json",
         "projects/verilantern/projects/self-hosting/tasks/incremental-sync/state.json",
     ]
-    managed = repo / ".verilantern" / "managed"
+    managed = repo / ".elantio" / "managed"
     before_hashes = {rel: hashlib.sha256((managed / rel).read_bytes()).hexdigest() for rel in historical_pending}
 
     rebuilt = agg.aggregate_repository(repo, write=True, rebuild=True, update_readme=True)
@@ -143,7 +143,7 @@ def test_acceptance_05_06_07_08_corruption_concurrency_cycles_and_upstream_inval
     p_dag = storage.create_managed_project(repo, "dag", title="依赖", parent_id="sys")
 
     # 并发更新 8 个任务并刷新祖先（先在冻结提交内准备好共享受控测试文件，避免并发写源树）
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     (repo / "tests" / "unit").mkdir(parents=True, exist_ok=True)
     (repo / "tests" / "unit" / "test_conc_shared.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
     for i in range(8):
@@ -208,8 +208,8 @@ def test_acceptance_05_06_07_08_corruption_concurrency_cycles_and_upstream_inval
     assert any(e["code"] == "dependency_cycle" for e in cyc_sched["errors"])
 
     (td / "state.json").write_text("CORRUPTED{", encoding="utf-8")
-    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
-    monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(repo)])
+    monkeypatch.delenv("ELANTIO_WORKSPACE", raising=False)
+    monkeypatch.setattr("sys.argv", ["elantio", "doctor", str(repo)])
     assert main() == 3
     doc_out = json.loads(capsys.readouterr().out)
     assert doc_out["healthy"] is False
@@ -319,7 +319,7 @@ def test_acceptance_12_14_python_and_digital_ic_domain_compatibility(tmp_path):
 def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tmp_path):
     """F002 验收：在真实项目隔离副本上验证 6 个 Task 源码作用域映射精准触发失效与下游阻断，无关修改不误伤。"""
     repo = _init_git_repo(tmp_path / "real-copy")
-    for rel_dir in (".verilantern/managed", "src/verilantern", "tests", "skills", "docs"):
+    for rel_dir in (".elantio/managed", "src/elantio", "tests", "skills", "docs"):
         src_d = REPO_ROOT / rel_dir
         if src_d.is_dir():
             shutil.copytree(
@@ -327,7 +327,7 @@ def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tm
                 repo / rel_dir,
                 ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".vl-*.lock"),
             )
-    shutil.copyfile(REPO_ROOT / ".verilantern/managed.yaml", repo / ".verilantern/managed.yaml")
+    shutil.copyfile(REPO_ROOT / ".elantio/managed.yaml", repo / ".elantio/managed.yaml")
     shutil.copyfile(REPO_ROOT / "README.md", repo / "README.md")
     _commit_all(repo, "freeze-real-copy")
 
@@ -403,11 +403,11 @@ def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tm
     assert baseline_sched["stale_downstream"] == {}
     assert baseline_sched["source_drifted"] == {}
 
-    # 3. 修改无关文件（README.md 与 src/verilantern/wave.py）-> 零漂移、零失效
+    # 3. 修改无关文件（README.md 与 src/elantio/wave.py）-> 零漂移、零失效
     readme = repo / "README.md"
     orig_readme = readme.read_text(encoding="utf-8")
     readme.write_text(orig_readme + "\n<!-- unrelated -->\n", encoding="utf-8")
-    wave_py = repo / "src/verilantern/wave.py"
+    wave_py = repo / "src/elantio/wave.py"
     orig_wave = wave_py.read_text(encoding="utf-8")
     wave_py.write_text(orig_wave + "\n# unrelated edit\n", encoding="utf-8")
     sched_unrelated = scheduler.schedule_project(repo, "workflow-automation")
@@ -418,7 +418,7 @@ def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tm
     wave_py.write_text(orig_wave, encoding="utf-8")
 
     # 4. 修改 agent-budget 实现源码 -> 仅 agent-budget 与下游 automation-acceptance 失效，其余 4 项保持有效
-    budget_py = repo / "src/verilantern/agents/budget.py"
+    budget_py = repo / "src/elantio/agents/budget.py"
     orig_budget = budget_py.read_text(encoding="utf-8")
     budget_py.write_text(orig_budget + "\n# simulated change\n", encoding="utf-8")
     sched_budget = scheduler.schedule_project(repo, "workflow-automation")
@@ -430,7 +430,7 @@ def test_acceptance_f002_real_workflow_automation_scope_invalidation_isolated(tm
     budget_py.write_text(orig_budget, encoding="utf-8")
 
     # 5. 修改 dependency-scheduler 实现源码 -> dependency-scheduler 及其全部下游阻断，state-aggregation 仍有效
-    sched_py = repo / "src/verilantern/core/scheduler.py"
+    sched_py = repo / "src/elantio/core/scheduler.py"
     orig_sched = sched_py.read_text(encoding="utf-8")
     sched_py.write_text(orig_sched + "\n# simulated scheduler change\n", encoding="utf-8")
     sched_dep = scheduler.schedule_project(repo, "workflow-automation")
@@ -475,10 +475,10 @@ def test_acceptance_f004_cli_verify_executes_real_l2_and_audit_enforces_dual_env
     for argv in (
         ["init", "-q", "-b", "feat/no-main"],
         ["config", "user.name", "VeriLantern Acceptance"],
-        ["config", "user.email", "acceptance@verilantern.invalid"],
+        ["config", "user.email", "acceptance@elantio.invalid"],
     ):
         subprocess.run(["git", "-C", str(repo), *argv], check=True)
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     (repo / "src").mkdir()
     (repo / "src" / "m.py").write_text("X = 1\n", encoding="utf-8")
     (repo / "tests" / "unit").mkdir(parents=True)
@@ -494,7 +494,7 @@ def test_acceptance_f004_cli_verify_executes_real_l2_and_audit_enforces_dual_env
     monkeypatch.setenv("PYTEST_ADDOPTS", "-k nonexistent_filter_must_be_ignored")
     monkeypatch.setattr(
         "sys.argv",
-        ["verilantern", "project", "verify", "tierp", "--repo", str(repo), "--tier", "l2", "--task", "t1", "--require-clean-source"],
+        ["elantio", "project", "verify", "tierp", "--repo", str(repo), "--tier", "l2", "--task", "t1", "--require-clean-source"],
     )
     assert main() == 0
     out = json.loads(capsys.readouterr().out)

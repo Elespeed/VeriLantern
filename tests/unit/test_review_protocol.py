@@ -11,7 +11,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from verilantern.core import review_protocol as protocol, storage
+from elantio.core import review_protocol as protocol, storage
 
 
 @pytest.fixture
@@ -208,16 +208,16 @@ def test_git_supplied_ledger_is_rejected_in_index_and_fresh_clone(receipt_data, 
     receipt_sha = hashlib.sha256(path.read_bytes()).hexdigest()
     record = protocol.verification._record_local_run_ledger
     record(repo, path.name, receipt_sha, receipt)
-    ledger_rel = ".verilantern/local/verification-runs/fresh.json"
+    ledger_rel = ".elantio/local/verification-runs/fresh.json"
     ledger_path = repo / ledger_rel
     ledger = storage.read_doc(ledger_path)
-    from verilantern.core import policy as vl_policy
+    from elantio.core import policy as vl_policy
     assert ledger["repo_common_dir_sha256"] == hashlib.sha256(
         vl_policy._path_identity((repo / ".git").resolve()).encode("utf-8")
     ).hexdigest()
     del ledger["repo_common_dir_sha256"]
     storage.write_doc(ledger_path, ledger)
-    (repo / ".gitignore").write_text(".verilantern/local/\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n", encoding="utf-8")
     subprocess.run(["git", "add", "-f", ledger_rel], cwd=repo, check=True)
 
     def assert_rejected(target):
@@ -256,7 +256,7 @@ def test_untracked_ledger_copied_from_another_clone_is_rejected(receipt_data, tm
     copied.mkdir()
     subprocess.run(["git", "init", "-q"], cwd=copied, check=True)
     (copied / path.name).write_bytes(path.read_bytes())
-    rel = ".verilantern/local/verification-runs/fresh.json"
+    rel = ".elantio/local/verification-runs/fresh.json"
     (copied / rel).parent.mkdir(parents=True)
     (copied / rel).write_bytes((repo / rel).read_bytes())
     with pytest.raises(ValueError, match="运行回执与本地引擎运行账本不符"):
@@ -350,7 +350,7 @@ def test_peer_attestation_requires_independent_ledger_and_matching_scope(receipt
     proof = protocol.record_external_attestation(
         repo, path, proof_kind="peer_reverification", source_ref="peer-run", attested_by="复核人",
     )
-    ledger = repo / ".verilantern/local/verification-runs/peer-run.json"
+    ledger = repo / ".elantio/local/verification-runs/peer-run.json"
     ledger.parent.mkdir(parents=True)
     storage.write_doc(ledger, {"receipt_path": "peer/receipt.json"})
     peer = {**receipt, "run_id": "peer-run", "passed": True, "local_ledger_verified": True,

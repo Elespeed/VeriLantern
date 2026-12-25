@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from verilantern.core.installer import OFFICIAL_REPOSITORY, REQUIRED
+from elantio.core.installer import OFFICIAL_ORIGIN, REQUIRED
 
 
 def git(repo, *args):
@@ -28,7 +28,7 @@ def snapshot(root, *, include_git=False):
 @pytest.fixture
 def cli(tmp_path):
     original = Path(__file__).resolve().parents[2]
-    checkout = tmp_path / "clean VeriLantern checkout"
+    checkout = tmp_path / "clean Elantio checkout"
     checkout.mkdir()
     for directory in ("src", "skills"):
         shutil.copytree(original / directory, checkout / directory,
@@ -42,7 +42,7 @@ def cli(tmp_path):
     git(checkout, "init", "-q")
     git(checkout, "add", ".")
     git(checkout, "commit", "-qm", "clean source checkout")
-    git(checkout, "remote", "add", "origin", f"{OFFICIAL_REPOSITORY}.git")
+    git(checkout, "remote", "add", "origin", f"{OFFICIAL_ORIGIN}.git")
     assert git(checkout, "status", "--porcelain", "--untracked-files=all") == b""
 
     repo = tmp_path / "fresh software repo 工程"
@@ -54,7 +54,7 @@ def cli(tmp_path):
     workspace = tmp_path / "runtime workspace"
     env = {**os.environ, "PYTHONPATH": str(checkout / "src"),
            "PYTHONDONTWRITEBYTECODE": "1",
-           "VERILANTERN_WORKSPACE": str(workspace)}
+           "ELANTIO_WORKSPACE": str(workspace)}
 
     env.pop("PYTHONIOENCODING", None)
     env["PYTHONUTF8"] = "0"
@@ -62,9 +62,9 @@ def cli(tmp_path):
     def invoke(*args, code=0, stdin=None, argparse_error=False, installed_workspace=False, raw=False):
         invocation_env = env.copy()
         if installed_workspace:
-            invocation_env.pop("VERILANTERN_WORKSPACE")
+            invocation_env.pop("ELANTIO_WORKSPACE")
         process = subprocess.run(
-            [sys.executable, "-m", "verilantern", *map(str, args)],
+            [sys.executable, "-m", "elantio", *map(str, args)],
             cwd=repo, env=invocation_env, input=stdin, capture_output=True,
             text=True, encoding="utf-8", timeout=45,
         )
@@ -97,7 +97,7 @@ def test_install_subprocess_end_to_end(cli):
     checked = invoke("install", "--repo", repo, "--check")
     assert checked["healthy"] is True
     check_text = invoke("install", "--repo", repo, "--check", "--format", "text", raw=True)
-    assert "VeriLantern check · 就绪" in check_text
+    assert "Elantio check · 就绪" in check_text
     assert f"Skills {checkout / 'skills'}" in check_text
     assert installed["source"]["commit"] in check_text
     state = snapshot(repo), snapshot(workspace)
@@ -134,9 +134,9 @@ def test_doctor_is_ready_immediately_after_install(cli):
 def test_legacy_init_repo(cli):
     repo, workspace, _, invoke = cli
     result = invoke("init", "--repo", repo)
-    assert Path(result["managed"]) == repo / ".verilantern/managed"
-    assert (repo / ".verilantern/managed.yaml").is_file()
-    assert not (repo / ".verilantern/install.yaml").exists()
+    assert Path(result["managed"]) == repo / ".elantio/managed"
+    assert (repo / ".elantio/managed.yaml").is_file()
+    assert not (repo / ".elantio/install.yaml").exists()
     assert not workspace.exists()
 
 
@@ -183,9 +183,9 @@ def test_windows_pinned_cli_utf8_without_pythonioencoding(cli):
     project = installed["root_project"]
     invoke("task", "create", project, "encoding", "--repo", repo,
            "--title", "中文任务", "--prompt-file", "-", stdin="Test UTF-8.")
-    local = json.loads((repo / ".verilantern/local/install.json").read_bytes())
+    local = json.loads((repo / ".elantio/local/install.json").read_bytes())
     assert local["cli_entrypoint_kind"] == "console_script"
-    assert local["cli_invocation"] == [local["vl_cli_executable"]]
+    assert local["cli_invocation"] == [local["elantio_cli_executable"]]
     assert Path(local["python_executable"]) == Path(sys.executable)
     env = {**os.environ, "PYTHONPATH": str(checkout / "src"), "PYTHONUTF8": "0",
            "PYTHONDONTWRITEBYTECODE": "1"}

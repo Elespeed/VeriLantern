@@ -1,6 +1,6 @@
 # 仓库任务模板
 
-按[工程 Skill](../../../skills/verilantern-engineering/SKILL.md)在项目的 `tasks/<id>/` 建立任务。以下三份配置配合 `prompt.md` 和 `report.md` 使用。
+按[工程 Skill](../../../skills/elantio-engineering/SKILL.md)在项目的 `tasks/<id>/` 建立任务。以下三份配置配合 `prompt.md` 和 `report.md` 使用。
 
 ```yaml
 schema_version: 1

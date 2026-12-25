@@ -8,8 +8,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from verilantern.cli import main
-from verilantern.core import agent_comm, agent_identity, delivery_receipt, handoff, policy, storage
+from elantio.cli import main
+from elantio.core import agent_comm, agent_identity, delivery_receipt, handoff, policy, storage
 
 
 def _git(repo, *args):
@@ -30,9 +30,9 @@ def comm_repo(tmp_path):
     _git(repo, "config", "user.name", "Test")
     _git(repo, "config", "user.email", "test@example.invalid")
     _git(repo, "remote", "add", "origin", "git@github.com:Elespeed/VeriLantern.git")
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
-    (repo / ".verilantern").mkdir(parents=True, exist_ok=True)
-    (repo / ".verilantern" / "agents.yaml").write_text(
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".elantio").mkdir(parents=True, exist_ok=True)
+    (repo / ".elantio" / "agents.yaml").write_text(
         "schema_version: 1\n"
         "agents:\n"
         "  alice:\n"
@@ -97,20 +97,20 @@ def test_identity_registry_validation_and_local_resolution(comm_repo, monkeypatc
     assert ident["roles"] == ["coordinator", "executor"]
 
     # 环境变量显式指定
-    monkeypatch.setenv("VERILANTERN_AGENT", "bob")
+    monkeypatch.setenv("ELANTIO_AGENT", "bob")
     ident_env = agent_identity.resolve_local_agent(comm_repo)
     assert ident_env["agent_id"] == "bob"
-    assert ident_env["identity_source"] == "env:VERILANTERN_AGENT"
+    assert ident_env["identity_source"] == "env:ELANTIO_AGENT"
 
     # 未指定或未注册身份均须安全阻断
-    monkeypatch.delenv("VERILANTERN_AGENT", raising=False)
+    monkeypatch.delenv("ELANTIO_AGENT", raising=False)
     with pytest.raises(ValueError, match="未指定本地生效的逻辑 Agent 身份"):
         agent_identity.resolve_local_agent(comm_repo)
-    with pytest.raises(ValueError, match="未在 .verilantern/agents.yaml 注册"):
+    with pytest.raises(ValueError, match="未在 .elantio/agents.yaml 注册"):
         agent_identity.resolve_local_agent(comm_repo, explicit_agent="unknown-bot")
 
     # 越权字段必须被检出并使注册表不健康
-    (comm_repo / ".verilantern" / "agents.yaml").write_text(
+    (comm_repo / ".elantio" / "agents.yaml").write_text(
         "schema_version: 1\n"
         "agents:\n"
         "  alice:\n"
@@ -387,7 +387,7 @@ def test_multi_agent_interleaved_routing_and_self_delivery_isolation(comm_repo, 
     assert len(carol_inbox["reconciled_messages"]) == 1
     assert carol_inbox["reconciled_messages"][0]["remote_reply_comment_id"] == 101
     # 严格只读：不得创建任何本地 handoff 状态文件
-    handoff_dir = comm_repo / ".verilantern" / "local" / "handoff"
+    handoff_dir = comm_repo / ".elantio" / "local" / "handoff"
     assert not handoff_dir.exists() or list(handoff_dir.glob("*")) == []
 
     # 2. Bob 查询：即使 comment 102 更新，Bob 仍能准确发现 comment 101（DELIVERY）待审核
@@ -692,7 +692,7 @@ def test_legacy_v1_isolated_in_directed_mode_and_preserved_in_v1_cli(comm_repo, 
     # 旧版 handoff issue CLI 继续正常工作
     monkeypatch.setattr(
         "sys.argv",
-        ["verilantern", "handoff", "issue", "5", "--repo", str(comm_repo), "--issue-json", str(snap), "--format", "json"],
+        ["elantio", "handoff", "issue", "5", "--repo", str(comm_repo), "--issue-json", str(snap), "--format", "json"],
     )
     assert main() == 0
     out = json.loads(capsys.readouterr().out)
@@ -735,7 +735,7 @@ def test_handoff_tx_v2_identity_freezing_and_cli_inbox_roundtrip(comm_repo, tmp_
     )
     monkeypatch.setattr(
         "sys.argv",
-        ["verilantern", "inbox", "--agent", "bob", "--issue", "5", "--repo", str(comm_repo),
+        ["elantio", "inbox", "--agent", "bob", "--issue", "5", "--repo", str(comm_repo),
          "--issue-json", str(snap), "--format", "text", "--include-history"],
     )
     assert main() == 0
@@ -784,11 +784,11 @@ def test_reply_to_self_forward_cross_project_and_doctor_agent_registry(comm_repo
     assert any("reply_to_project_mismatch" in e for e in blocked[403])
 
     # doctor 应检出损坏的 agents.yaml
-    (comm_repo / ".verilantern" / "agents.yaml").write_text(
+    (comm_repo / ".elantio" / "agents.yaml").write_text(
         "schema_version: 1\nagents:\n  alice:\n    roles: [owner]\n    force_push: true\n",
         encoding="utf-8",
     )
-    monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(comm_repo)])
+    monkeypatch.setattr("sys.argv", ["elantio", "doctor", str(comm_repo)])
     assert main() == 3
     doc = json.loads(capsys.readouterr().out)
     assert doc["agent_registry"]["healthy"] is False

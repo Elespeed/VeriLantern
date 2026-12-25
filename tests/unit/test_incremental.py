@@ -1,9 +1,9 @@
 import shutil
 from pathlib import Path
 
-from verilantern.core import engine
-from verilantern.core.incremental import impact_managed_plan, reusable, sync_task
-from verilantern.core.storage import read_doc, write_doc, write_text
+from elantio.core import engine
+from elantio.core.incremental import impact_managed_plan, reusable, sync_task
+from elantio.core.storage import managed_root, read_doc, write_doc, write_text
 
 
 def _lock(_project):
@@ -14,7 +14,7 @@ def _lock(_project):
 def test_sync_marks_tampered_evidence_and_dependents_stale(tmp_path, monkeypatch):
     root = tmp_path / "task"
     root.mkdir()
-    from verilantern.core.storage import write_doc
+    from elantio.core.storage import write_doc
     write_doc(root / "state.json", {"schema_version": 1, "task_id": root.name,
                                     "revision": 0, "status": "created", "nodes": {}})
     write_text(root / "prompt.md", "审核计数器复位")
@@ -36,7 +36,7 @@ def test_sync_marks_tampered_evidence_and_dependents_stale(tmp_path, monkeypatch
 def test_sync_marks_all_nodes_stale_when_prompt_drifts(tmp_path, monkeypatch):
     root = tmp_path / "task"
     root.mkdir()
-    from verilantern.core.storage import write_doc
+    from elantio.core.storage import write_doc
     write_doc(root / "state.json", {"schema_version": 1, "task_id": root.name,
                                     "revision": 0, "status": "created", "nodes": {}})
     write_text(root / "prompt.md", "审核计数器复位")
@@ -51,7 +51,7 @@ def test_sync_marks_all_nodes_stale_when_prompt_drifts(tmp_path, monkeypatch):
 
 def test_real_managed_v1_p4_change_impacts_p5_to_p7_without_writes(tmp_path):
     repo = Path(__file__).resolve().parents[2]
-    source = repo / ".verilantern/managed/projects/verilantern/projects/v1"
+    source = managed_root(repo) / "projects/verilantern/projects/v1"
     project = tmp_path / "v1"
     shutil.copytree(source, project)
     state_files = {path: path.read_bytes() for path in project.glob("tasks/*/state.json")}
@@ -69,7 +69,7 @@ def test_real_managed_v1_p4_change_impacts_p5_to_p7_without_writes(tmp_path):
 def test_format_only_prompt_change_has_archived_proof_and_keeps_reuse(tmp_path, monkeypatch):
     root = tmp_path / "task"
     root.mkdir()
-    from verilantern.core.storage import write_doc
+    from elantio.core.storage import write_doc
     write_doc(root / "state.json", {"schema_version": 1, "task_id": root.name,
                                     "revision": 0, "status": "created", "nodes": {}})
     write_text(root / "prompt.md", "审核计数器复位\n")

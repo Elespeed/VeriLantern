@@ -1,6 +1,6 @@
 import pytest
 
-from verilantern.diagnostics import analyze_log
+from elantio.diagnostics import analyze_log
 
 
 @pytest.mark.parametrize(

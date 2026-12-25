@@ -8,15 +8,15 @@ import sys
 
 import pytest
 
-from verilantern.cli import main
-from verilantern.core import lifecycle, review_protocol, scheduler, storage, verification
+from elantio.cli import main
+from elantio.core import lifecycle, review_protocol, scheduler, storage, verification
 
 
 def _init_repo(tmp_path):
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "README.md").write_text("# Repo\n", encoding="utf-8")
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     for argv in (
         ["init", "-q"],
         ["config", "user.name", "Test"],
@@ -305,7 +305,7 @@ def test_recover_interrupt_retry_limit_stale_rerun_and_oplog_reconciliation(tmp_
 
     monkeypatch.setattr(
         "sys.argv",
-        ["verilantern", "task", "recover", "rec", "t1", "--repo", str(repo), "--max-retries", "1", "--authorized"],
+        ["elantio", "task", "recover", "rec", "t1", "--repo", str(repo), "--max-retries", "1", "--authorized"],
     )
     assert main() == 3
     assert json.loads(capsys.readouterr().out)["recovered"] is False
@@ -516,7 +516,7 @@ def test_a2_engine_independently_enforces_protected_files(tmp_path):
 
 def test_a4_lease_fencing_derived_interrupt_oplog_reconciliation_and_crash_recovery(tmp_path, monkeypatch, capsys):
     """A4 回归：租约过期旧 Agent 写入阻断、祖先刷新中断对账、异常退出恢复与幂等防重复重试。"""
-    from verilantern.core import scheduler, state_aggregator as agg
+    from elantio.core import scheduler, state_aggregator as agg
 
     repo = _init_repo(tmp_path)
     root = storage.create_managed_project(repo, "root", title="根项目")
@@ -592,8 +592,8 @@ def test_a4_lease_fencing_derived_interrupt_oplog_reconciliation_and_crash_recov
     assert any(i["code"] == "derived_refresh_incomplete" for i in olog["inconsistencies"])
 
     # doctor 必须检出 stale_derived_projects 与 oplog_inconsistencies
-    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
-    monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(repo)])
+    monkeypatch.delenv("ELANTIO_WORKSPACE", raising=False)
+    monkeypatch.setattr("sys.argv", ["elantio", "doctor", str(repo)])
     assert main() == 3
     doc_out = json.loads(capsys.readouterr().out)
     assert "root" in doc_out["stale_derived_projects"]
@@ -633,13 +633,13 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
     _commit_all(repo, "freeze-h1")
 
     # 1. A1-02：spec/README.md、spec/status.json、spec/evidence/x.yaml 与 src/.vl-fake.lock 均不可被归为允许交付或豁免路径
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/status.json") is True
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/evidence/review.json") is True
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/spec/README.md") is False
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/spec/status.json") is False
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/hard/tasks/t1/spec/evidence/proto.yaml") is False
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/hard/status.json") is True
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/hard/tasks/t1/evidence/review.json") is True
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/hard/tasks/t1/spec/README.md") is False
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/hard/tasks/t1/spec/status.json") is False
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/hard/tasks/t1/spec/evidence/proto.yaml") is False
     assert lifecycle._is_ephemeral_engine_path("src/.vl-fake.lock") is False
-    assert lifecycle._is_ephemeral_engine_path(".verilantern/managed/projects/hard/tasks/t1/.vl-task.lock") is True
+    assert lifecycle._is_ephemeral_engine_path(".elantio/managed/projects/hard/tasks/t1/.vl-task.lock") is True
 
     # 2. A1-03：git status 失败时必须 fail-closed（source_clean=False）
     orig_git_raw = lifecycle._git_run_raw
@@ -720,7 +720,7 @@ def test_a1_a2_a4_hardening_spec_paths_fail_closed_delivery_chain_dir_protected_
 def test_f003_distinguishes_engine_executed_from_imported_and_blocks_drift_fail_all_skip(tmp_path):
     """F003 回归：外部导入与通用命令不可冒充引擎执行；隔离快照、覆盖汇总、执行期间漂移、失败、全跳过与篡改产物均被阻断。"""
     repo = _init_repo(tmp_path)
-    (repo / ".gitignore").write_text(".verilantern/local/\n**/.vl-*.lock\n", encoding="utf-8")
+    (repo / ".gitignore").write_text(".elantio/local/\n**/.vl-*.lock\n", encoding="utf-8")
     (repo / "src").mkdir()
     (repo / "src" / "mod.py").write_text("VAL = 1\n", encoding="utf-8")
     (repo / "tests" / "unit").mkdir(parents=True)
@@ -868,19 +868,19 @@ def test_f003_distinguishes_engine_executed_from_imported_and_blocks_drift_fail_
     assert done["status"] == "completed"
 
     # 8. R3-04 / F5：已跟踪的 .vl-atomic-* 文件（含 evidence 目录下）绝不豁免脏树检查
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/ver/tasks/t1/evidence/.vl-atomic-12345678") is False
-    assert lifecycle.is_allowed_delivery_record_path(".verilantern/managed/projects/ver/tasks/t1/evidence/.vl-task.lock") is False
-    tracked_tmp = repo / ".verilantern/managed/projects/ver/.vl-atomic-12345678"
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/ver/tasks/t1/evidence/.vl-atomic-12345678") is False
+    assert lifecycle.is_allowed_delivery_record_path(".elantio/managed/projects/ver/tasks/t1/evidence/.vl-task.lock") is False
+    tracked_tmp = repo / ".elantio/managed/projects/ver/.vl-atomic-12345678"
     tracked_tmp.write_text("v1\n", encoding="utf-8")
     _commit_all(repo, "track-atomic-name")
     tracked_tmp.write_text("v2-dirty\n", encoding="utf-8")
     info_dirty = lifecycle._git_info(repo)
     assert info_dirty["source_clean"] is False
-    assert ".verilantern/managed/projects/ver/.vl-atomic-12345678" in info_dirty["dirty_source_paths"]
+    assert ".elantio/managed/projects/ver/.vl-atomic-12345678" in info_dirty["dirty_source_paths"]
     tracked_tmp.write_text("v1\n", encoding="utf-8")
 
     # 9. F1 / F3 / F4 / F10 加固验证：缺失本地账本、关闭快照隔离、伪标 L3_full、缺失/非字符串 test_files 均阻断
-    ledger_a = repo / ".verilantern/local/verification-runs" / f"{run_a['receipt']['run_id']}.json"
+    ledger_a = repo / ".elantio/local/verification-runs" / f"{run_a['receipt']['run_id']}.json"
     orig_ledger = ledger_a.read_bytes()
     ledger_a.unlink()
     with pytest.raises(ValueError, match="缺少本地引擎运行账本记录"):

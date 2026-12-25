@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from verilantern.core.git_manager import create_integration, create_role_worktree, revision
-from verilantern.core.storage import create_project, create_task, init_workspace, repo_lock, task_lock
-from verilantern.domains.digital_ic.verilator import _checks, classify, evaluate, evaluate_locked
+from elantio.core.git_manager import create_integration, create_role_worktree, revision
+from elantio.core.storage import create_project, create_task, init_workspace, repo_lock, task_lock
+from elantio.domains.digital_ic.verilator import _checks, classify, evaluate, evaluate_locked
 
 
 def _git(repo, *args):
@@ -26,7 +26,7 @@ def managed_counter(tmp_path):
     (tb.parent / "silent_tb.sv").write_text(
         'module silent_tb; initial $finish; endmodule\n', encoding="utf-8",
     )
-    with (repo / "counter/verilantern.toml").open("a", encoding="utf-8") as config:
+    with (repo / "counter/elantio.toml").open("a", encoding="utf-8") as config:
         config.write('\n[targets.silent]\ntop="silent_tb"\nsources=["tb/silent_tb.sv"]\n')
         config.write('\n[targets.conflicting_seed]\ntop="counter_tb"\n'
                      'filelists=["filelists/counter.f"]\nrun_args=["+verilator+seed+7"]\n')
@@ -43,7 +43,7 @@ def managed_counter(tmp_path):
 
 def test_block_on_missing_tool_or_disallowed_path(managed_counter):
     workspace, task, project, _ = managed_counter
-    evidence = evaluate(workspace, task, project, "counter/verilantern.toml", "smoke",
+    evidence = evaluate(workspace, task, project, "counter/elantio.toml", "smoke",
                         "verilantern-nonexistent-tool")
     assert (evidence["verdict"], evidence["failure_class"]) == ("blocked", "infrastructure")
     outside = evaluate(workspace, task, project, "../user.toml", "smoke",
@@ -60,7 +60,7 @@ VERILATOR = os.environ.get("VERILATOR") or "verilator"
 ])
 def test_real_counter_uses_registered_snapshot(managed_counter, target, verdict):
     workspace, task, project, user_tb = managed_counter
-    evidence = evaluate(workspace, task, project, "counter/verilantern.toml", target, VERILATOR)
+    evidence = evaluate(workspace, task, project, "counter/elantio.toml", target, VERILATOR)
     assert evidence["verdict"] == verdict, evidence
     assert evidence["acceptance"] == "unknown"
     assert evidence["snapshot"]["commit"] == project["repository"]["base_commit"]
@@ -75,14 +75,14 @@ def test_timeout_classification():
 
 @pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
 def test_matrix_resume_rechecks_hashes_and_runs_from_stage(managed_counter):
-    from verilantern.core.storage import read_doc
-    from verilantern.domains.digital_ic.matrix import run_matrix
+    from elantio.core.storage import read_doc
+    from elantio.domains.digital_ic.matrix import run_matrix
 
     workspace, task, project, _ = managed_counter
     stages = [
         {"id": key, "simulator": "verilator", "required": True, "depends_on": dependencies,
          "cases": [{"id": "lint", "seeds": [seed],
-                    "config": "counter/verilantern.toml", "target": "lint"}]}
+                    "config": "counter/elantio.toml", "target": "lint"}]}
         for key, dependencies, seed in (("input", [], 42), ("evaluation", ["input"], 43))
     ]
     matrix = {"schema_version": 1, "stages": stages}
@@ -110,13 +110,13 @@ def test_matrix_resume_rechecks_hashes_and_runs_from_stage(managed_counter):
 
 @pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
 def test_matrix_incremental_reruns_only_changed_stage_and_dependents(managed_counter):
-    from verilantern.domains.digital_ic.matrix import run_matrix
-    from verilantern.domains.digital_ic.verilator import _sha
+    from elantio.domains.digital_ic.matrix import run_matrix
+    from elantio.domains.digital_ic.verilator import _sha
 
     workspace, task, project, _ = managed_counter
     stages = [
         {"id": key, "simulator": "verilator", "required": True, "depends_on": dependencies,
-         "cases": [{"id": "lint", "seeds": [seed], "config": "counter/verilantern.toml", "target": "lint"}]}
+         "cases": [{"id": "lint", "seeds": [seed], "config": "counter/elantio.toml", "target": "lint"}]}
         for key, dependencies, seed in (("left", [], 42), ("right", [], 43), ("join", ["right"], 44))
     ]
 
@@ -147,11 +147,11 @@ def test_matrix_incremental_reruns_only_changed_stage_and_dependents(managed_cou
 def test_invalid_or_conflicting_seed_blocks_before_tool(managed_counter):
     workspace, task, project, _ = managed_counter
     for seed in (False, 0, 2**31, "42"):
-        blocked = evaluate(workspace, task, project, "counter/verilantern.toml", "smoke",
+        blocked = evaluate(workspace, task, project, "counter/elantio.toml", "smoke",
                            "verilantern-nonexistent-tool", seed=seed)
         assert blocked["failure_class"] == "policy_violation"
         assert "显式 seed" in blocked["reason"]
-    conflict = evaluate(workspace, task, project, "counter/verilantern.toml", "conflicting_seed",
+    conflict = evaluate(workspace, task, project, "counter/elantio.toml", "conflicting_seed",
                         "verilantern-nonexistent-tool", seed=5)
     assert conflict["failure_class"] == "policy_violation"
     assert "+verilator+seed+" in conflict["reason"]
@@ -160,7 +160,7 @@ def test_invalid_or_conflicting_seed_blocks_before_tool(managed_counter):
 @pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
 def test_recorded_seed_matches_real_argv_and_requires_check_marker(managed_counter):
     workspace, task, project, _ = managed_counter
-    evidence = evaluate(workspace, task, project, "counter/verilantern.toml", "smoke",
+    evidence = evaluate(workspace, task, project, "counter/elantio.toml", "smoke",
                         VERILATOR, seed=603, require_checks=True)
     assert evidence["simulator_executed"]
     assert evidence["seed"] == 603
@@ -175,9 +175,9 @@ def test_candidate_resolution_matches_task_and_managed_role(managed_counter):
         integration = create_integration(workspace, project, task.name)
         head = revision(integration)["commit"]
         role = create_role_worktree(workspace, project, task.name, "debug", "a001", base_commit=head)
-        allowed = evaluate_locked(workspace, task, project, "counter/verilantern.toml", "smoke",
+        allowed = evaluate_locked(workspace, task, project, "counter/elantio.toml", "smoke",
                                   "verilantern-nonexistent-tool", candidate_worktree=role)
-        denied = evaluate_locked(workspace, task, project, "counter/verilantern.toml", "smoke",
+        denied = evaluate_locked(workspace, task, project, "counter/elantio.toml", "smoke",
                                  "verilantern-nonexistent-tool", candidate_worktree=Path(project["repository"]["path"]))
     assert allowed["snapshot"]["commit"] == head
     assert allowed["failure_class"] == "infrastructure"
@@ -210,7 +210,7 @@ def test_uvm_root_requires_explicit_authorization(managed_uvm_counter, tmp_path,
         (external / name).touch()
     monkeypatch.setenv("UVM_HOME", str(external))
     def evidence(roots):
-        return evaluate(workspace, task, project, "uvm_counter/verilantern.toml", "uvm_smoke",
+        return evaluate(workspace, task, project, "uvm_counter/elantio.toml", "uvm_smoke",
                         "verilantern-nonexistent-tool", external_read=roots)
 
     for roots in ((), (external.parent,), (Path("external"),)):
@@ -231,7 +231,7 @@ UVM_HOME = os.environ.get("UVM_HOME")
 def test_real_uvm_counter(managed_uvm_counter, target, test, verdict, errors):
     workspace, task, project = managed_uvm_counter
     library = Path(UVM_HOME).resolve(strict=True)
-    evidence = evaluate(workspace, task, project, "uvm_counter/verilantern.toml", target,
+    evidence = evaluate(workspace, task, project, "uvm_counter/elantio.toml", target,
                         VERILATOR, external_read=(library,))
     assert evidence["verdict"] == verdict, evidence["reason"]
     uvm = evidence["uvm"]

@@ -9,8 +9,8 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
-COUNTER = ROOT / "examples" / "counter" / "verilantern.toml"
-UVM = ROOT / "examples" / "uvm_counter" / "verilantern.toml"
+COUNTER = ROOT / "examples" / "counter" / "elantio.toml"
+UVM = ROOT / "examples" / "uvm_counter" / "elantio.toml"
 MISSING_SOURCE = ROOT / "tests" / "cases" / "missing_source"
 VERILATOR = os.environ.get("VERILATOR") or "verilator"
 pytestmark = pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator is unavailable")
@@ -18,7 +18,7 @@ pytestmark = pytest.mark.skipif(not shutil.which(VERILATOR), reason="Verilator i
 
 def command(*args):
     return subprocess.run(
-        [sys.executable, "-m", "verilantern", *map(str, args)],
+        [sys.executable, "-m", "elantio", *map(str, args)],
         cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=1200,
     )
 

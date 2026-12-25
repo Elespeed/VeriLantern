@@ -1,17 +1,17 @@
-# VeriLantern Agent Communication 协议与协作规范（v2 试装）
+# Elantio Agent Communication 协议与协作规范（v2 试装）
 
-本文档是 VeriLantern 逻辑身份注册、v2 定向消息协议、消息路由状态转换、只读 `inbox` 查询与跨会话恢复的**单一事实来源**。
+本文档是 Elantio 逻辑身份注册、v2 定向消息协议、消息路由状态转换、只读 `inbox` 查询与跨会话恢复的**单一事实来源**。
 
 ## 1. 安全与权限边界
 
 - **逻辑身份仅用于路由，绝非认证凭据**：GitHub 同一账号背后可存在多个逻辑 Agent（如架构师/审核者、主调度/实施者、所有者）。任何人均可在正文 YAML 声明 `sender`/`role`，因此**绝不得因声明 `owner` 或 `reviewer` 而升级权限或绕过独立审核**。
-- **权限门禁保持不变**：所有执行、分支发布、Issue 评论与主干合并授权仍由仓库级受信任策略（`verilantern policy` / `.verilantern/local/policy.json`）及当前会话显式授权控制。`main_integration` 默认关闭，`force_push` 永久禁用；Issue 评论绝不授予任何操作权限。
-- **本地显式身份**：当前会话生效的逻辑身份必须由宿主/本地 CLI 参数（`--agent <id>`）或本地环境变量（`VERILANTERN_AGENT`）显式指定，绝不从远端 Issue 内容自动推断。
+- **权限门禁保持不变**：所有执行、分支发布、Issue 评论与主干合并授权仍由仓库级受信任策略（`elantio policy` / `.elantio/local/policy.json`）及当前会话显式授权控制。`main_integration` 默认关闭，`force_push` 永久禁用；Issue 评论绝不授予任何操作权限。
+- **本地显式身份**：当前会话生效的逻辑身份必须由宿主/本地 CLI 参数（`--agent <id>`）或本地环境变量（`ELANTIO_AGENT`）显式指定，绝不从远端 Issue 内容自动推断。
 - **纯人工触发、无后台服务**：不引入独立 Bot 账号、Webhook、消息服务器、后台轮询或跨仓库路由。
 
-## 2. 仓库级共享 Agent 注册表（`.verilantern/agents.yaml`）
+## 2. 仓库级共享 Agent 注册表（`.elantio/agents.yaml`）
 
-公共框架不硬编码个人或团队身份；具体协作身份由各仓库根目录的 `.verilantern/agents.yaml` 统一维护（不按 Task 重复配置），身份与模型/思考等级解耦（默认模型策略仍统一见 `AGENTS.md`）。
+公共框架不硬编码个人或团队身份；具体协作身份由各仓库根目录的 `.elantio/agents.yaml` 统一维护（不按 Task 重复配置），身份与模型/思考等级解耦（默认模型策略仍统一见 `AGENTS.md`）。
 
 ```yaml
 schema_version: 1
@@ -35,13 +35,13 @@ agents:
 ```
 
 - 仅允许小写字母、数字、`_` 与 `-` 作为逻辑 ID 和角色标识。
-- 严禁在 `agents.yaml` 中出现越权配置键（如 `grants`、`allow_main_integration`、`force_push`、`bypass_gates` 等）；`verilantern doctor` 会自动校验其健康度。
+- 严禁在 `agents.yaml` 中出现越权配置键（如 `grants`、`allow_main_integration`、`force_push`、`bypass_gates` 等）；`elantio doctor` 会自动校验其健康度。
 
 ## 3. 版本化 YAML 消息协议（v1 兼容 + v2 扩展）
 
 ### 3.1 v1 兼容路径
-- `schema_version: 1` 保持原有五类消息（`DELIVERY` / `REVIEW` / `CHANGE_REQUEST` / `QUESTION` / `DECISION`）和 `verilantern handoff issue <N>` 全部原有行为。
-- 在定向模式（`verilantern inbox --agent <id> --issue <N>`）中遇到无身份的 v1 消息时，**绝不静默将其视为给当前 Agent 的新指令**，而是显式归入 `legacy_v1_messages` 并提示人工确认或使用旧版 `handoff issue` 路径。
+- `schema_version: 1` 保持原有五类消息（`DELIVERY` / `REVIEW` / `CHANGE_REQUEST` / `QUESTION` / `DECISION`）和 `elantio handoff issue <N>` 全部原有行为。
+- 在定向模式（`elantio inbox --agent <id> --issue <N>`）中遇到无身份的 v1 消息时，**绝不静默将其视为给当前 Agent 的新指令**，而是显式归入 `legacy_v1_messages` 并提示人工确认或使用旧版 `handoff issue` 路径。
 
 ### 3.2 v2 协议字段与类型规范
 
@@ -50,8 +50,8 @@ agents:
 | `schema_version` | 必填（`2`） | 严格整数 `2`；未知版本安全阻断并报告 |
 | `message_type` | 必填 | `TASK`、`DELIVERY`、`REVIEW`、`CHANGE_REQUEST`、`QUESTION`、`DECISION` |
 | `message_id` | 必填 | 当前 Issue 内唯一非空标识；重复与冲突按下述规则处理 |
-| `sender` | 必填 | 发送方逻辑 ID，须在 `.verilantern/agents.yaml` 中注册 |
-| `recipient` | 必填 | 接收方逻辑 ID，须在 `.verilantern/agents.yaml` 中注册 |
+| `sender` | 必填 | 发送方逻辑 ID，须在 `.elantio/agents.yaml` 中注册 |
+| `recipient` | 必填 | 接收方逻辑 ID，须在 `.elantio/agents.yaml` 中注册 |
 | `role` | 必填 | 发送方本次发言角色，须属于 `sender` 已注册的 `roles` 集合 |
 | `project_id` | 必填 | 托管项目 ID |
 | `task_id` | 可选 | 可选托管任务 ID |
@@ -109,30 +109,30 @@ agents:
 
 ```sh
 # 1. 只读查询定向待办（不修改本地状态或授权）
-verilantern inbox --agent gemini --issue 5 --repo . --format text
-verilantern inbox --agent chatgpt --issue 5 --repo . --format json --include-history
+elantio inbox --agent gemini --issue 5 --repo . --format text
+elantio inbox --agent chatgpt --issue 5 --repo . --format json --include-history
 
 # 2. 执行阶段复用既有 handoff tx 租约（冻结 message_id、target_agent、project_id 等绑定）
-verilantern handoff tx 5 --repo . --comment-id issue_body --to claimed \
+elantio handoff tx 5 --repo . --comment-id issue_body --to claimed \
   --actor gemini --message-type TASK --message-id vl-agent-communication-pilot-20261215 \
   --target-agent gemini --project agent-communication
 
 # 3. 生成 v2 结构化交付回执或直接交付到原 Issue
-verilantern delivery receipt agent-communication --repo . --schema-version 2 \
+elantio delivery receipt agent-communication --repo . --schema-version 2 \
   --sender gemini --recipient chatgpt --role executor --reply-to issue_body --reply-required true
 ```
 
 ### 持久化位置与跨会话/跨设备并发边界
-- 本地交接事务持久化于 `.verilantern/local/handoff/<repo-slug>-issue-<N>.json`（受文件锁 `.vl-handoff-*.lock` 保护，不入 Git 跟踪）；离线 `--issue-json` 使用 `simulated-` 前缀完全隔离。
+- 本地交接事务持久化于 `.elantio/local/handoff/<repo-slug>-issue-<N>.json`（受文件锁 `.vl-handoff-*.lock` 保护，不入 Git 跟踪）；离线 `--issue-json` 使用 `simulated-` 前缀完全隔离。
 - **同一本地克隆 / Workspace 重启**：可通过本地事务租约（`claimed` / `in_progress` / `lease_expires_at` / `lease_token`）以及 `inbox` 的远端回复对账（`reconciled_messages`）可靠恢复未完成任务，避免重复执行。
-- **不同克隆或不同设备间**：本地锁与 `.verilantern/local/handoff/` 不跨机器共享，**不保证跨设备 exactly-once**；跨设备切换前应先运行只读 `verilantern inbox` 核对远端是否已有有效回复，再经人工确认后领取。
+- **不同克隆或不同设备间**：本地锁与 `.elantio/local/handoff/` 不跨机器共享，**不保证跨设备 exactly-once**；跨设备切换前应先运行只读 `elantio inbox` 核对远端是否已有有效回复，再经人工确认后领取。
 
 ## 6. 本地确认任务转交
 
 转交以受信任作者发出的原 v2 `TASK` 为锚点，保留原评论、原始收件人和完整转交历史。转交由用户在当前宿主明确确认，且要求受信任本地执行策略允许执行。Issue 中的 `DECISION`、`owner` 声明和事件 ID 均不授予权限。此试装使用受锁保护的本地事件，避免为了记录转交而发表代拟的 Owner 评论。
 
 ```sh
-verilantern handoff reassign 5 --repo . --comment-id issue_body \
+elantio handoff reassign 5 --repo . --comment-id issue_body \
   --message-id vl-agent-communication-pilot-20261215 --project agent-communication \
   --from-agent gemini --to-agent codex --event-id vl-agent-communication-handoff-01 \
   --reason "用户确认 Codex 接管" --confirmed

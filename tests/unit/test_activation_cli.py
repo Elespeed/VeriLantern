@@ -2,7 +2,7 @@ import json
 import subprocess
 import sys
 
-from verilantern.cli import _parser, main
+from elantio.cli import _parser, main
 
 
 def test_unified_lifecycle_commands_parse():
@@ -17,23 +17,23 @@ def test_unified_lifecycle_commands_parse():
 
 def test_top_level_workspace_lifecycle(tmp_path, monkeypatch, capsys):
     root = tmp_path / "workspace"
-    monkeypatch.setattr("sys.argv", ["verilantern", "init", str(root)])
+    monkeypatch.setattr("sys.argv", ["elantio", "init", str(root)])
     assert main() == 0
     capsys.readouterr()
-    monkeypatch.setattr("sys.argv", ["verilantern", "doctor", str(root)])
+    monkeypatch.setattr("sys.argv", ["elantio", "doctor", str(root)])
     assert main() == 0
     assert json.loads(capsys.readouterr().out)["status"] == "ready"
-    monkeypatch.setattr("sys.argv", ["verilantern", "status", str(root)])
+    monkeypatch.setattr("sys.argv", ["elantio", "status", str(root)])
     assert main() == 0
     assert json.loads(capsys.readouterr().out)["projects"] == []
 
 
 def test_task_start_uses_registered_python_and_real_pytest(tmp_path, monkeypatch, capsys):
     import pytest
-    from verilantern.core.doc_bridge import bind_task, link_runtime_result, resolve_runtime_task
-    from verilantern.core.storage import create_project, create_task, init_workspace, write_doc
-    from verilantern.core.storage import create_managed_task, managed_root, read_doc
-    from verilantern.domains import software
+    from elantio.core.doc_bridge import bind_task, link_runtime_result, resolve_runtime_task
+    from elantio.core.storage import create_project, create_task, init_workspace, write_doc
+    from elantio.core.storage import create_managed_task, managed_root, read_doc
+    from elantio.domains import software
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -45,16 +45,16 @@ def test_task_start_uses_registered_python_and_real_pytest(tmp_path, monkeypatch
     workspace = init_workspace(tmp_path / "workspace")
     create_project(workspace, "sample", repo, "python", ["value.py", "test_value.py"])
     create_task(workspace, "sample", "check")
-    monkeypatch.delenv("VERILANTERN_WORKSPACE", raising=False)
-    monkeypatch.setattr("sys.argv", ["verilantern", "project", "create-managed", "documentation", "--repo", str(repo)])
+    monkeypatch.delenv("ELANTIO_WORKSPACE", raising=False)
+    monkeypatch.setattr("sys.argv", ["elantio", "project", "create-managed", "documentation", "--repo", str(repo)])
     assert main() == 0
     capsys.readouterr()
-    monkeypatch.setattr("sys.argv", ["verilantern", "task", "create", "documentation", "check", "--repo", str(repo)])
+    monkeypatch.setattr("sys.argv", ["elantio", "task", "create", "documentation", "check", "--repo", str(repo)])
     assert main() == 0
     capsys.readouterr()
     requirement = tmp_path / "requirement.md"
     requirement.write_text("Check value.", encoding="utf-8")
-    monkeypatch.setattr("sys.argv", ["verilantern", "task", "edit", "documentation", "check",
+    monkeypatch.setattr("sys.argv", ["elantio", "task", "edit", "documentation", "check",
                                       "--repo", str(repo), "--prompt-file", str(requirement)])
     assert main() == 0
     capsys.readouterr()
@@ -72,12 +72,12 @@ def test_task_start_uses_registered_python_and_real_pytest(tmp_path, monkeypatch
     monkeypatch.setattr(software.codex, "run_prompt", lambda prompt, schema, directory, **kw: record(
         directory, {"schema_version": 1, "requirement": "Check value", "required_gates": ["pytest", "independent-review"]}))
     monkeypatch.setattr(software.review, "review", lambda request, directory, **kw: record(directory, {"verdict": "approve"}))
-    monkeypatch.setattr("sys.argv", ["verilantern", "task", "bind", "documentation", "check",
+    monkeypatch.setattr("sys.argv", ["elantio", "task", "bind", "documentation", "check",
                                       "--workspace", str(workspace), "--repo", str(repo),
                                       "--runtime-project", "sample", "--runtime-task", "check"])
     assert main() == 0
     capsys.readouterr()
-    monkeypatch.setattr("sys.argv", ["verilantern", "task", "start", "documentation", "check",
+    monkeypatch.setattr("sys.argv", ["elantio", "task", "start", "documentation", "check",
                                       "--workspace", str(workspace), "--repo", str(repo), "--trusted-local"])
     assert main() == 0
     result = json.loads(capsys.readouterr().out)
