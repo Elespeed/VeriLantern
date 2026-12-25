@@ -48,11 +48,16 @@ _CREDENTIAL_ASSIGNMENT = re.compile(
     rf"""(?i)((?<![a-z0-9])(?:{_CREDENTIAL_NAME})["']?[ \t]*[:=][ \t]*)"""
     r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?:(?:Bearer|Basic)[ \t]+)?[^\s"';|]+)"""
 )
+_CREDENTIAL_FLAG = re.compile(
+    rf"""(?i)((?<![\w-])--?(?:{_CREDENTIAL_NAME})[ \t]+)"""
+    r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s"';|]+)"""
+)
 _TOKEN_VALUE = re.compile(r"(?i)\b(?:Bearer[ \t]+[A-Za-z0-9._~+/=-]+|(?:ghp_|github_pat_|sk-)[A-Za-z0-9_-]+)")
 _PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----", re.S)
 _PUBLIC_RECEIPT_FIELDS = (
     "schema_version", "run_id", "tier", "verification_mode", "candidate_commit", "source_clean",
-    "exit_code", "all_passed", "passed", "failed", "skipped", "duration_s", "evidence_trust_level",
+    "exit_code", "all_passed", "passed", "failed", "skipped", "duration_s",
+    "evidence_trust_level", "evidence_origin", "trust_boundary",
 )
 _PUBLIC_ENVIRONMENT_FIELDS = (
     "os_name", "system", "platform", "python_version", "python_executable", "pytest_version",
@@ -83,6 +88,7 @@ def sanitize_evidence_payload(payload, *, repo_root=None, extra_roots=None):
         if isinstance(value, str):
             value = _PRIVATE_KEY_BLOCK.sub("[REDACTED_PRIVATE_KEY]", value)
             value = _CREDENTIAL_ASSIGNMENT.sub(r"\1[REDACTED]", value)
+            value = _CREDENTIAL_FLAG.sub(r"\1[REDACTED]", value)
             value = _TOKEN_VALUE.sub("[REDACTED]", value)
             value = context_builder.redact_sensitive(value)
             for pattern, replacement in patterns:
@@ -967,7 +973,7 @@ def execute_verilator_run(
     executable: str = "verilator",
     total_timeout: float | None = None,
     require_clean_source: bool = True,
-    execution_target: str = "native",
+    execution_target: str | None = None,
     wsl_distro: str | None = None,
 ) -> dict:
     """复用 runner.run_target 在受控快照边界内执行 Verilator 目标并产出 engine_executed 回执。"""
@@ -1002,7 +1008,6 @@ def execute_verilator_run(
     out_root.mkdir(parents=True, exist_ok=False)
     rec_file = _prepare_fresh_output(repo_path, run_dir, receipt_path, "receipt.json")
 
-    ver_cmd = executable if execution_target == "wsl" else _resolve_verilator_executable(executable)[0]
     started_at = now.isoformat()
     iso_drift: list[str] = []
 
@@ -1010,13 +1015,16 @@ def execute_verilator_run(
         cfg_file = storage.safe_path(exec_root, cfg_rel)
         target = vl_config.load_target(cfg_file, target_name)
         _validate_target_within_root(exec_root, target)
-        env_info = _probe_environment(exec_root, verilator=ver_cmd, probe_verilator=execution_target != "wsl")
+        eff_target = execution_target if execution_target is not None else getattr(target, "execution_target", "native")
+        eff_distro = wsl_distro if wsl_distro is not None else getattr(target, "wsl_distro", None)
+        ver_cmd = executable if eff_target == "wsl" else _resolve_verilator_executable(executable)[0]
+        env_info = _probe_environment(exec_root, verilator=ver_cmd, probe_verilator=eff_target != "wsl")
         res_file, sim_res = runner.run_target(
             target, out_root, ver_cmd, total_timeout=total_timeout,
-            execution_target=execution_target, wsl_distro=wsl_distro,
+            execution_target=eff_target, wsl_distro=eff_distro,
         )
-        env_info.update(execution_target=execution_target, wsl_distro=wsl_distro)
-        if execution_target == "wsl":
+        env_info.update(execution_target=eff_target, wsl_distro=eff_distro)
+        if eff_target == "wsl":
             env_info.update(verilator_available=bool(sim_res.get("verilator_version")),
                             verilator_version=sim_res.get("verilator_version"))
         if require_clean_source:
@@ -1083,15 +1091,15 @@ def execute_verilator_run(
         "isolated_snapshot": bool(require_clean_source),
         "run_id": sim_result["run_id"],
         "tier": "verilator_target",
-        "execution_target": execution_target,
-        "wsl_distro": wsl_distro,
+        "execution_target": environment["execution_target"],
+        "wsl_distro": environment["wsl_distro"],
         "project_id": project_id,
         "task_id": task_id,
         "target": target_name,
         "config_path": cfg_rel,
         "started_at": started_at,
         "finished_at": finished_at,
-        "command": list(last_stage.get("argv") or [ver_cmd]),
+        "command": list(last_stage.get("argv") or [environment.get("verilator_requested") or executable]),
         "cwd": ".",
         "environment": environment,
         "start_git": start_git,

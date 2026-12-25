@@ -1457,8 +1457,8 @@ def _ready_delivery_blocker(repo_path: Path, body: str, project_id: str | None) 
     if not project_id:
         return "missing_delivery_project"
     receipt = delivery_receipt.build_delivery_receipt(repo_path, project_id, task_id=msg.get("task_id"))
-    if receipt["delivery_status"] == "blocked":
-        return "delivery_gate_blocked"
+    if receipt["delivery_status"] not in {"ready_for_review", "merged"}:
+        return f"delivery_gate_{receipt['delivery_status']}"
     git = receipt["objective_facts"]["git"]
     commit = msg.get("candidate_commit")
     if commit and commit != git["candidate_commit"]:

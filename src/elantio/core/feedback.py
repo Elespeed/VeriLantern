@@ -24,8 +24,9 @@ _ISSUE_URL = re.compile(r"https://github\.com/Elespeed/(?:Elantio|VeriLantern)/i
 _REDACTIONS = (
     (r"-----BEGIN [^-\n]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-\n]*PRIVATE KEY-----|\Z)", "[密钥已移除]"),
     (r"(?im)^\s*(?:```|~~~)[^\n]*\n[\s\S]*?(?:^\s*(?:```|~~~)[^\n]*|\Z)", "[代码或日志已移除]"),
-    (r"(?m)^[ \t]*Traceback \(most recent call last\):[^\n]*"
-     r"(?:\n[ \t]+[^\n]*)*(?:\n[\w.]+:[^\n]*)?", "[堆栈已移除]"),
+    (r"""(?m)^[ \t]*Traceback \(most recent call last\):[^\n]*"""
+     r"""(?:\n[ \t]+[^\n]*)*(?:\n[\w.]+:[^\n]*(?:\n(?![ \t]*$|[ \t]*File ["']|[ \t]*\[?\d{4}-\d{2}-\d{2}[T ])[^\n]*)*)?""",
+     "[堆栈已移除]"),
     (r"""(?m)^[ \t]*File ["'][^\n]+?["'], line \d+[^\n]*(?:\n[ \t]+[^\n]*)*""", "[堆栈已移除]"),
     (r"(?im)^[ \t]*\[?\d{4}-\d{2}-\d{2}[T ][^\n]*?"
      r"\b(?:TRACE|DEBUG|INFO|WARN(?:ING)?|ERROR|CRITICAL|FATAL)\b[^\n]*", "[日志已移除]"),
