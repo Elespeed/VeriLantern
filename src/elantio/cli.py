@@ -118,6 +118,17 @@ def _parser() -> argparse.ArgumentParser:
     bl_resolve.add_argument("item_id")
     bl_resolve.add_argument("--receipt", type=Path, required=True)
 
+    feedback = commands.add_parser("feedback", help="Build a sanitized feedback draft or submit after confirmation")
+    feedback.add_argument("--category", choices=("bug", "feature", "ux"), required=True)
+    feedback.add_argument("--title", required=True)
+    feedback.add_argument("--description", required=True)
+    feedback.add_argument("--repo", type=Path, default=Path.cwd())
+    feedback.add_argument("--keyword", dest="keywords", action="append", default=[])
+    feedback.add_argument("--check-duplicates", action="store_true")
+    feedback.add_argument("--submit", action="store_true")
+    feedback.add_argument("--confirm", action="store_true")
+    feedback.add_argument("--format", choices=("json", "text"), default="json")
+
     from .task_cli import add_commands
     add_commands(commands)
 
@@ -164,6 +175,32 @@ def main() -> int:
     try:
         if args.command in {"version", "versions", "update", "upgrade", "rollback"}:
             return _launcher_command(args)
+        if args.command == "feedback":
+            from .core import feedback as fb
+            target_repo = fb.resolve_feedback_target(args.repo, verify=bool(args.check_duplicates or args.submit))
+            dup = (
+                fb.find_duplicate_issues(args.title, args.keywords or [args.title], target_repo=target_repo)
+                if args.check_duplicates
+                else None
+            )
+            draft = fb.build_feedback_draft(
+                args.title, args.category, args.description,
+                repo_root=args.repo, target_repo=target_repo, duplicate_result=dup,
+            )
+            if args.submit:
+                result = {
+                    "draft": draft,
+                    "submission": fb.submit_feedback_draft(draft, repo_root=args.repo, confirmed=bool(args.confirm)),
+                }
+                exit_code = 0 if result["submission"].get("submitted") else 3
+            else:
+                result = draft
+                exit_code = 0
+            if args.format == "json":
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            else:
+                print(draft["body"])
+            return exit_code
         if args.command == "backlog":
             from .core import regression_backlog as bl
             if args.backlog_action == "list":

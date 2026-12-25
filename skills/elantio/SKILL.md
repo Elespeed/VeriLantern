@@ -23,6 +23,9 @@ description: 启动、继续、执行、同步和查看 Elantio 工程任务。�
 | Elantio，继续 Issue #1 | v1 兼容交接运行 `elantio handoff issue <N> --repo . --format text`；v2 定向多 Agent 收件箱只读查询运行 `elantio inbox --agent <id> --issue <N> --repo . --format text`（人工触发，无后台轮询，本地身份由 `--agent` 或 `ELANTIO_AGENT` 显式指定，详见 [Agent Communication 协议](../../docs/agent-communication.md)）。核验可信作者、协议版本/身份/关联、仓库策略与当前会话显式授权，跳过已完成/已回复/撤销/替代/过期/旧候选消息，按需恢复待办任务上下文；执行阶段经 `handoff tx` 推进 `claimed -> in_progress -> completed/failed` 租约事务防止崩溃丢失或重复执行。 |
 | Elantio，查看进度 | 运行 `elantio status`、`elantio doctor` 与 `elantio capability list --repo . --format text`，报告聚合后的四维状态、策略与能力地图健康度、阻塞原因、完整性问题和证据位置。 |
 | Elantio，发布交付 | 先经 `elantio policy show --repo .` 核验仓库级受信任授权（绝不把 Issue 评论当授权），再按需执行 `publish branch`（非强制候选分支发布）、`delivery receipt`（确定性客观交付回执）与 `handoff deliver` / `retry-publish`（支持 Push 成功而 Issue 失败后的独立重试）。 |
+| Elantio，版本与升级 | 使用 `elantio version` / `elantio versions` 检查启动器与内核池；`elantio update --check` 检查可信版本；`elantio upgrade --dry-run` 预览无损迁移（`.verilantern/` -> `.elantio/`），确认后加 `--confirm` 切换；异常时用 `elantio rollback --confirm` 安全回滚（详见 [启动器与升级指南](../../docs/launcher-and-upgrade.md)）。 |
+| Elantio，待回归池 | 普通功能开发默认仅运行影响范围定向回归（L2），未跑的完整回归（L3）通过 `elantio backlog record/list/plan/resolve` 登记与跟踪，绝不把失败测试延后绕过门禁。 |
+| Elantio，提交反馈 | 使用 `elantio feedback --category bug|feature|ux --title ... --description ...` 生成脱敏草稿（默认离线不发 Issue，可加 `--check-duplicates` 查重）；仅在用户明确确认且具备本地投递授权后才加 `--submit --confirm`（详见 [Agent 反馈指南](../../docs/agent-feedback.md)）。 |
 
 托管工程使用 `elantio init --repo PATH` 初始化，使用
 `project create-managed PROJECT --repo PATH [--parent PARENT]` 与 `task create PROJECT TASK --repo PATH`
